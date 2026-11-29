@@ -1,0 +1,17 @@
+# مشاريع عبدالعزيز
+
+| المجلد | التطبيق |
+|---|---|
+| mushafi-ios | مُصحفي (المصحف) |
+| mansati-ios | منصّاتي |
+| remoti-ios | ريموتي (ريموت التلفزيون) |
+| tilfaz-ios | تلفاز للآيفون |
+| tilfaz-appletv | تلفاز لأبل تي في |
+| cinema-ios | سينما |
+| video-downloader-ios | محمّل الفيديو للآيفون |
+| video-downloader-mac | محمّل الفيديو للماك |
+| video-downloader-script | سكربت محمّل الفيديو |
+| video-tools-mac | ضغط وتقسيم الفيديو |
+| file-tools-mac | ضغط وتحويل الملفات |
+| adblock-profiles | ملفات منع الإعلانات |
+| tools | أدوات مساعدة للبناء |

@@ -1,0 +1,26 @@
+# Notes for Claude (build environment)
+
+Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each folder = one app; see README.md.
+
+## iOS apps (theos, Objective-C, no Mac)
+- Needs theos at /opt/theos + iOS toolchain + ldid. If missing in a fresh session:
+  `bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"` (Linux installs toolchain),
+  SDK: sparse-checkout iPhoneOS16.5.sdk from github theos/sdks into $THEOS/sdks (newer SDKs: github xybp888/iOS-SDKs).
+- Build: `export THEOS=/opt/theos PATH=/opt/tools:$PATH; make FINALPACKAGE=1`
+- Package: copy .theos/obj/<App>.app into Payload/, zip → .ipa (he sideloads it himself). Bump Info.plist version every release.
+- New devices (foldable iPhone) letterbox apps linked with old SDK: use UIScene lifecycle and run
+  `python3 tools/patchsdk.py <binary> 27.2 && ldid -S <binary>` after build (done in mushafi-ios).
+- tilfaz-appletv: theos refuses appletv on Linux; compile with clang -target arm64-apple-tvos12.0 -isysroot AppleTVOS12.4.sdk, fakesign with ldid.
+- Lessons: Info.plist ATS only NSAllowsArbitraryLoads; RTL via trait-override container, no UIContextMenu (use long-press + action sheet);
+  never name a method set<Prop>: for an existing property; strip NSNull from JSON; keep crash reporter.
+
+## Mac tools (file-tools-mac, video-tools-mac, video-downloader-mac)
+- HTML/JS apps (index.html + lib/).
+
+## mushafi-ios data
+- Resources/fonts/p1..p604.ttf = KFGQPC V4 (1441H) page fonts (npm @tlawat/mushaf-fonts-qpc-v4, woff2→ttf; p307 uniFCD9 & p351 uniFCC3 patched from the tajweed set).
+- Resources/quran.json built from QUL qpc-v4 words + layout (github tlawat/remotion-mushaf-line-renderer example/public/data/qpc-v4) and KFGQPC hafsData_v18 (github thetruetruth/quran-data-kfgqpc); page/line of all 6236 ayat verified equal.
+
+## Workflow
+- Code map: `pip install --break-system-packages graphifyy && graphify update .` inside a project folder.
+- Commit + push after every delivered version so the next chat can continue.

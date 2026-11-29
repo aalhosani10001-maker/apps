@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>188.34.161.210</string>
+					<string>2a01:4f8:c17:1c66::1</string>
+				</array>
+				<key>ServerURL</key>
+				<string>https://root.hagezi.org/dns-query</string>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>قوائم حجب أقوى: إعلانات ومتتبعات وتحليلات وجمع بيانات، ومعها حماية من مواقع الاحتيال والتصيّد والبرامج الضارة، في كل التطبيقات والألعاب.</string>
+			<key>PayloadDisplayName</key>
+			<string>منع الإعلانات — القوي</string>
+			<key>PayloadIdentifier</key>
+			<string>com.abdelaziz.adblock.dns</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>9EDEADFC-AA08-4705-A4A0-06B4093A4299</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>ProhibitDisablement</key>
+			<false/>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>منع الإعلانات من كل التطبيقات والألعاب. تقدر تحذفه أي وقت من الإعدادات.</string>
+	<key>PayloadDisplayName</key>
+	<string>مانع الإعلانات القوي</string>
+	<key>PayloadIdentifier</key>
+	<string>com.abdelaziz.adblock</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>61200F5F-EEE1-4B4F-8798-B8166C4E0773</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

@@ -1,0 +1,277 @@
+#import "MN.h"
+
+// صف أفقي من الأعمال مع عنوان وزر «عرض الكل»
+
+@implementation MNRowCell
+- (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)r {
+    if ((self = [super initWithStyle:s reuseIdentifier:r])) {
+        self.backgroundColor = MNBg; self.selectionStyle = UITableViewCellSelectionStyleNone;
+        _logo = [UIImageView new]; _logo.layer.cornerRadius = 6; _logo.clipsToBounds = YES;
+        [self.contentView addSubview:_logo];
+        _head = [UILabel new]; _head.font = MNFont(19, UIFontWeightBold); _head.textColor = UIColor.whiteColor;
+        [self.contentView addSubview:_head];
+        _all = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_all setTitle:@"عرض الكل" forState:UIControlStateNormal];
+        _all.titleLabel.font = MNFont(14, UIFontWeightSemibold);
+        [self.contentView addSubview:_all];
+        _cv = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:MNRowLayout()];
+        _cv.backgroundColor = MNBg; _cv.showsHorizontalScrollIndicator = NO;
+        _cv.dataSource = self; _cv.delegate = self;
+        [_cv registerClass:MNPosterCell.class forCellWithReuseIdentifier:@"c"];
+        [self.contentView addSubview:_cv];
+        __weak typeof(self) ws = self;
+        MNAttachLongPress(_cv, ^NSArray *{ return ws.items; }, ^UIViewController *{
+            UIResponder *r = ws; while (r && ![r isKindOfClass:UIViewController.class]) r = r.nextResponder; return (UIViewController *)r; });
+        _spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+        _spin.color = UIColor.whiteColor; _spin.hidesWhenStopped = YES;
+        [self.contentView addSubview:_spin];
+        _note = [UILabel new]; _note.textColor = MNDim; _note.font = MNFont(14, UIFontWeightRegular); _note.textAlignment = NSTextAlignmentCenter; _note.numberOfLines = 2;
+        [self.contentView addSubview:_note];
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width;
+    BOOL hasLogo = self.logo.image || self.logo.accessibilityIdentifier.length;
+    self.logo.frame = CGRectMake(w - 16 - 26, 12, 26, 26);
+    self.logo.hidden = !hasLogo;
+    CGFloat right = hasLogo ? 16 + 26 + 8 : 16;
+    [self.all sizeToFit];
+    self.all.frame = CGRectMake(12, 10, self.all.bounds.size.width + 8, 30);
+    self.head.frame = CGRectMake(CGRectGetMaxX(self.all.frame) + 8, 10, w - right - CGRectGetMaxX(self.all.frame) - 8, 30);
+    self.head.textAlignment = NSTextAlignmentRight;
+    self.cv.frame = CGRectMake(0, 48, w, self.contentView.bounds.size.height - 52);
+    self.spin.center = self.cv.center;
+    self.note.frame = CGRectInset(self.cv.frame, 30, 40);
+}
+- (void)setItems:(NSArray<MNTitle *> *)items { _items = items; [self.cv reloadData]; [self.cv setContentOffset:CGPointZero]; }
+- (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)s { return self.items.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {
+    MNPosterCell *c = [cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip];
+    [c show:self.items[ip.item]];
+    return c;
+}
+- (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip { if (self.onPick) self.onPick(self.items[ip.item]); }
+@end
+
+#pragma mark - الرئيسية
+
+@interface MNHomeVC () <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *tv;
+@property (nonatomic, strong) NSArray<NSDictionary *> *rows;     // title, query, logo, key
+@property (nonatomic, strong) NSMutableDictionary *results, *errors;
+@property (nonatomic, strong) UIView *errorView;
+@property (nonatomic, strong) UILabel *errorLabel;
+@property (nonatomic, strong) UIActivityIndicatorView *spin;
+@property (nonatomic) NSInteger generation;
+@property (nonatomic, strong) MNQuickBar *bar;
+@end
+
+@implementation MNHomeVC
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = MNBg;
+    self.results = [NSMutableDictionary dictionary]; self.errors = [NSMutableDictionary dictionary];
+    self.tv = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
+    self.tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.tv.backgroundColor = MNBg; self.tv.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tv.dataSource = self; self.tv.delegate = self;
+    [self.tv registerClass:MNRowCell.class forCellReuseIdentifier:@"r"];
+    UIRefreshControl *rc = [UIRefreshControl new]; rc.tintColor = UIColor.whiteColor;
+    [rc addTarget:self action:@selector(pull:) forControlEvents:UIControlEventValueChanged];
+    self.tv.refreshControl = rc;
+    [self.view addSubview:self.tv];
+    self.bar = [MNQuickBar new];
+    [self.view addSubview:self.bar];
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+
+    self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.spin.color = UIColor.whiteColor; self.spin.hidesWhenStopped = YES;
+    [self.view addSubview:self.spin];
+    self.errorView = [UIView new]; self.errorView.hidden = YES;
+    UIImageView *ic = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"wifi.exclamationmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:44]]];
+    ic.tintColor = MNDim; ic.contentMode = UIViewContentModeCenter; ic.tag = 1;
+    [self.errorView addSubview:ic];
+    self.errorLabel = [UILabel new]; self.errorLabel.numberOfLines = 0; self.errorLabel.textAlignment = NSTextAlignmentCenter;
+    self.errorLabel.textColor = MNDim; self.errorLabel.font = MNFont(15, UIFontWeightMedium);
+    [self.errorView addSubview:self.errorLabel];
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; b.tag = 2;
+    [b setTitle:@"إعادة المحاولة" forState:UIControlStateNormal]; b.titleLabel.font = MNFont(16, UIFontWeightBold);
+    b.backgroundColor = MNAccent; [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; b.layer.cornerRadius = 12;
+    [b addTarget:self action:@selector(start) forControlEvents:UIControlEventTouchUpInside];
+    [self.errorView addSubview:b];
+    [self.view addSubview:self.errorView];
+
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"] style:UIBarButtonItemStylePlain target:self action:@selector(goSearch)];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(start) name:MNPlatformsChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewChanged) name:MNViewChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listChanged) name:MNListChanged object:nil];
+    [self start];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect b = self.view.bounds;
+    CGFloat top = self.view.safeAreaInsets.top + 8, bh = MNQuickBar.height;
+    self.bar.frame = CGRectMake(0, top, b.size.width, bh);
+    self.tv.frame = CGRectMake(0, top + bh + 4, b.size.width, b.size.height - top - bh - 4);
+    self.tv.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    self.tv.contentInset = UIEdgeInsetsMake(0, 0, self.view.safeAreaInsets.bottom + 10, 0);
+    self.spin.center = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
+    self.errorView.frame = CGRectMake(24, CGRectGetMidY(b) - 140, b.size.width - 48, 280);
+    [self.errorView viewWithTag:1].frame = CGRectMake(0, 0, self.errorView.bounds.size.width, 60);
+    self.errorLabel.frame = CGRectMake(0, 70, self.errorView.bounds.size.width, 90);
+    [self.errorView viewWithTag:2].frame = CGRectMake(self.errorView.bounds.size.width / 2 - 90, 180, 180, 46);
+}
+- (void)viewChanged {
+    [self loadRows];
+    [self.tv setContentOffset:CGPointZero animated:NO];
+}
+- (void)goSearch { self.tabBarController.selectedIndex = 1; }
+- (void)pull:(UIRefreshControl *)rc { [self start]; [rc endRefreshing]; }
+- (void)listChanged {
+    [self buildRows];
+    [self.tv reloadData];
+}
+
+- (void)start {
+    self.errorView.hidden = YES;
+    [MNAPI.shared refreshShows:NO done:nil];
+    if (!MNAPI.shared.allPackages.count) {
+        [self.spin startAnimating];
+        [MNAPI.shared loadPackages:^(NSString *err) {
+            [self.spin stopAnimating];
+            if (err && !MNStore.shared.platforms.count) { self.errorLabel.text = err; self.errorView.hidden = NO; return; }
+            [self loadRows];
+        }];
+    } else [self loadRows];
+}
+
+- (void)buildRows {
+    MNStore *st = MNStore.shared;
+    NSInteger type = st.viewType;
+    // يطابق النوع المختار والمنصات المختارة (لأقسام قائمتي أيضاً)
+    NSSet *pickedPlats = [NSSet setWithArray:st.viewPlatforms ?: @[]];
+    BOOL (^typeOK)(MNTitle *) = ^BOOL(MNTitle *t) {
+        if (!(type == 0 || (type == 1 && !t.isShow) || (type == 2 && t.isShow))) return NO;
+        if (!pickedPlats.count) return YES;
+        for (MNOffer *o in t.offers) if ([pickedPlats containsObject:o.pkg]) return YES;
+        return NO;
+    };
+    NSMutableArray *rows = [NSMutableArray array];
+    // المتابعة أولاً: ما أكمله، والحلقات القادمة، وحلقات هذا الأسبوع
+    for (NSDictionary *sec in MNFollowSections()) {
+        if ([sec[@"key"] isEqualToString:@"watched"]) continue;
+        NSArray *items = [sec[@"items"] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { return typeOK(t); }]];
+        if (items.count) [rows addObject:@{@"key": sec[@"key"], @"title": sec[@"title"], @"local": items}];
+    }
+
+    // يغادر منصاتي قريباً من مفضّلتي
+    NSMutableArray *leave = [NSMutableArray array];
+    for (MNTitle *t in [st list:NO]) {
+        if ([st watched:t.jwid] || !typeOK(t)) continue;
+        NSDictionary *lv = [st leaving:t];
+        if (!lv) continue;
+        MNTitle *c = [MNTitle fromDict:t.dict];
+        NSInteger d = [lv[@"days"] integerValue];
+        c.badge = d == 0 ? @"آخر يوم" : [NSString stringWithFormat:@"يغادر بعد %@", d == 1 ? @"يوم" : d == 2 ? @"يومين" : [NSString stringWithFormat:@"%ld أيام", (long)d]];
+        c.note = [@"من " stringByAppendingString:lv[@"name"]];
+        [leave addObject:@[@(d), c]];
+    }
+    if (leave.count) {
+        [leave sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
+        NSMutableArray *items = [NSMutableArray array]; for (NSArray *p in leave) [items addObject:p[1]];
+        [rows addObject:@{@"key": @"leaving", @"title": @"يغادر منصاتك قريباً — لا يفوتك", @"local": items}];
+    }
+
+    NSArray *plats = st.effectivePlatforms;
+    NSString *what = type == 1 ? @"الأفلام" : type == 2 ? @"المسلسلات" : nil;
+    NSString *where = st.viewPlatforms.count == 1 ? [@" على " stringByAppendingString:MNPlatformName([st packageInfo:plats.firstObject][@"name"] ?: @"")] : st.viewPlatforms.count ? @" على المنصات المختارة" : @" على منصاتك";
+    MNQuery *top = [MNQuery new]; top.imdbMin = 7.5; top.type = type; top.packages = plats;
+    [rows addObject:@{@"key": @"top", @"title": [NSString stringWithFormat:@"%@%@", what ? [NSString stringWithFormat:@"أعلى %@ تقييماً", what] : @"الأعلى تقييماً", where], @"query": top}];
+    NSInteger year = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
+    for (NSString *code in plats) {
+        NSDictionary *p = [st packageInfo:code];
+        NSString *name = MNPlatformName(p[@"name"] ?: code);
+        MNQuery *pop = [MNQuery new]; pop.packages = @[code]; pop.type = type;
+        NSString *t1 = what ? [NSString stringWithFormat:@"أكثر %@ مشاهدة على %@", what, name] : [NSString stringWithFormat:@"الأكثر مشاهدة على %@", name];
+        [rows addObject:@{@"key": [@"pop-" stringByAppendingString:code], @"title": t1, @"query": pop, @"logo": p[@"icon"] ?: @""}];
+        MNQuery *nw = [MNQuery new]; nw.packages = @[code]; nw.yearMin = year - 1; nw.sort = @"RELEASE_YEAR"; nw.type = type;
+        NSString *t2 = what ? [NSString stringWithFormat:@"أحدث %@ على %@", what, name] : [NSString stringWithFormat:@"أحدث الإصدارات على %@", name];
+        [rows addObject:@{@"key": [@"new-" stringByAppendingString:code], @"title": t2, @"query": nw, @"logo": p[@"icon"] ?: @""}];
+    }
+    // «لأنك شاهدت…»: من آخر ما قيّمته عالياً أو شاهدته
+    MNTitle *seed = nil;
+    NSDictionary *rated = [st.state[@"rated"] isKindOfClass:NSDictionary.class] ? st.state[@"rated"] : @{};
+    for (NSString *k in rated) if ([st myRating:k] >= 4) { MNTitle *t = [MNTitle fromDict:rated[k]]; if (typeOK(t) && t.genres.count) { seed = t; break; } }
+    if (!seed) for (MNTitle *t in [st list:YES]) if (typeOK(t) && t.genres.count) { seed = t; break; }
+    if (!seed) { double best = 0; for (MNTitle *t in [st list:NO]) if (typeOK(t) && t.genres.count && [st activity:t.jwid] > best) { best = [st activity:t.jwid]; seed = t; } }
+    if (seed) {
+        MNQuery *sim = [MNQuery new];
+        sim.genres = [seed.genres subarrayWithRange:NSMakeRange(0, MIN(2, seed.genres.count))]; sim.matchAll = sim.genres.count > 1;
+        sim.type = seed.isShow ? 2 : 1; sim.imdbMin = 6.8; sim.packages = plats;
+        [rows addObject:@{@"key": [@"because-" stringByAppendingString:seed.jwid], @"title": [NSString stringWithFormat:@"لأنك شاهدت «%@»", seed.title], @"query": sim, @"exclude": seed.jwid}];
+    }
+    if (type != 1) {
+        MNQuery *series = [MNQuery new]; series.type = 2; series.sort = @"TRENDING"; series.packages = plats;
+        [rows addObject:@{@"key": @"trend-shows", @"title": @"مسلسلات رائجة الآن", @"query": series}];
+    }
+    if (type != 2) {
+        MNQuery *movies = [MNQuery new]; movies.type = 1; movies.sort = @"TRENDING"; movies.packages = plats;
+        [rows addObject:@{@"key": @"trend-movies", @"title": @"أفلام رائجة الآن", @"query": movies}];
+    }
+    self.rows = rows;
+}
+
+- (void)loadRows {
+    self.generation++;
+    NSInteger gen = self.generation;
+    [self.results removeAllObjects]; [self.errors removeAllObjects];
+    [self buildRows];
+    [self.tv reloadData];
+    [MNAPI.shared cancelTag:@"home"];
+    MNAPI.shared.queueTag = @"home";
+    for (NSDictionary *r in self.rows) {
+        MNQuery *q = r[@"query"];
+        if (!q) continue;
+        [MNAPI.shared titles:q offset:0 count:20 done:^(NSArray<MNTitle *> *items, NSString *err) {
+            if (gen != self.generation) return;
+            if (items && r[@"exclude"]) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"jwid != %@", r[@"exclude"]]];
+            if (items && q.matchAll && q.genres.count > 1) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { for (NSString *g in q.genres) if (![t.genres containsObject:g]) return NO; return YES; }]];
+            if (items) self.results[r[@"key"]] = items; else self.errors[r[@"key"]] = err ?: @"تعذّر التحميل";
+            NSUInteger i = [self.rows indexOfObject:r];
+            if (i != NSNotFound) [self.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
+            BOOL allFailed = self.errors.count && !self.results.count && self.errors.count + self.results.count >= [self queryRowCount];
+            if (allFailed && ![self.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"local != nil"]].count) { self.errorLabel.text = err; self.errorView.hidden = NO; }
+        }];
+    }
+    MNAPI.shared.queueTag = nil;
+}
+- (NSInteger)queryRowCount { NSInteger n = 0; for (NSDictionary *r in self.rows) if (r[@"query"]) n++; return n; }
+
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.rows.count; }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 48 + 118 * 1.5 + 40 + 22; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    MNRowCell *c = [tv dequeueReusableCellWithIdentifier:@"r" forIndexPath:ip];
+    NSDictionary *r = self.rows[ip.row];
+    c.head.text = r[@"title"];
+    c.logo.image = nil; c.logo.accessibilityIdentifier = nil;
+    if ([r[@"logo"] length]) MNImage(c.logo, r[@"logo"], 26);
+    NSArray *items = r[@"local"] ?: self.results[r[@"key"]];
+    c.items = items ?: @[];
+    if (!items && !self.errors[r[@"key"]]) [c.spin startAnimating]; else [c.spin stopAnimating];
+    c.note.text = self.errors[r[@"key"]] ?: (items && !items.count ? @"لا يوجد شيء هنا حالياً" : nil);
+    __weak typeof(self) w = self;
+    c.onPick = ^(MNTitle *t) { [w.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:t] animated:YES]; };
+    c.all.tag = ip.row;
+    [c.all removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
+    [c.all addTarget:self action:@selector(showAll:) forControlEvents:UIControlEventTouchUpInside];
+    [c setNeedsLayout];
+    return c;
+}
+- (void)showAll:(UIButton *)b {
+    NSDictionary *r = self.rows[b.tag];
+    if (r[@"local"]) { self.tabBarController.selectedIndex = 2; return; }
+    [self.navigationController pushViewController:[[MNGridVC alloc] initWithQuery:r[@"query"] title:r[@"title"]] animated:YES];
+}
+@end

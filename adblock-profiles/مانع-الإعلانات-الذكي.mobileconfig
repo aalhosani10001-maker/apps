@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>45.90.28.0</string>
+					<string>2a07:a8c0::0</string>
+					<string>45.90.30.0</string>
+					<string>2a07:a8c1::0</string>
+				</array>
+				<key>ServerURL</key>
+				<string>https://dns.nextdns.io/299aed/Abdelaziz-iPhone</string>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>منع الإعلانات والمتتبعات في كل التطبيقات والألعاب عبر حسابي، مع سجل وتحكم كامل.</string>
+			<key>PayloadDisplayName</key>
+			<string>منع الإعلانات — حسابي الذكي</string>
+			<key>PayloadIdentifier</key>
+			<string>com.abdelaziz.adblock.dns</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>224A4778-DF20-4941-ADB3-36C450776B71</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>ProhibitDisablement</key>
+			<false/>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>منع الإعلانات من كل التطبيقات والألعاب. تقدر تحذفه أي وقت من الإعدادات.</string>
+	<key>PayloadDisplayName</key>
+	<string>مانع الإعلانات الذكي</string>
+	<key>PayloadIdentifier</key>
+	<string>com.abdelaziz.adblock</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>4BC786C2-9FDA-4B80-A1B0-4BF538D93F90</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

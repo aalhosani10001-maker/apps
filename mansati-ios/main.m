@@ -1,0 +1,140 @@
+#import "MN.h"
+#import <UserNotifications/UserNotifications.h>
+#import <BackgroundTasks/BackgroundTasks.h>
+
+static void crashHandler(NSException *e) {
+    NSString *s = [NSString stringWithFormat:@"%@\n%@\n%@", e.name, e.reason, [[e.callStackSymbols subarrayWithRange:NSMakeRange(0, MIN(12, e.callStackSymbols.count))] componentsJoinedByString:@"\n"]];
+    [NSUserDefaults.standardUserDefaults setObject:s forKey:@"mn_crash"];
+    [NSUserDefaults.standardUserDefaults synchronize];
+}
+
+static NSString *const kRefreshTask = @"com.abdelaziz.mansati.refresh";
+
+@interface MNNav : UINavigationController
+@end
+@implementation MNNav
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+@end
+
+@interface MNTabs : UITabBarController
+@end
+@implementation MNTabs
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? UIInterfaceOrientationMaskAll : UIInterfaceOrientationMaskAllButUpsideDown; }
+@end
+
+@interface AppDelegate : UIResponder <UIApplicationDelegate, UNUserNotificationCenterDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation AppDelegate
+
+static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSString *iconOn) {
+    vc.title = title;
+    MNNav *n = [[MNNav alloc] initWithRootViewController:vc];
+    n.navigationBar.prefersLargeTitles = YES;
+    n.tabBarItem = [[UITabBarItem alloc] initWithTitle:title image:[UIImage systemImageNamed:icon] selectedImage:[UIImage systemImageNamed:iconOn]];
+    return n;
+}
+
+- (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)opts {
+    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window.tintColor = MNAccent;
+    self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+
+    UINavigationBarAppearance *nb = [UINavigationBarAppearance new];
+    [nb configureWithOpaqueBackground];
+    nb.backgroundColor = MNBg; nb.shadowColor = UIColor.clearColor;
+    nb.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: MNFont(17, UIFontWeightBold)};
+    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: MNFont(32, UIFontWeightHeavy)};
+    UINavigationBar.appearance.standardAppearance = nb;
+    UINavigationBar.appearance.scrollEdgeAppearance = nb;
+    UINavigationBar.appearance.compactAppearance = nb;
+    UITabBarAppearance *tb = [UITabBarAppearance new];
+    [tb configureWithOpaqueBackground];
+    tb.backgroundColor = [UIColor colorWithRed:0.07 green:0.075 blue:0.095 alpha:1];
+    UITabBar.appearance.standardAppearance = tb;
+    if (@available(iOS 15.0, *)) UITabBar.appearance.scrollEdgeAppearance = tb;
+
+    MNTabs *tabs = [MNTabs new];
+    tabs.viewControllers = @[
+        wrap([MNHomeVC new], @"الرئيسية", @"house", @"house.fill"),
+        wrap([MNDiscoverVC new], @"اكتشف", @"magnifyingglass", @"magnifyingglass"),
+        wrap([MNListVC new], @"قائمتي", @"bookmark", @"bookmark.fill"),
+        wrap([MNSettingsVC new], @"الإعدادات", @"gearshape", @"gearshape.fill"),
+    ];
+    self.window.rootViewController = MNRTL(tabs);
+    [self.window makeKeyAndVisible];
+
+    UNUserNotificationCenter.currentNotificationCenter.delegate = self;
+    [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:kRefreshTask usingQueue:nil launchHandler:^(BGTask *task) {
+        [self schedule];
+        __block BOOL finished = NO;
+        __weak BGTask *weakTask = task;
+        task.expirationHandler = ^{ if (!finished) { finished = YES; [weakTask setTaskCompletedWithSuccess:NO]; } };
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [MNAPI.shared loadPackages:^(NSString *e) {
+                [MNAPI.shared checkUpdates:^(NSInteger found) { if (!finished) { finished = YES; [task setTaskCompletedWithSuccess:YES]; } }];
+            }];
+        });
+    }];
+    [self schedule];
+    NSSetUncaughtExceptionHandler(&crashHandler);
+    NSString *crash = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_crash"];
+    if (crash) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"mn_crash"];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:@"توقف التطبيق في المرة السابقة" message:@"انسخ تفاصيل الخطأ وأرسلها لمن بنى التطبيق ليصلحه." preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:@"نسخ التفاصيل" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { UIPasteboard.generalPasteboard.string = crash; }]];
+            [a addAction:[UIAlertAction actionWithTitle:@"تجاهل" style:UIAlertActionStyleCancel handler:nil]];
+            [self.window.rootViewController presentViewController:a animated:YES completion:nil];
+        });
+    }
+    return YES;
+}
+
+- (void)schedule {
+    BGAppRefreshTaskRequest *r = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:kRefreshTask];
+    r.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:3 * 3600];
+    [BGTaskScheduler.sharedScheduler submitTaskRequest:r error:nil];
+}
+
+// عند فتح التطبيق: نفحص الجديد إذا مرّت ساعتان على آخر فحص
+- (void)applicationDidBecomeActive:(UIApplication *)app {
+    [MNCloud.shared pullMerge:NO done:nil];
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    double last = [d doubleForKey:@"mn_lastcheck"];
+    if (NSDate.date.timeIntervalSince1970 - last > 2 * 3600) {
+        [d setDouble:NSDate.date.timeIntervalSince1970 forKey:@"mn_lastcheck"];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [MNAPI.shared checkUpdates:nil]; });
+    }
+    app.applicationIconBadgeNumber = 0;
+}
+- (void)applicationDidEnterBackground:(UIApplication *)app { [self schedule]; [MNStore.shared backupNow]; }
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)c willPresentNotification:(UNNotification *)n withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done {
+    if (@available(iOS 14.0, *)) done(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound);
+    else done(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
+}
+// الضغط على التنبيه يفتح صفحة العمل
+- (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))done {
+    NSString *jwid = r.notification.request.content.userInfo[@"jwid"];
+    MNTabs *tabs = (MNTabs *)[(id)self.window.rootViewController childViewControllers].firstObject;
+    if (jwid && [tabs isKindOfClass:MNTabs.class]) {
+        MNTitle *t = nil;
+        for (MNTitle *x in [MNStore.shared list:NO]) if ([x.jwid isEqualToString:jwid]) t = x;
+        if (t) {
+            tabs.selectedIndex = 2;
+            UINavigationController *n = tabs.viewControllers[2];
+            [n popToRootViewControllerAnimated:NO];
+            [n pushViewController:[[MNDetailVC alloc] initWithTitle:t] animated:YES];
+        }
+    }
+    done();
+}
+@end
+
+int main(int argc, char *argv[]) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class));
+    }
+}

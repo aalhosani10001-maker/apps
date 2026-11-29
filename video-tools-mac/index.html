@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ضغط وتقسيم الفيديو</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: غرفة مونتاج هادئة، أداة عمل يومية
+   IDEA: طاولة التصدير في برنامج المونتاج: معاينة، إعدادات، رقم الحجم المتوقع الكبير
+   PICTURE: الفيديو نفسه في المعاينة، وبجانبه الحجم المتوقع كبيراً
+   COLOUR and TYPE: أبيض دافئ، حبر أسود، أحمر طماطمي للنتيجة؛ المراعي
+   LAYOUT: إفلات ← معاينة ومعلومات ← تبويبان: ضغط وتقسيم */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#121212);--panel:light-dark(#ffffff,#1c1c1c);--ink:light-dark(#151515,#f1efea);--mute:light-dark(#6b6862,#a19d95);--line:light-dark(#dedad2,#2e2e2e);--acc:#e5482d;--ok:light-dark(#1d7a46,#53c787)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Almarai,"Geeza Pro",Tahoma,sans-serif;overflow-x:clip}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:22px max(4vw,16px) 0;app-region:drag}.top *{app-region:no-drag}
+h1{font-size:clamp(24px,3.4vw,36px);line-height:1.1;margin:0;font-weight:800}
+.lead{color:var(--mute);margin:0;flex:1 1 260px;font-size:15px}
+#install{display:none}
+main{padding:18px max(4vw,16px) 40px;max-width:1140px}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;min-height:180px;border:2px dashed var(--line);border-radius:18px;background:var(--panel);padding:24px 18px;cursor:pointer;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--acc);background:light-dark(#fff3f0,#2a1916)}
+.drop b{font-size:20px}.drop span{color:var(--mute);font-size:14px}.drop svg{width:56px;height:56px}.drop input{display:none}
+.has .drop{min-height:0;padding:12px;grid-auto-flow:column;gap:10px}.has .drop svg{width:28px;height:28px}.has .drop span{display:none}.has .drop b{font-size:15px}
+.src{display:none;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin-top:16px;align-items:start}
+.has .src{display:grid}
+video{width:100%;max-height:360px;background:#000;border-radius:14px;display:block}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:15px}
+.info dt{color:var(--mute)}.info dd{margin:0;font-weight:700}
+.tabs{display:none;gap:6px;flex-wrap:wrap;margin:22px 0 0}.has .tabs{display:flex}
+.tab{font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 18px;border-radius:999px;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pane{display:none;margin-top:16px}.has .pane.on{display:block}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 16px}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;width:100%}
+select option:disabled{color:var(--mute)}
+.est{background:var(--ink);color:var(--bg);border-radius:18px;padding:18px 20px;display:grid;gap:6px}
+.est small{opacity:.75;font-size:14px}
+.big{font-size:clamp(34px,6vw,54px);font-weight:800;line-height:1;color:var(--acc)}
+.est .line{font-size:15px}
+.btn{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:12px;padding:12px 20px;min-height:46px;cursor:pointer;background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.prog{height:10px;border-radius:99px;background:light-dark(#e7e3db,#2b2b2b);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.status{color:var(--mute);font-size:14px;min-height:22px;margin-top:6px}
+.est .status{color:inherit;opacity:.8}
+.list{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.num{width:44px;height:44px;border-radius:10px;background:var(--line);display:grid;place-items:center;font-weight:800}
+.meta{font-size:13px;color:var(--mute)}.good{color:var(--ok);font-weight:700}
+.t{font-weight:700;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.ic{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.cust{display:flex;gap:8px;align-items:center}.cust input{width:90px}
+.hide{display:none!important}
+@media(max-width:760px){.src,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:40px minmax(0,1fr)}.row>.ic,.row>div:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>ضغط وتقسيم الفيديو</h1>
+  <p class="lead">كل شيء يتم على جهازك، لا يُرفع أي فيديو لأي مكان.</p>
+  <button class="btn ghost" id="install" style="color:var(--ink)">تثبيت كتطبيق على الجهاز</button>
+</header>
+<main id="app">
+  <label class="drop" tabindex="0"><input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv">
+    <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="12" width="34" height="32" rx="6"/><path d="M39 24l12-7v22l-12-7"/></svg>
+    <b id="dropT">اسحب الفيديو هنا أو اضغط للاختيار</b><span>إم بي فور، إم أو في، ويب إم، إم كي في</span></label>
+
+  <section class="src">
+    <video id="vid" controls playsinline></video>
+    <dl class="info" id="info"></dl>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-p="cmp" aria-selected="true">ضغط وتحويل</button>
+    <button class="tab" role="tab" data-p="spl" aria-selected="false">تقسيم الفيديو</button>
+  </nav>
+
+  <!-- الضغط -->
+  <section class="pane on" id="cmp">
+    <div class="presets" id="presets"></div>
+    <div class="cols">
+      <div class="opts">
+        <label>الصيغة ونوع الترميز<select id="fmt">
+          <option value="mp4|avc">إم بي فور — الأكثر توافقاً مع كل الأجهزة</option>
+          <option value="mp4|hevc">إم بي فور إتش ٢٦٥ — نفس الجودة بحجم أصغر</option>
+          <option value="mov|avc">إم أو في — لأجهزة أبل وبرامج المونتاج</option>
+          <option value="mov|hevc">إم أو في إتش ٢٦٥ — لأجهزة أبل بحجم أصغر</option>
+          <option value="webm|vp9">ويب إم — للمواقع</option>
+          <option value="mp4|av1">إم بي فور إيه في ١ — الأصغر، يعمل على الأجهزة الحديثة</option>
+        </select></label>
+        <label>الجودة<select id="q">
+          <option value="0.12">مثل الأصل — لا فرق ملحوظ</option>
+          <option value="0.09">عالية جداً</option>
+          <option value="0.065" selected>عالية — موصى بها</option>
+          <option value="0.045">متوسطة</option>
+          <option value="0.03">منخفضة — أصغر حجم</option>
+          <option value="target">أحدد الحجم النهائي بنفسي</option>
+        </select></label>
+        <label id="tgtL" class="hide">الحجم المطلوب بالميغا<input type="number" id="tgt" min="1" step="1" value="25"></label>
+        <label>الدقة (المقاس)<select id="res">
+          <option value="0">نفس الأصل</option><option value="2160">فور كي — ٢١٦٠</option><option value="1440">٢ كي — ١٤٤٠</option><option value="1080">فل إتش دي — ١٠٨٠</option><option value="720">إتش دي — ٧٢٠</option><option value="480">٤٨٠</option>
+        </select></label>
+        <label>عدد الإطارات بالثانية<select id="fps"><option value="0">نفس الأصل</option><option value="60">٦٠</option><option value="30">٣٠</option><option value="25">٢٥</option><option value="24">٢٤</option></select></label>
+        <label>الصوت<select id="aud"><option value="copy">كما هو بدون تغيير</option><option value="192000">جودة عالية — ١٩٢</option><option value="128000">جيدة — ١٢٨</option><option value="96000">عادية — ٩٦</option><option value="0">بدون صوت</option></select></label>
+      </div>
+      <div class="est" aria-live="polite">
+        <small>الحجم المتوقع قبل البدء</small>
+        <span class="big" id="eBig">—</span>
+        <span class="line" id="eLine"></span>
+        <span class="line" id="eDet" style="opacity:.75;font-size:13px"></span>
+        <div class="bar"><button class="btn" id="go">ابدأ الضغط</button><button class="btn ghost hide" id="stop">إيقاف</button></div>
+        <div class="prog"><i id="pBar"></i></div>
+        <div class="status" id="cst"></div>
+      </div>
+    </div>
+    <ul class="list" id="outs"></ul>
+  </section>
+
+  <!-- التقسيم -->
+  <section class="pane" id="spl">
+    <div class="presets" id="durs"></div>
+    <div class="opts">
+      <label>طريقة التقسيم<select id="smode"><option value="len">حسب مدة كل جزء</option><option value="n">حسب عدد الأجزاء</option></select></label>
+      <label id="lenL">مدة الجزء (دقائق : ثواني)<span class="cust"><input type="number" id="mm" min="0" value="1"> : <input type="number" id="ss" min="0" max="59" value="0"></span></label>
+      <label id="nL" class="hide">عدد الأجزاء<input type="number" id="nn" min="2" value="2"></label>
+      <label>الجودة<select id="sq">
+        <option value="copy">نفس الأصل تماماً — سريع جداً</option>
+        <option value="exact">نفس الجودة تقريباً — قص دقيق بالثانية</option>
+        <option value="cmp">بإعدادات قسم الضغط</option>
+      </select></label>
+    </div>
+    <p class="note" id="snote"></p>
+    <ul class="list" id="parts"></ul>
+    <div class="bar"><button class="btn" id="sgo">ابدأ التقسيم</button><button class="btn ghost hide" id="sstop" style="color:var(--ink)">إيقاف</button><button class="btn ghost hide" id="sall" style="color:var(--ink)">حفظ كل الأجزاء</button></div>
+    <div class="prog"><i id="sBar"></i></div>
+    <div class="status" id="sst"></div>
+  </section>
+</main>
+<script src="lib/jszip.min.js"></script>
+<script type="module">
+import {Input,Output,Conversion,BlobSource,BufferTarget,ALL_FORMATS,Mp4OutputFormat,MovOutputFormat,WebMOutputFormat,canEncodeVideo,canEncodeAudio} from './lib/mediabunny.min.mjs';
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ar=n=>Number(n).toLocaleString('ar-EG');
+const size=b=>b<1048576?ar(Math.round(b/1024))+' ك.ب':b<1073741824?ar((b/1048576).toFixed(b<104857600?1:0))+' م.ب':ar((b/1073741824).toFixed(2))+' ج.ب';
+const tm=s=>{s=Math.max(0,s);const m=Math.floor(s/60),x=Math.floor(s%60);return m+':'+String(x).padStart(2,'0')};
+const base=n=>n.replace(/\.[^.]+$/,'');
+const even=n=>Math.max(2,Math.round(n/2)*2);
+const EFF={avc:1,hevc:0.62,vp9:0.7,av1:0.55,vp8:1.1,prores:4,mpeg4:1.3};
+const CODEC_AR={avc:'إتش ٢٦٤',hevc:'إتش ٢٦٥',vp9:'في بي ٩',av1:'إيه في ١',vp8:'في بي ٨',prores:'برو ريز',aac:'إيه إيه سي',opus:'أوبس',mp3:'إم بي ٣'};
+
+/* ---------- الحفظ وتطبيق سطح المكتب ---------- */
+let dl=null,desk=null;
+claude.use('downloads').then(d=>dl=d).catch(()=>{});
+async function save(name,blob,st){
+  try{if(!dl)throw{code:'unavailable'};await dl.save({filename:name,data:blob});st.textContent='تم الحفظ: '+name;return true}
+  catch(e){const c=e?.code;st.textContent=c==='declined'?'تم إلغاء الحفظ.':c==='rate_limited'?'نافذة حفظ مفتوحة أصلاً، أكملها ثم حاول مرة ثانية.':c==='unavailable'||c==='host_unavailable'?'الحفظ غير متاح هنا. افتح الأداة من تطبيق كلود على الكمبيوتر.':'تعذّر الحفظ، حاول مرة ثانية.';return false}
+}
+
+/* ---------- تحميل الفيديو ---------- */
+let file=null,info=null,url=null;
+const drop=$('.drop'),inp=drop.querySelector('input');
+inp.onchange=()=>{inp.files[0]&&load(inp.files[0]);inp.value=''};
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));f&&load(f)};
+async function load(f){
+  if(busy)return;
+  file=f;$('#dropT').textContent='جاري قراءة الفيديو…';
+  try{
+    const input=new Input({source:new BlobSource(f),formats:ALL_FORMATS});
+    const dur=await input.computeDuration();
+    const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack();
+    if(!v)throw new Error('novideo');
+    const vs=await v.computePacketStats(300);
+    let abr=0,acodec=null;if(a){const as=await a.computePacketStats(300);abr=as.averageBitrate||0;acodec=a.codec}
+    const vbr=vs.averageBitrate||Math.max(1,(f.size*8/dur)-abr);
+    info={dur,w:v.displayWidth,h:v.displayHeight,fps:vs.averagePacketRate||30,vbr,abr,vcodec:v.codec,acodec,hasA:!!a};
+  }catch(e){$('#dropT').textContent='تعذّر قراءة هذا الفيديو. جرّب ملفاً آخر.';return}
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('#vid').src=url;
+  $('#dropT').textContent='تغيير الفيديو';$('#app').classList.add('has');
+  const I=info;
+  $('#info').innerHTML=[['الملف',esc(f.name)],['الحجم',size(f.size)],['المدة',tm(I.dur)],['المقاس',`${ar(I.w)} × ${ar(I.h)}`],['الإطارات',ar(Math.round(I.fps))+' بالثانية'],['الترميز',(CODEC_AR[I.vcodec]||esc(I.vcodec||'—'))+(I.acodec?' · صوت '+(CODEC_AR[I.acodec]||esc(I.acodec)):' · بدون صوت')],['معدل البيانات',ar((I.vbr/1e6).toFixed(1))+' ميغابت/ث']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+  [...$('#res').options].forEach(o=>o.disabled=+o.value>0&&+o.value>=Math.min(I.w,I.h));
+  [...$('#fps').options].forEach(o=>o.disabled=+o.value>0&&+o.value>I.fps+1);
+  if($('#res').selectedOptions[0].disabled)$('#res').value='0';
+  if($('#fps').selectedOptions[0].disabled)$('#fps').value='0';
+  $('#outs').innerHTML='';outs.length=0;parts=[];await checkCodecs();estimate();renderParts();
+}
+
+/* ---------- خيارات الترميز المدعومة ---------- */
+async function checkCodecs(){
+  for(const o of $('#fmt').options){const c=o.value.split('|')[1];
+    let ok=false;try{ok=await canEncodeVideo(c,{width:even(Math.min(info.w,1920)),height:even(Math.min(info.h,1920)),bitrate:4e6})}catch(e){}
+    o.disabled=!ok;if(!ok&&!o.textContent.includes('غير مدعوم'))o.textContent+=' (غير مدعوم هنا)'}
+  if($('#fmt').selectedOptions[0]?.disabled){const f=[...$('#fmt').options].find(o=>!o.disabled);if(f)$('#fmt').value=f.value}
+}
+
+/* ---------- الحساب ---------- */
+function plan(dur){
+  const I=info;const [fmt,codec]=$('#fmt').value.split('|');
+  const r=+$('#res').value;let w=I.w,h=I.h;
+  if(r&&r<Math.min(w,h)){const k=r/Math.min(w,h);w=even(w*k);h=even(h*k)}else{w=even(w);h=even(h)}
+  const fps=+$('#fps').value||I.fps;
+  const audSel=$('#aud').value;const acodec=fmt==='webm'?'opus':'aac';
+  let abr=!I.hasA||audSel==='0'?0:audSel==='copy'?(I.acodec===acodec||(fmt!=='webm'&&['aac','mp3'].includes(I.acodec))?I.abr:Math.min(I.abr||128000,160000)):+audSel;
+  const cap=I.vbr*(EFF[codec]||1)/(EFF[I.vcodec]||1)*(w*h)/(I.w*I.h)*Math.min(1,fps/I.fps);
+  let vbr,capped=false;const q=$('#q').value;
+  if(q==='target'){vbr=(+$('#tgt').value||1)*8*1048576/I.dur*0.97-abr;if(vbr<150000)vbr=150000}
+  else{vbr=+q*w*h*fps*(EFF[codec]||1);if(vbr>cap){vbr=cap;capped=true}}
+  vbr=Math.max(100000,Math.round(vbr));
+  return{fmt,codec,w,h,fps,vbr,abr,acodec,audSel,capped,bytes:(vbr+abr)*dur/8*1.012+4096};
+}
+function estimate(){
+  if(!info)return;const p=plan(info.dur);
+  $('#tgtL').classList.toggle('hide',$('#q').value!=='target');
+  $('#eBig').textContent='≈ '+size(p.bytes);
+  const d=1-p.bytes/file.size;
+  $('#eLine').innerHTML=d>0.02?`الأصل ${size(file.size)} — أصغر بـ <b>${ar(Math.round(d*100))}٪</b>`:d<-0.02?`الأصل ${size(file.size)} — هذا الخيار يجعله <b>أكبر</b>`:`الأصل ${size(file.size)} — نفس الحجم تقريباً`;
+  $('#eDet').textContent=`${ar(p.w)} × ${ar(p.h)} · ${ar(Math.round(p.fps))} إطار · فيديو ${ar((p.vbr/1e6).toFixed(1))} ميغابت/ث${p.abr?' · صوت '+ar(Math.round(p.abr/1000))+' كيلوبت':' · بدون صوت'}`+(p.capped?' · وصلنا لجودة الأصل، رفع الجودة أكثر لن يفيد':'');
+  renderParts();
+}
+['#fmt','#q','#res','#fps','#aud'].forEach(s=>$(s).onchange=()=>{markPreset(null);estimate()});
+$('#tgt').oninput=estimate;
+
+/* ---------- القوالب الجاهزة ---------- */
+const PRE=[
+  {n:'أفضل جودة بأصغر حجم',s:{fmt:'mp4|hevc',q:'0.09',res:'0',fps:'0',aud:'copy'}},
+  {n:'واتساب',s:{fmt:'mp4|avc',q:'0.045',res:'720',fps:'30',aud:'96000'}},
+  {n:'إنستقرام وتيك توك',s:{fmt:'mp4|avc',q:'0.09',res:'1080',fps:'30',aud:'128000'}},
+  {n:'يوتيوب',s:{fmt:'mp4|avc',q:'0.12',res:'0',fps:'0',aud:'192000'}},
+  {n:'إيميل (أقل من ٢٥ م.ب)',s:{fmt:'mp4|avc',q:'target',tgt:'24',res:'720',fps:'30',aud:'96000'}},
+];
+$('#presets').innerHTML=PRE.map((p,i)=>`<button class="chip" data-i="${i}">${p.n}</button>`).join('');
+function markPreset(i){document.querySelectorAll('#presets .chip').forEach(c=>c.classList.toggle('on',c.dataset.i==i))}
+$('#presets').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const s=PRE[i].s;
+  for(const k in s){const el=$('#'+k);el.value=s[k];if(el.tagName==='SELECT'&&(el.selectedIndex<0||el.selectedOptions[0].disabled)){el.value=k==='fmt'?'mp4|avc':'0'}}
+  markPreset(i);estimate()};
+
+/* ---------- التحويل ---------- */
+let busy=false,conv=null,stopped=false;
+function fmtObj(f){return f==='webm'?new WebMOutputFormat():f==='mov'?new MovOutputFormat({fastStart:'in-memory'}):new Mp4OutputFormat({fastStart:'in-memory'})}
+async function convert({trim,p,copy,onProg}){
+  const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+  const output=new Output({format:fmtObj(p?p.fmt:copy),target:new BufferTarget()});
+  const opts={input,output,showWarnings:false};
+  if(trim)opts.trim=trim;
+  if(p){
+    const v={codec:p.codec,bitrate:p.vbr,forceTranscode:true,keyFrameInterval:2};
+    if(p.w!==even(info.w)||p.h!==even(info.h)){v.width=p.w;v.height=p.h;v.fit='fill'}
+    if(+$('#fps').value&&p.fps<info.fps-0.5)v.frameRate=p.fps;
+    opts.video=v;
+    if(p.abr===0)opts.audio={discard:true};
+    else if(p.audSel==='copy')opts.audio={codec:p.acodec};
+    else{opts.audio={codec:p.acodec,bitrate:p.abr};
+      if(!(await canEncodeAudio(p.acodec).catch(()=>false)))opts.audio={codec:p.acodec}}
+  }else opts.copy={mode:'preferred',shiftTolerance:Infinity};
+  conv=await Conversion.init(opts);
+  if(!conv.isValid){
+    if(p&&opts.audio&&!opts.audio.discard){opts.audio={discard:true};conv=await Conversion.init({...opts,output:new Output({format:fmtObj(p.fmt),target:new BufferTarget()})});if(conv.isValid)onProg(-1)}
+    if(!conv.isValid)throw new Error('invalid');
+  }
+  conv.onProgress=x=>onProg(x);
+  await conv.execute();
+  const o=conv._output||null;conv=null;
+  return opts.output.target.buffer?new Blob([opts.output.target.buffer]):null;
+}
+const EXT={mp4:'mp4',mov:'mov',webm:'webm'};
+const outs=[];
+function renderOuts(){
+  $('#outs').innerHTML=outs.map((o,i)=>`<li class="row"><div class="num">${ar(i+1)}</div><div><div class="t">${esc(o.name)}</div><div class="meta">${size(file.size)} ← <span class="good">${size(o.blob.size)}</span> · المتوقع كان ${size(o.est)} · ${esc(o.desc)}</div></div><button class="ic" data-i="${i}">حفظ</button></li>`).join('');
+}
+$('#outs').onclick=e=>{const i=e.target.dataset.i;if(i!=null)save(outs[i].name,outs[i].blob,$('#cst'))};
+function setBusy(b){busy=b;$('#go').disabled=b;$('#sgo').disabled=b;$('#stop').classList.toggle('hide',!b||!cmpRun);$('#sstop').classList.toggle('hide',!b||cmpRun)}
+let cmpRun=false;
+$('#go').onclick=async()=>{
+  if(!info||busy)return;const p=plan(info.dur);cmpRun=true;stopped=false;setBusy(true);
+  const t0=performance.now();let audioDropped=false;
+  try{
+    const blob=await convert({p,onProg:x=>{if(x<0){audioDropped=true;return}$('#pBar').style.width=(x*100)+'%';const el=(performance.now()-t0)/1000,rem=x>0.02?el*(1-x)/x:0;$('#cst').textContent=`جاري الضغط ${ar(Math.round(x*100))}٪`+(rem?` · باقي تقريباً ${tm(rem)}`:'')}});
+    if(!blob)throw new Error('x');
+    const name=`${base(file.name)}-مضغوط.${EXT[p.fmt]}`;
+    outs.unshift({name,blob,est:p.bytes,desc:$('#fmt').selectedOptions[0].textContent.split(' — ')[0]+` · ${ar(p.w)}×${ar(p.h)}`});renderOuts();
+    $('#pBar').style.width='100%';
+    $('#cst').textContent=`انتهى في ${tm((performance.now()-t0)/1000)} — الحجم الفعلي ${size(blob.size)}`+(audioDropped?' (تعذّر ترميز الصوت فحُذف)':'');
+    await save(name,blob,$('#cst'));
+  }catch(e){$('#cst').textContent=stopped?'تم الإيقاف.':'تعذّر الضغط بهذه الإعدادات. جرّب صيغة إم بي فور الأكثر توافقاً.';$('#pBar').style.width='0'}
+  cmpRun=false;setBusy(false);
+};
+$('#stop').onclick=()=>{stopped=true;conv?.cancel()};
+$('#sstop').onclick=()=>{stopped=true;conv?.cancel()};
+
+/* ---------- التقسيم ---------- */
+const DURS=[['١٥ ثانية',15],['٣٠ ثانية',30],['دقيقة',60],['دقيقة ونص',90],['دقيقتين',120],['٣ دقائق',180],['٥ دقائق',300]];
+$('#durs').innerHTML=DURS.map(([n,s])=>`<button class="chip" data-s="${s}">${n}</button>`).join('');
+$('#durs').onclick=e=>{const s=+e.target.dataset.s;if(!s)return;$('#smode').value='len';$('#mm').value=Math.floor(s/60);$('#ss').value=s%60;modeUI();renderParts()};
+function modeUI(){const n=$('#smode').value==='n';$('#lenL').classList.toggle('hide',n);$('#nL').classList.toggle('hide',!n);
+  const s=(+$('#mm').value||0)*60+(+$('#ss').value||0);document.querySelectorAll('#durs .chip').forEach(c=>c.classList.toggle('on',!n&&+c.dataset.s===s))}
+['#smode','#mm','#ss','#nn','#sq'].forEach(s=>$(s).oninput=()=>{modeUI();renderParts()});
+let parts=[];
+function cuts(){
+  const D=info.dur;let L;
+  if($('#smode').value==='n'){const n=Math.max(1,Math.min(200,Math.floor(+$('#nn').value||1)));L=D/n}
+  else L=Math.max(1,(+$('#mm').value||0)*60+(+$('#ss').value||0));
+  const out=[];for(let s=0;s<D-0.01;s+=L)out.push([s,Math.min(D,s+L)]);
+  if(out.length>1&&out.at(-1)[1]-out.at(-1)[0]<1){const l=out.pop();out.at(-1)[1]=l[1]}
+  return out;
+}
+function partEst(s,e){const m=$('#sq').value;
+  if(m==='copy')return file.size*(e-s)/info.dur;
+  if(m==='exact'){const p=planExact();return(p.vbr+p.abr)*(e-s)/8*1.012}
+  return plan(e-s).bytes}
+function planExact(){return{fmt:/\.webm$/i.test(file.name)?'webm':/\.mov$/i.test(file.name)?'mov':'mp4',codec:['avc','hevc','vp9','av1'].includes(info.vcodec)?info.vcodec:'avc',w:even(info.w),h:even(info.h),fps:info.fps,vbr:Math.round(info.vbr*1.05),abr:info.hasA?info.abr:0,acodec:/\.webm$/i.test(file.name)?'opus':'aac',audSel:'copy'}}
+function renderParts(){
+  if(!info)return;const c=cuts();
+  if(!parts.some(p=>p.blob))parts=c.map(([s,e])=>({s,e}));
+  $('#parts').innerHTML=parts.map((p,i)=>`<li class="row"><div class="num">${ar(i+1)}</div><div><div class="t">${tm(p.s)} ← ${tm(p.e)}</div><div class="meta">المدة ${tm(p.e-p.s)} · ${p.blob?'<span class="good">'+size(p.blob.size)+'</span>':'الحجم المتوقع ≈ '+size(partEst(p.s,p.e))}${p.err?' · تعذّر':''}</div></div>${p.blob?`<button class="ic" data-i="${i}">حفظ</button>`:'<div></div>'}</li>`).join('');
+  const m=$('#sq').value;
+  $('#snote').textContent=`${ar(parts.length)} جزء من فيديو مدته ${tm(info.dur)}. `+(m==='copy'?'هذه الطريقة لا تعيد ضغط الفيديو، فالجودة مطابقة للأصل والتقسيم سريع جداً، لكن القص يكون عند أقرب نقطة مفتاحية فقد يزيد الجزء أو ينقص ثانية أو ثانيتين.':m==='exact'?'قص دقيق بالثانية، مع إعادة ضغط بمعدل بيانات الأصل نفسه فلا يظهر فرق.':'كل جزء يُضغط بالإعدادات المختارة في قسم الضغط.');
+  $('#sall').classList.toggle('hide',!parts.some(p=>p.blob));
+}
+$('#parts').onclick=e=>{const i=e.target.dataset.i;if(i!=null)save(partName(i),parts[i].blob,$('#sst'))};
+let sExt='mp4';
+const partName=i=>`${base(file.name)}-جزء-${String(+i+1).padStart(2,'0')}.${sExt}`;
+$('#sgo').onclick=async()=>{
+  if(!info||busy)return;parts=cuts().map(([s,e])=>({s,e}));renderParts();stopped=false;setBusy(true);
+  const m=$('#sq').value;const t0=performance.now();
+  const p0=m==='cmp'?plan(1):m==='exact'?planExact():null;
+  const copyFmt=/\.webm$/i.test(file.name)?'webm':/\.mov$/i.test(file.name)?'mov':'mp4';
+  sExt=EXT[p0?p0.fmt:copyFmt];
+  for(let i=0;i<parts.length&&!stopped;i++){const P=parts[i];
+    try{
+      const p=m==='cmp'?plan(P.e-P.s):p0;
+      P.blob=await convert({trim:{start:P.s,end:P.e},p,copy:copyFmt,onProg:x=>{if(x<0)return;const t=(i+x)/parts.length;$('#sBar').style.width=(t*100)+'%';$('#sst').textContent=`جاري تجهيز الجزء ${ar(i+1)} من ${ar(parts.length)} — ${ar(Math.round(t*100))}٪`}});
+    }catch(e){P.err=true;if(stopped)break}
+    renderParts();
+  }
+  setBusy(false);
+  const ok=parts.filter(p=>p.blob).length;
+  $('#sst').textContent=stopped?'تم الإيقاف.':ok?`جاهز: ${ar(ok)} جزء في ${tm((performance.now()-t0)/1000)} — احفظ كل جزء لوحده أو كلها مرة وحدة`:'تعذّر التقسيم. جرّب طريقة «قص دقيق بالثانية».';
+  if(!stopped)$('#sBar').style.width='100%';
+};
+$('#sall').onclick=async()=>{const ok=parts.map((p,i)=>({p,i})).filter(x=>x.p.blob);if(!ok.length)return;
+  $('#sst').textContent='جاري تجميع الأجزاء في ملف واحد مضغوط…';
+  const z=new JSZip();ok.forEach(({p,i})=>z.file(partName(i),p.blob));
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+  save(base(file.name)+'-أجزاء.zip',blob,$('#sst'))};
+
+/* ---------- التبويبات ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p))});
+modeUI();
+
+/* ---------- سطح المكتب ---------- */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#151515';x.beginPath();x.roundRect(16,16,224,224,52);x.fill();
+  x.fillStyle='#e5482d';x.beginPath();x.roundRect(46,72,120,112,16);x.fill();
+  x.beginPath();x.moveTo(166,110);x.lineTo(212,84);x.lineTo(212,172);x.lineTo(166,146);x.closePath();x.fill();
+  x.strokeStyle='#fff';x.lineWidth=12;x.lineCap='round';x.lineJoin='round';
+  x.beginPath();x.moveTo(84,110);x.lineTo(106,128);x.lineTo(84,146);x.moveTo(128,110);x.lineTo(106,128);x.lineTo(128,146);x.stroke();
+  return c.toDataURL('image/png')}
+claude.use('desktop').then(async d=>{desk=d;if(!d)return;
+  if(d.app){d.app.dock.setIcon(drawIcon()).catch(()=>{});d.window.setOptions({titleBarStyle:'hiddenInset',dragHeight:40,width:1100,height:820,minWidth:420,minHeight:560}).catch(()=>{});$('.top').style.paddingTop='44px';return}
+  if(await d.install.state()==='available'){const b=$('#install');b.style.display='inline-block';b.onclick=()=>d.install.request().then(r=>{if(r==='installed')b.textContent='تم التثبيت'}).catch(()=>{})}
+}).catch(()=>{});
+}
+</script>
+</body>
+</html>

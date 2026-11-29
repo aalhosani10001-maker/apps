@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ضغط وتحويل الملفات</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ورشة مطبعة هادئة، أداة عمل يومية
+   IDEA: طاولة الطباعة: درج إدخال، شريط إعدادات، صف نتائج
+   PICTURE: منطقة الإفلات الكبيرة نفسها هي الصورة
+   COLOUR and TYPE: أبيض دافئ، حبر أسود، أحمر طماطمي للنتيجة؛ المراعي
+   LAYOUT: تبويبات أعلى، عمود واحد مريح، نتائج صفوف */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#121212);--panel:light-dark(#ffffff,#1c1c1c);--ink:light-dark(#151515,#f1efea);--mute:light-dark(#6b6862,#a19d95);--line:light-dark(#dedad2,#2e2e2e);--acc:#e5482d;--accInk:#fff;--ok:light-dark(#1d7a46,#53c787)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Almarai,"Geeza Pro",Tahoma,sans-serif;overflow-x:clip}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:22px max(4vw,16px) 0;app-region:drag}
+.top *{app-region:no-drag}
+h1{font-size:clamp(24px,3.4vw,36px);line-height:1.1;margin:0;font-weight:800}
+.lead{color:var(--mute);margin:0;flex:1 1 260px;font-size:15px}
+#install{display:none}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:18px max(4vw,16px) 0}
+.tab{font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding:18px max(4vw,16px) 40px;max-width:1100px}
+.pane{display:none}.pane.on{display:block}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;min-height:200px;border:2px dashed var(--line);border-radius:18px;background:var(--panel);padding:28px 18px;cursor:pointer;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--acc);background:light-dark(#fff3f0,#2a1916)}
+.drop b{font-size:20px}.drop span{color:var(--mute);font-size:14px}
+.drop svg{width:56px;height:56px}
+.drop input{display:none}
+.opts{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin:16px 0}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:12px;padding:11px 18px;min-height:44px;cursor:pointer;background:var(--acc);color:var(--accInk)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:8px 0 12px}
+.big{font-size:clamp(30px,5vw,46px);font-weight:800;color:var(--acc);line-height:1}
+.status{color:var(--mute);font-size:14px;min-height:22px}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.row img,.row .ph{width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--mute)}
+.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:right}
+.meta{font-size:13px;color:var(--mute)}.meta .good{color:var(--ok);font-weight:700}
+.act{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
+.ic{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;min-width:44px;min-height:40px;cursor:pointer;padding:0 10px}
+.row[draggable=true]{cursor:grab}.row.dragging{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.grid figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;text-align:center;font-size:13px;color:var(--mute)}
+.grid img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:6px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+@media(max-width:600px){.row{grid-template-columns:44px minmax(0,1fr)}.row .act{grid-column:1/-1;justify-content:start}.row img,.row .ph{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>ضغط وتحويل الملفات</h1>
+  <p class="lead">كل شيء يتم على جهازك، لا يُرفع أي ملف لأي مكان.</p>
+  <button class="btn ghost" id="install">تثبيت كتطبيق على الجهاز</button>
+</header>
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-p="img" aria-selected="true">تصغير الصور</button>
+  <button class="tab" role="tab" data-p="cpdf" aria-selected="false">تصغير بي دي إف</button>
+  <button class="tab" role="tab" data-p="p2i" aria-selected="false">بي دي إف ← صور</button>
+  <button class="tab" role="tab" data-p="mk" aria-selected="false">صور وملفات ← بي دي إف واحد</button>
+</nav>
+<main>
+  <!-- تصغير الصور -->
+  <section class="pane on" id="img">
+    <label class="drop" tabindex="0"><input type="file" accept="image/*" multiple>
+      <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="10" width="44" height="36" rx="6"/><circle cx="20" cy="23" r="4"/><path d="M8 42l13-12 9 8 7-6 11 10"/></svg>
+      <b>اسحب الصور هنا أو اضغط للاختيار</b><span>جي بي جي، بي إن جي، ويب بي — أكثر من صورة مرة وحدة</span></label>
+    <div class="opts">
+      <label>الجودة<select id="iq"><option value="0.92">بدون فرق ملحوظ (موصى به)</option><option value="0.85">متوازن</option><option value="0.75">أصغر حجم</option></select></label>
+      <label>الصيغة<select id="if"><option value="same">نفس صيغة الصورة</option><option value="image/jpeg">جي بي جي</option><option value="image/webp">ويب بي (الأصغر غالباً)</option></select></label>
+      <label>أقصى عرض أو ارتفاع<select id="im"><option value="0">بدون تغيير المقاس</option><option value="3840">٣٨٤٠ بكسل (فور كي)</option><option value="2560">٢٥٦٠ بكسل</option><option value="1920">١٩٢٠ بكسل</option><option value="1080">١٠٨٠ بكسل</option></select></label>
+    </div>
+    <div class="sum" hidden id="isum"><span class="big" id="ibig"></span><span id="itxt"></span></div>
+    <div class="bar"><button class="btn" id="isave" disabled>حفظ الكل</button><button class="btn ghost" id="iclr" disabled>مسح القائمة</button></div>
+    <div class="status" id="ist"></div>
+    <ul class="list" id="ilist"></ul>
+  </section>
+
+  <!-- تصغير بي دي إف -->
+  <section class="pane" id="cpdf">
+    <label class="drop" tabindex="0"><input type="file" accept="application/pdf,.pdf" multiple>
+      <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 6h20l10 10v34H14z"/><path d="M34 6v10h10"/><path d="M22 30l7 7 7-7M29 22v15"/></svg>
+      <b>اسحب ملفات البي دي إف هنا</b><span>يصغّر الحجم ويحافظ على النصوص والخطوط كما هي</span></label>
+    <div class="opts">
+      <label>مستوى التصغير<select id="cl">
+        <option value="hi">جودة عالية — لا فرق ملحوظ (موصى به)</option>
+        <option value="0">بدون أي تغيير في الصور — تنظيف بنية الملف فقط</option>
+        <option value="mid">متوازن — للإرسال بالواتساب والإيميل</option>
+      </select></label>
+    </div>
+    <div class="sum" hidden id="csum"><span class="big" id="cbig"></span><span id="ctxt"></span></div>
+    <div class="bar"><button class="btn" id="csave" disabled>حفظ الكل</button><button class="btn ghost" id="cclr" disabled>مسح القائمة</button></div>
+    <div class="status" id="cst"></div>
+    <ul class="list" id="clist"></ul>
+    <p class="note">إذا كان الملف مضغوطاً أصلاً ولم يصغر، يبقى كما هو ولن يكبر أبداً. الملفات المحمية بكلمة سر قد لا تُضغط.</p>
+  </section>
+
+  <!-- بي دي إف إلى صور -->
+  <section class="pane" id="p2i">
+    <label class="drop" tabindex="0"><input type="file" accept="application/pdf,.pdf">
+      <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 6h18l8 8v20H10z"/><path d="M28 6v8h8"/><rect x="26" y="30" width="24" height="20" rx="4"/><path d="M28 47l7-7 5 4 4-3 4 4"/></svg>
+      <b>اسحب ملف بي دي إف هنا</b><span>كل صفحة تتحول إلى صورة</span></label>
+    <div class="opts">
+      <label>الدقة<select id="ps"><option value="2">عالية (مناسبة للشاشات والسوشال)</option><option value="3">عالية جداً (للطباعة)</option><option value="4.17">٣٠٠ نقطة بالبوصة (طباعة احترافية)</option><option value="1.5">خفيفة</option></select></label>
+      <label>الصيغة<select id="pf"><option value="image/png">بي إن جي (بدون فقد)</option><option value="image/jpeg">جي بي جي (أصغر)</option></select></label>
+      <button class="btn" id="pgo" disabled>تحويل</button>
+    </div>
+    <div class="bar"><button class="btn" id="psave" disabled>حفظ كل الصور</button></div>
+    <div class="status" id="pst"></div>
+    <div class="grid" id="pgrid"></div>
+  </section>
+
+  <!-- إنشاء ودمج -->
+  <section class="pane" id="mk">
+    <label class="drop" tabindex="0"><input type="file" accept="application/pdf,.pdf,image/*" multiple>
+      <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="8" y="8" width="22" height="28" rx="3"/><rect x="18" y="16" width="22" height="28" rx="3"/><rect x="28" y="22" width="22" height="28" rx="3" fill="var(--panel)"/></svg>
+      <b>اسحب صوراً أو ملفات بي دي إف</b><span>رتّبها بالسحب أو بالأسهم، ثم احفظها ملفاً واحداً</span></label>
+    <div class="opts">
+      <label>مقاس صفحة الصور<select id="mz"><option value="img">نفس مقاس الصورة</option><option value="a4">إيه فور عمودي</option><option value="a4l">إيه فور أفقي</option></select></label>
+      <label>اسم الملف<input type="text" id="mn" value="ملف-مدموج"></label>
+      <button class="btn" id="mgo" disabled>إنشاء الملف</button>
+      <button class="btn ghost" id="mclr" disabled>مسح القائمة</button>
+    </div>
+    <div class="status" id="mst"></div>
+    <ul class="list" id="mlist"></ul>
+  </section>
+</main>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ar=n=>Number(n).toLocaleString('ar-EG');
+const size=b=>b<1024*1024?ar((b/1024).toFixed(0))+' ك.ب':ar((b/1048576).toFixed(b<10485760?2:1))+' م.ب';
+const base=n=>n.replace(/\.[^.]+$/,'');
+const extOf=t=>({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[t]||'png');
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+const {PDFDocument,PDFName,PDFNumber,PDFRawStream,PDFArray,PDFRef,PDFDict}=window.PDFLib||{};
+
+/* ---------- الحفظ ---------- */
+let dl=null,desk=null;
+(async()=>{try{dl=await claude.use('downloads')}catch(e){}})();
+async function save(name,blob,st){
+  try{
+    if(dl){await dl.save({filename:name,data:blob});st&&(st.textContent='تم الحفظ: '+name);return true}
+    if(desk?.fs){
+      const home=await desk.os.homedir();const p=home+'/Downloads/'+name;
+      const buf=new Uint8Array(await blob.arrayBuffer());await desk.fs.writeFile(p,buf);
+      desk.shell.showItemInFolder(p).catch(()=>{});st&&(st.textContent='تم الحفظ في مجلد التنزيلات: '+name);return true}
+    st&&(st.textContent='الحفظ غير متاح هنا. افتح الأداة من تطبيق كلود على الكمبيوتر.');
+  }catch(e){
+    const c=e?.code||'';
+    st&&(st.textContent=c==='declined'?'تم إلغاء الحفظ.':c==='rate_limited'?'نافذة حفظ مفتوحة أصلاً، أكملها ثم حاول مرة ثانية.':'تعذّر الحفظ، حاول مرة ثانية.');
+  }
+  return false;
+}
+async function saveMany(files,zipName,st){
+  if(!files.length)return;
+  if(files.length===1)return save(files[0].name,files[0].blob,st);
+  st.textContent='جاري تجهيز ملف مضغوط يضم كل الملفات…';
+  const z=new JSZip();const used={};
+  for(const f of files){let n=f.name;if(used[n]){n=base(n)+'-'+(++used[n])+'.'+n.split('.').pop()}else used[n]=1;z.file(n,f.blob)}
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+  return save(zipName+'.zip',blob,st);
+}
+
+/* ---------- التبويبات ومناطق الإفلات ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p));
+  try{localStorage.setItem('tab',t.dataset.p)}catch(e){}
+});
+try{const s=localStorage.getItem('tab');s&&document.querySelector(`.tab[data-p="${s}"]`)?.click()}catch(e){}
+function dropzone(pane,fn){
+  const d=pane.querySelector('.drop'),inp=d.querySelector('input');
+  inp.onchange=()=>{fn([...inp.files]);inp.value=''};
+  d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}};
+  d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+  d.ondragleave=()=>d.classList.remove('over');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('over');fn([...e.dataTransfer.files])};
+}
+
+/* ---------- ١) تصغير الصور ---------- */
+const imgs=[];
+async function loadBitmap(file){return await createImageBitmap(file,{imageOrientation:'from-image'})}
+function canvasBlob(c,type,q){return new Promise(r=>c.toBlob(r,type,q))}
+async function compressImage(file,q,fmt,max){
+  const bmp=await loadBitmap(file);
+  let w=bmp.width,h=bmp.height;const resized=max&&Math.max(w,h)>max;
+  if(resized){const k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+  let type=fmt==='same'?(['image/jpeg','image/png','image/webp'].includes(file.type)?file.type:'image/jpeg'):fmt;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,w,h)}
+  x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,w,h);bmp.close?.();
+  let out=await canvasBlob(c,type,type==='image/png'?undefined:q);
+  const sameType=type===file.type;
+  if(!resized&&sameType&&out.size>=file.size)return{blob:file,kept:true,type};
+  return{blob:out,kept:false,type,w,h};
+}
+function renderImgs(){
+  const L=$('#ilist');
+  L.innerHTML=imgs.map((it,i)=>`<li class="row"><img src="${it.thumb}" alt=""><div><div class="nm">${esc(it.file.name)}</div><div class="meta">${it.res?(it.res.kept?'مضغوطة أصلاً، بقيت كما هي — جرّب صيغة ويب بي':`${size(it.file.size)} ← <span class="good">${size(it.res.blob.size)}</span> (أصغر بـ ${ar(Math.max(0,Math.round((1-it.res.blob.size/it.file.size)*100)))}٪)`):(it.err?esc(it.err):'جاري الضغط…')}</div></div><div class="act">${it.res?`<button class="ic" data-s="${i}">حفظ</button>`:''}</div></li>`).join('');
+  const done=imgs.filter(i=>i.res);const a=done.reduce((s,i)=>s+i.file.size,0),b=done.reduce((s,i)=>s+i.res.blob.size,0);
+  $('#isum').hidden=!done.length;
+  if(done.length){$('#ibig').textContent='−'+ar(Math.max(0,Math.round((1-b/a)*100)))+'٪';$('#itxt').textContent=`${ar(done.length)} صورة: من ${size(a)} إلى ${size(b)}`}
+  $('#isave').disabled=!done.length;$('#iclr').disabled=!imgs.length;
+}
+$('#ilist').onclick=e=>{const i=e.target.dataset.s;if(i!=null){const it=imgs[i];save(outName(it),it.res.blob,$('#ist'))}};
+const outName=it=>base(it.file.name)+(it.res.kept?'':'-مضغوطة')+'.'+(it.res.kept?it.file.name.split('.').pop():extOf(it.res.type));
+let iBusy=false;
+async function runImgs(){
+  if(iBusy)return;iBusy=true;
+  const q=+$('#iq').value,f=$('#if').value,m=+$('#im').value;
+  for(const it of imgs){if(it.res||it.err)continue;
+    try{it.res=await compressImage(it.file,q,f,m)}catch(e){it.err='تعذّر فتح هذه الصورة (صيغة غير مدعومة؟)'}
+    renderImgs()}
+  iBusy=false;$('#ist').textContent='';
+}
+dropzone($('#img'),fs=>{
+  for(const f of fs){if(!f.type.startsWith('image/')&&!/\.(heic|heif)$/i.test(f.name))continue;imgs.push({file:f,thumb:URL.createObjectURL(f)})}
+  renderImgs();$('#ist').textContent='جاري الضغط…';runImgs();
+});
+['#iq','#if','#im'].forEach(s=>$(s).onchange=()=>{imgs.forEach(i=>{i.res=null;i.err=null});renderImgs();runImgs()});
+$('#isave').onclick=()=>saveMany(imgs.filter(i=>i.res).map(i=>({name:outName(i),blob:i.res.blob})),'صور-مضغوطة',$('#ist'));
+$('#iclr').onclick=()=>{imgs.length=0;renderImgs()};
+
+/* ---------- ٢) تصغير بي دي إف ---------- */
+const pdfs=[];
+const LEVELS={hi:{q:0.85,max:3500},mid:{q:0.72,max:2200}};
+const nm=s=>PDFName.of(s);
+function filterOf(dict,ctx){let f=dict.get(nm('Filter'));if(f instanceof PDFRef)f=ctx.lookup(f);if(f instanceof PDFArray){if(f.size()!==1)return null;f=f.get(0)}return f?f.toString():null}
+function isRGB(dict,ctx){let cs=dict.get(nm('ColorSpace'));if(cs instanceof PDFRef)cs=ctx.lookup(cs);
+  if(!cs)return false;if(cs.toString()==='/DeviceRGB')return true;
+  if(cs instanceof PDFArray&&cs.size()===2&&cs.get(0).toString()==='/ICCBased'){let s=cs.get(1);if(s instanceof PDFRef)s=ctx.lookup(s);const n=s?.dict?.get(nm('N'));return n&&n.toString()==='3'}
+  return false}
+async function compressPdf(file,level,onProg){
+  const src=new Uint8Array(await file.arrayBuffer());
+  const doc=await PDFDocument.load(src,{ignoreEncryption:true,updateMetadata:false});
+  if(doc.isEncrypted)throw new Error('enc');
+  let n=0,changed=0;
+  if(level!=='0'){
+    const {q,max}=LEVELS[level];const ctx=doc.context;
+    const objs=ctx.enumerateIndirectObjects().filter(([,o])=>o instanceof PDFRawStream&&o.dict.get(nm('Subtype'))===nm('Image'));
+    for(const [ref,o] of objs){
+      n++;onProg(n,objs.length);
+      const d=o.dict;
+      if(filterOf(d,ctx)!=='/DCTDecode'||!isRGB(d,ctx)||d.get(nm('Decode'))||d.get(nm('ImageMask')))continue;
+      try{
+        const bmp=await createImageBitmap(new Blob([o.contents],{type:'image/jpeg'}));
+        let w=bmp.width,h=bmp.height;if(Math.max(w,h)>max){const k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+        const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+        x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,w,h);bmp.close?.();
+        const b=await canvasBlob(c,'image/jpeg',q);const bytes=new Uint8Array(await b.arrayBuffer());
+        if(bytes.length<o.contents.length*0.92){
+          const nd=d.clone(ctx);nd.set(nm('Width'),PDFNumber.of(w));nd.set(nm('Height'),PDFNumber.of(h));
+          nd.set(nm('BitsPerComponent'),PDFNumber.of(8));nd.delete(nm('DecodeParms'));nd.set(nm('Length'),PDFNumber.of(bytes.length));
+          ctx.assign(ref,PDFRawStream.of(nd,bytes));changed++}
+      }catch(e){}
+    }
+  }
+  const out=await doc.save({useObjectStreams:true,addDefaultPage:false,updateFieldAppearances:false});
+  if(out.length>=src.length)return{blob:file,kept:true,changed};
+  return{blob:new Blob([out],{type:'application/pdf'}),kept:false,changed};
+}
+function renderPdfs(){
+  $('#clist').innerHTML=pdfs.map((it,i)=>`<li class="row"><div class="ph">بي دي إف</div><div><div class="nm">${esc(it.file.name)}</div><div class="meta">${it.res?(it.res.kept?'الملف مضغوط أصلاً، بقي كما هو':`${size(it.file.size)} ← <span class="good">${size(it.res.blob.size)}</span> (أصغر بـ ${ar(Math.round((1-it.res.blob.size/it.file.size)*100))}٪)`):(it.err?esc(it.err):esc(it.prog||'بالانتظار…'))}</div></div><div class="act">${it.res?`<button class="ic" data-s="${i}">حفظ</button>`:''}</div></li>`).join('');
+  const done=pdfs.filter(i=>i.res);const a=done.reduce((s,i)=>s+i.file.size,0),b=done.reduce((s,i)=>s+i.res.blob.size,0);
+  $('#csum').hidden=!done.length;
+  if(done.length){$('#cbig').textContent='−'+ar(Math.max(0,Math.round((1-b/a)*100)))+'٪';$('#ctxt').textContent=`${ar(done.length)} ملف: من ${size(a)} إلى ${size(b)}`}
+  $('#csave').disabled=!done.length;$('#cclr').disabled=!pdfs.length;
+}
+const pdfOut=it=>base(it.file.name)+(it.res.kept?'':'-مضغوط')+'.pdf';
+$('#clist').onclick=e=>{const i=e.target.dataset.s;if(i!=null)save(pdfOut(pdfs[i]),pdfs[i].res.blob,$('#cst'))};
+let cBusy=false;
+async function runPdfs(){
+  if(cBusy)return;cBusy=true;const lv=$('#cl').value;
+  for(const it of pdfs){if(it.res||it.err)continue;
+    it.prog='جاري التحليل…';renderPdfs();
+    try{it.res=await compressPdf(it.file,lv,(a,b)=>{it.prog=`جاري ضغط الصور داخل الملف ${ar(a)} من ${ar(b)}…`;if(a%3===0||a===b)renderPdfs()})}
+    catch(e){it.err=e.message==='enc'?'الملف محمي بكلمة سر ولا يمكن ضغطه':'تعذّر قراءة هذا الملف'}
+    renderPdfs()}
+  cBusy=false;
+}
+dropzone($('#cpdf'),fs=>{for(const f of fs)if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))pdfs.push({file:f});renderPdfs();runPdfs()});
+$('#cl').onchange=()=>{pdfs.forEach(i=>{i.res=null;i.err=null});renderPdfs();runPdfs()};
+$('#csave').onclick=()=>saveMany(pdfs.filter(i=>i.res).map(i=>({name:pdfOut(i),blob:i.res.blob})),'ملفات-مضغوطة',$('#cst'));
+$('#cclr').onclick=()=>{pdfs.length=0;renderPdfs()};
+
+/* ---------- ٣) بي دي إف إلى صور ---------- */
+let pFile=null,pOut=[];
+dropzone($('#p2i'),fs=>{const f=fs.find(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name));if(!f)return;pFile=f;$('#pgo').disabled=false;$('#pst').textContent='الملف: '+f.name;convertPdf()});
+$('#pgo').onclick=convertPdf;
+async function convertPdf(){
+  if(!pFile)return;$('#pgo').disabled=true;$('#psave').disabled=true;pOut.forEach(o=>URL.revokeObjectURL(o.url));pOut=[];$('#pgrid').innerHTML='';
+  const sc=+$('#ps').value,type=$('#pf').value;
+  try{
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await pFile.arrayBuffer())}).promise;
+    for(let i=1;i<=pdf.numPages;i++){
+      $('#pst').textContent=`جاري تحويل الصفحة ${ar(i)} من ${ar(pdf.numPages)}…`;
+      const pg=await pdf.getPage(i),vp=pg.getViewport({scale:sc});
+      const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:x,viewport:vp}).promise;
+      const blob=await canvasBlob(c,type,0.95),url=URL.createObjectURL(blob);
+      const name=`${base(pFile.name)}-صفحة-${String(i).padStart(2,'0')}.${extOf(type)}`;
+      pOut.push({name,blob,url});
+      const fig=document.createElement('figure');fig.innerHTML=`<img src="${url}" alt=""><figcaption>صفحة ${ar(i)} · ${size(blob.size)}</figcaption><button class="ic" data-i="${i-1}">حفظ</button>`;
+      $('#pgrid').appendChild(fig);pg.cleanup();
+    }
+    $('#pst').textContent=`جاهز: ${ar(pdf.numPages)} صورة بمقاس ${ar(pOut[0]?Math.round(sc*100):0)}٪`;$('#psave').disabled=!pOut.length;
+  }catch(e){$('#pst').textContent='تعذّر فتح الملف. هل هو محمي بكلمة سر؟'}
+  $('#pgo').disabled=false;
+}
+$('#pgrid').onclick=e=>{const i=e.target.dataset.i;if(i!=null)save(pOut[i].name,pOut[i].blob,$('#pst'))};
+$('#psave').onclick=()=>saveMany(pOut,base(pFile.name)+'-صور',$('#pst'));
+['#ps','#pf'].forEach(s=>$(s).onchange=()=>pFile&&convertPdf());
+
+/* ---------- ٤) صور وملفات إلى بي دي إف واحد ---------- */
+const mk=[];let dragI=null;
+function renderMk(){
+  $('#mlist').innerHTML=mk.map((it,i)=>`<li class="row" draggable="true" data-i="${i}">${it.thumb?`<img src="${it.thumb}" alt="">`:'<div class="ph">بي دي إف</div>'}<div><div class="nm">${ar(i+1)}. ${esc(it.file.name)}</div><div class="meta">${size(it.file.size)}</div></div><div class="act"><button class="ic" data-u="${i}" aria-label="لأعلى">↑</button><button class="ic" data-d="${i}" aria-label="لأسفل">↓</button><button class="ic" data-x="${i}" aria-label="حذف">✕</button></div></li>`).join('');
+  $('#mgo').disabled=!mk.length;$('#mclr').disabled=!mk.length;
+}
+$('#mlist').onclick=e=>{const d=e.target.dataset;let i;
+  if(d.u!=null&&(i=+d.u)>0)[mk[i-1],mk[i]]=[mk[i],mk[i-1]];
+  else if(d.d!=null&&(i=+d.d)<mk.length-1)[mk[i+1],mk[i]]=[mk[i],mk[i+1]];
+  else if(d.x!=null)mk.splice(+d.x,1);else return;renderMk()};
+$('#mlist').ondragstart=e=>{const r=e.target.closest('.row');if(!r)return;dragI=+r.dataset.i;r.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','')};
+$('#mlist').ondragover=e=>{if(dragI!=null)e.preventDefault()};
+$('#mlist').ondrop=e=>{if(dragI==null)return;e.preventDefault();e.stopPropagation();const r=e.target.closest('.row');if(r){const t=+r.dataset.i;const [m]=mk.splice(dragI,1);mk.splice(t,0,m)}dragI=null;renderMk()};
+$('#mlist').ondragend=()=>{dragI=null;renderMk()};
+dropzone($('#mk'),fs=>{for(const f of fs){const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);if(!isPdf&&!f.type.startsWith('image/'))continue;mk.push({file:f,thumb:isPdf?null:URL.createObjectURL(f)})}renderMk()});
+$('#mclr').onclick=()=>{mk.length=0;renderMk()};
+async function embedImage(doc,file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  if(file.type==='image/jpeg'){try{return await doc.embedJpg(buf)}catch(e){}}
+  if(file.type==='image/png'){try{return await doc.embedPng(buf)}catch(e){}}
+  const bmp=await loadBitmap(file);const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);
+  return await doc.embedPng(new Uint8Array(await (await canvasBlob(c,'image/png')).arrayBuffer()));
+}
+$('#mgo').onclick=async()=>{
+  $('#mgo').disabled=true;const st=$('#mst');const mode=$('#mz').value;
+  try{
+    const out=await PDFDocument.create();
+    for(let k=0;k<mk.length;k++){const f=mk[k].file;st.textContent=`جاري إضافة ${ar(k+1)} من ${ar(mk.length)}…`;
+      if(!mk[k].thumb){const src=await PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
+        (await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p))}
+      else{const im=await embedImage(out,f);
+        if(mode==='img'){const w=im.width*0.75,h=im.height*0.75;out.addPage([w,h]).drawImage(im,{x:0,y:0,width:w,height:h})}
+        else{const [W,H]=mode==='a4'?[595.28,841.89]:[841.89,595.28],m=24,k2=Math.min((W-2*m)/im.width,(H-2*m)/im.height),w=im.width*k2,h=im.height*k2;
+          out.addPage([W,H]).drawImage(im,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}}}
+    const bytes=await out.save({useObjectStreams:true});
+    const name=($('#mn').value.trim()||'ملف-مدموج').replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+    st.textContent=`جاهز: ${ar(out.getPageCount())} صفحة · ${size(bytes.length)}`;
+    await save(name,new Blob([bytes],{type:'application/pdf'}),st);
+  }catch(e){st.textContent='تعذّر إنشاء الملف. تأكد أن الملفات غير محمية بكلمة سر.'}
+  $('#mgo').disabled=false;
+};
+
+/* ---------- تطبيق سطح المكتب ---------- */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#151515';x.beginPath();x.roundRect(16,16,224,224,52);x.fill();
+  x.fillStyle='#ffffff';x.beginPath();x.roundRect(62,50,104,136,12);x.fill();
+  x.fillStyle='#e5482d';x.beginPath();x.roundRect(98,86,104,136,12);x.fill();
+  x.strokeStyle='#fff';x.lineWidth=12;x.lineCap='round';x.lineJoin='round';
+  x.beginPath();x.moveTo(150,112);x.lineTo(150,190);x.moveTo(124,166);x.lineTo(150,192);x.lineTo(176,166);x.stroke();
+  return c.toDataURL('image/png')}
+(async()=>{
+  try{desk=await claude.use('desktop')}catch(e){}
+  if(!desk)return;
+  if(desk.app){desk.app.dock.setIcon(drawIcon()).catch(()=>{});
+    desk.window.setOptions({titleBarStyle:'hiddenInset',dragHeight:40,width:1040,height:760,minWidth:420,minHeight:520}).catch(()=>{});
+    document.querySelector('.top').style.paddingTop='44px';return}
+  try{if(await desk.install.state()==='available'){const b=$('#install');b.style.display='inline-block';
+    b.onclick=()=>desk.install.request().then(r=>{if(r==='installed')b.textContent='تم التثبيت'}).catch(()=>{})}}catch(e){}
+})();
+renderImgs();renderPdfs();renderMk();
+}
+</script>
+</body>
+</html>
