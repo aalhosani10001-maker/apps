@@ -152,10 +152,11 @@
     self.pvc.dataSource = self; self.pvc.delegate = self;
     // اتجاه التقليب: من الطرف الأيمن (الافتراضي) أو من الأيسر حسب الإعدادات
     self.pvc.flipR = QStore.shared.flipFromRight;
-    self.pvc.view.semanticContentAttribute = self.pvc.flipR ? UISemanticContentAttributeForceLeftToRight : UISemanticContentAttributeForceRightToLeft;
+    // نثبّت الاتجاه الأساسي، ونعكس ترتيب الصفحات للمصحف العربي: السحب من اليسار إلى اليمين = الصفحة التالية
+    self.pvc.view.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
     if (curl) self.pvc.doubleSided = NO;
     [self addChildViewController:self.pvc];
-    [self setOverrideTraitCollection:[UITraitCollection traitCollectionWithLayoutDirection:self.pvc.flipR ? UITraitEnvironmentLayoutDirectionLeftToRight : UITraitEnvironmentLayoutDirectionRightToLeft] forChildViewController:self.pvc];
+    [self setOverrideTraitCollection:[UITraitCollection traitCollectionWithLayoutDirection:UITraitEnvironmentLayoutDirectionLeftToRight] forChildViewController:self.pvc];
     self.pvc.view.frame = self.view.bounds; self.pvc.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view insertSubview:self.pvc.view atIndex:0];
     [self.pvc didMoveToParentViewController:self];
@@ -168,8 +169,8 @@
     [super viewWillTransitionToSize:size withTransitionCoordinator:c];
     [c animateAlongsideTransition:nil completion:^(id ctx) { if ([self wantSpread] != self.spread) [self rebuildPVC]; }];
 }
-- (UIViewController *)pageViewController:(UIPageViewController *)p viewControllerBeforeViewController:(QLeafVC *)vc { return [self leafFor:vc.unit - 1]; }
-- (UIViewController *)pageViewController:(UIPageViewController *)p viewControllerAfterViewController:(QLeafVC *)vc { return [self leafFor:vc.unit + 1]; }
+- (UIViewController *)pageViewController:(UIPageViewController *)p viewControllerBeforeViewController:(QLeafVC *)vc { return [self leafFor:vc.unit + (p.flipR ? -1 : 1)]; }
+- (UIViewController *)pageViewController:(UIPageViewController *)p viewControllerAfterViewController:(QLeafVC *)vc { return [self leafFor:vc.unit + (p.flipR ? 1 : -1)]; }
 - (void)pageViewController:(UIPageViewController *)p didFinishAnimating:(BOOL)f previousViewControllers:(NSArray *)prev transitionCompleted:(BOOL)done {
     if (!done) return;
     QLeafVC *l = (QLeafVC *)p.viewControllers.firstObject;
@@ -189,7 +190,7 @@
     NSInteger cur = [self unitFor:self.page], nu = [self unitFor:p];
     self.page = p; self.highlight = a;
     if (nu != cur || !self.currentLeaf) {
-        UIPageViewControllerNavigationDirection d = nu > cur ? UIPageViewControllerNavigationDirectionForward : UIPageViewControllerNavigationDirectionReverse;
+        UIPageViewControllerNavigationDirection d = (nu > cur) == self.pvc.flipR ? UIPageViewControllerNavigationDirectionForward : UIPageViewControllerNavigationDirectionReverse;
         [self.pvc setViewControllers:@[[self leafFor:nu]] direction:d animated:anim && labs(nu - cur) == 1 completion:nil];
     } else [self.currentLeaf showHighlight:a hideFrom:self.hideFrom to:self.hideTo reveal:self.reveal];
     [self pageShown];
@@ -339,7 +340,7 @@
     for (NSInteger i = 0; i < (NSInteger)names.count; i++)
         [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@%@", names[i], QStore.shared.theme == i ? @"  ✓" : @""] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.theme = i; }]];
     [a addAction:[UIAlertAction actionWithTitle:QStore.shared.flipStyle == 0 ? @"التقليب: ورق ← غيّره إلى سحب" : @"التقليب: سحب ← غيّره إلى ورق" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.flipStyle = QStore.shared.flipStyle ? 0 : 1; }]];
-    [a addAction:[UIAlertAction actionWithTitle:QStore.shared.flipFromRight ? @"التقليب من الطرف الأيمن ← غيّره للأيسر" : @"التقليب من الطرف الأيسر ← غيّره للأيمن" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.flipFromRight = !QStore.shared.flipFromRight; }]];
+    [a addAction:[UIAlertAction actionWithTitle:QStore.shared.flipFromRight ? @"التقليب: سحب من اليمين لليسار ← غيّره" : @"التقليب: سحب من اليسار لليمين ← غيّره" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.flipFromRight = !QStore.shared.flipFromRight; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"الإعدادات" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QPresent(self, QMakeSettings()); }]];
     [a addAction:[UIAlertAction actionWithTitle:@"إغلاق" style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:a animated:YES completion:nil];

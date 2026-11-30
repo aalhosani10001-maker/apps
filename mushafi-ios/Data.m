@@ -244,10 +244,10 @@ NSArray<NSArray<NSString *> *> *QReciters(void) {
 - (void)setKeepAwake:(BOOL)b { [self.u setBool:b forKey:@"q_awake"]; [self post]; }
 - (BOOL)fridayReminder { return [self.u boolForKey:@"q_friday"]; }
 - (void)setFridayReminder:(BOOL)b { [self.u setBool:b forKey:@"q_friday"]; [self post]; }
-- (BOOL)flipFromRight { id v = [self.u objectForKey:@"q_flipR"]; return v ? [v boolValue] : YES; }
-- (void)setFlipFromRight:(BOOL)b { [self.u setBool:b forKey:@"q_flipR"]; [self post]; }
-- (NSInteger)launchMode { return [self.u integerForKey:@"q_launch"]; }
-- (void)setLaunchMode:(NSInteger)m { [self.u setInteger:m forKey:@"q_launch"]; [self post]; }
+- (BOOL)flipFromRight { return [self.u boolForKey:@"q_flipR2"]; }
+- (void)setFlipFromRight:(BOOL)b { [self.u setBool:b forKey:@"q_flipR2"]; [self post]; }
+- (NSInteger)launchMode { id v = [self.u objectForKey:@"q_launch2"]; return v ? [v integerValue] : 2; }
+- (void)setLaunchMode:(NSInteger)m { [self.u setInteger:m forKey:@"q_launch2"]; [self post]; }
 - (BOOL)spread { id v = [self.u objectForKey:@"q_spread"]; return v ? [v boolValue] : YES; }
 - (void)setSpread:(BOOL)b { [self.u setBool:b forKey:@"q_spread"]; [self post]; }
 - (NSInteger)repeatCount { NSInteger r = [self.u integerForKey:@"q_repeat"]; return r < 1 ? 1 : r; }

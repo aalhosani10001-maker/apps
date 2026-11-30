@@ -295,7 +295,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (self.mode == 3 && !self.rows.count) return @"اضغط ＋ لإضافة سورة أو آيات تحفظها. التطبيق يذكّرك بموعد مراجعتها، وكل ما أتقنتها تتباعد المراجعة.";
     if (self.mode == 2 && s == 1 && !self.rows.count) return @"اضغط مطوّلاً على أي آية واختر «إضافة علامة».";
-    if (self.mode == 4 && s == 1) return @"«من الطرف الأيمن»: تسحب الصفحة من يمين الشاشة إلى يسارها لتنتقل للصفحة التالية.";
+    if (self.mode == 4 && s == 1) return @"مثل المصحف الورقي: اسحب الصفحة من اليسار إلى اليمين لتنتقل للصفحة التالية.";
     if (self.mode == 4 && s == 7) return @"الخط والنص والترقيم من إصدارات مجمع الملك فهد لطباعة المصحف الشريف (رواية حفص عن عاصم، مصحف المدينة النبوية ١٤٤١هـ)، وترتيب الأسطر مطابق لبيانات المجمع في كل الصفحات والآيات. التلاوات من موقع «كل آية».";
     return nil;
 }
@@ -353,7 +353,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
         NSInteger s = ip.section, r = ip.row;
         if (s == 0) { cf.text = QTheme.names[r]; c.accessoryType = st.theme == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
         if (s == 1 && r < 2) { cf.text = r == 0 ? @"ورق (مثل المصحف)" : @"سحب"; c.accessoryType = st.flipStyle == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
-        if (s == 1 && r >= 2) { cf.text = r == 2 ? @"التقليب من الطرف الأيمن" : @"التقليب من الطرف الأيسر"; c.accessoryType = st.flipFromRight == (r == 2) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 1 && r >= 2) { cf.text = r == 2 ? @"اسحب من اليسار لليمين (مثل المصحف)" : @"اسحب من اليمين لليسار"; c.accessoryType = st.flipFromRight == (r == 3) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
         if (s == 2) { cf.text = @[@"افتح المصحف من آخر صفحة قرأتها", @"افتح المصحف من البداية (الفاتحة)", @"افتح الصفحة الرئيسية"][r]; c.accessoryType = st.launchMode == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
         if (s == 3) {
             cf.text = r == 0 ? @"صفحتين جنب بعض في الشاشة العريضة" : @"إبقاء الشاشة مضاءة أثناء القراءة";
@@ -422,7 +422,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
         NSInteger s = ip.section, r = ip.row;
         if (s == 0) { st.theme = r; [self restyle]; }
         if (s == 1 && r < 2) st.flipStyle = r;
-        if (s == 1 && r >= 2) st.flipFromRight = r == 2;
+        if (s == 1 && r >= 2) st.flipFromRight = r == 3;
         if (s == 2) st.launchMode = r;
         if (s == 4) {
             UIAlertController *x = [self sheet:@"اختر القارئ" msg:nil at:ip]; NSArray *rs = QReciters();
