@@ -61,6 +61,8 @@ NSString *QTakeCrash(void);
 @property (nonatomic) NSInteger reciter;
 @property (nonatomic) NSInteger flipStyle;      // 0 ورق، 1 سحب
 @property (nonatomic) BOOL keepAwake, fridayReminder, spread;
+@property (nonatomic) BOOL flipFromRight;     // التقليب يبدأ من طرف الصفحة الأيمن
+@property (nonatomic) NSInteger launchMode;     // 0 المصحف من آخر صفحة، 1 المصحف من البداية، 2 الصفحة الرئيسية
 @property (nonatomic) NSInteger repeatCount;    // تكرار الآية في الاستماع
 @property (nonatomic) int lastPage;
 @property (nonatomic) int stopAyah;             // «وقفت هنا» (-1 لا شيء)
@@ -124,3 +126,8 @@ UIViewController *QMakeBookmarks(void);
 UIViewController *QMakeMemo(void);
 UIViewController *QMakeSettings(void);
 void QPresent(UIViewController *from, UIViewController *vc);
+// المواقيت والقبلة
+UIViewController *QMakePrayer(void);
+UIViewController *QMakeQibla(void);
+NSString *QNextPrayerLine(void);
+void QSchedulePrayerAlerts(void);

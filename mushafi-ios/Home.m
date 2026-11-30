@@ -88,12 +88,19 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
         [self.stack.trailingAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.trailingAnchor constant:-18]]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(build) name:QChanged object:nil];
     UILabel *wait = label(@"جاري تجهيز المصحف…", QFont(16, UIFontWeightMedium), UIColor.grayColor); [self.stack addArrangedSubview:wait];
-    [QData.shared loadAsync:^{ [self build]; [self showCrashIfAny]; }];
+    [QData.shared loadAsync:^{
+        [self build];
+        QSchedulePrayerAlerts();
+        NSString *crash = QTakeCrash();
+        if (crash.length) { [self showCrash:crash]; return; }
+        // يفتح المصحف مباشرة مثل المصحف الورقي
+        NSInteger lm = QStore.shared.launchMode;
+        if (lm != 2) dispatch_async(dispatch_get_main_queue(), ^{ QOpen(lm == 1 ? 1 : QStore.shared.lastPage, -1, nil); });
+    }];
 }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; if (QData.shared.ready) [self build]; }
 - (UIStatusBarStyle)preferredStatusBarStyle { return QTheme.current.dark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent; }
-- (void)showCrashIfAny {
-    NSString *c = QTakeCrash(); if (!c.length) return;
+- (void)showCrash:(NSString *)c {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"توقف التطبيق المرة الماضية" message:@"انسخ التفاصيل وأرسلها لي عشان أصلحه." preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"نسخ التفاصيل" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { UIPasteboard.generalPasteboard.string = c; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"إغلاق" style:UIAlertActionStyleCancel handler:nil]];
@@ -146,6 +153,16 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     UIStackView *hrow = [[UIStackView alloc] initWithArrangedSubviews:@[head, [UIView new], gear]]; hrow.alignment = UIStackViewAlignmentTop;
     [self.stack addArrangedSubview:hrow];
 
+    // الصلاة القادمة
+    UIButton *pr = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIButtonConfiguration *prc = [UIButtonConfiguration plainButtonConfiguration];
+    prc.title = [@"الصلاة القادمة: " stringByAppendingString:QNextPrayerLine()]; prc.image = [UIImage systemImageNamed:@"clock.fill"]; prc.imagePadding = 8;
+    prc.baseForegroundColor = t.ink; prc.background.backgroundColor = t.card; prc.background.cornerRadius = 18; prc.contentInsets = NSDirectionalEdgeInsetsMake(14, 16, 14, 16);
+    prc.imageColorTransformer = ^UIColor *(UIColor *x) { return t.accent; };
+    prc.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *a) { NSMutableDictionary *m = [a mutableCopy]; m[NSFontAttributeName] = QFont(15, UIFontWeightSemibold); return m; };
+    pr.configuration = prc; pr.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading; [pr addTarget:self action:@selector(openPrayer) forControlEvents:UIControlEventTouchUpInside];
+    [self.stack addArrangedSubview:pr];
+
     // يوم الجمعة
     if ([NSCalendar.currentCalendar component:NSCalendarUnitWeekday fromDate:NSDate.date] == 6) {
         UIView *fc = card(); fc.backgroundColor = [t.accent colorWithAlphaComponent:t.dark ? 0.22 : 0.14];
@@ -169,7 +186,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     NSString *prog = read ? [NSString stringWithFormat:@"الختمة: قرأت %@ من ٦٠٤ صفحة • المتبقي %@ صفحة (حوالي %@ جزء)", QNum(read), QNum(left), QNum((NSInteger)ceil(left / 20.0))] : @"الختمة: ابدأ القراءة، والتطبيق يحسب لك وين وصلت وكم باقي.";
     UILabel *pl = label(prog, QFont(14, UIFontWeightRegular), t.dim);
     UILabel *today = label([NSString stringWithFormat:@"قرأت اليوم: %@ %@", QNum(st.todayPages), st.todayPages == 1 ? @"صفحة" : @"صفحات"], QFont(14, UIFontWeightSemibold), t.ink);
-    NSMutableArray *rows = [@[cap, sn, pg, pv, pl, today, [self bigButton:@"أكمل من الصفحة" icon:@"book.fill" filled:YES action:@selector(continueReading)]] mutableCopy];
+    NSMutableArray *rows = [@[cap, sn, pg, pv, pl, today, [self bigButton:@"أكمل من الصفحة" icon:@"book.fill" filled:YES action:@selector(continueReading)], [self bigButton:@"افتح المصحف من البداية" icon:@"book.closed.fill" filled:NO action:@selector(fromStart)]] mutableCopy];
     if (st.stopAyah >= 0 && st.stopAyah < (int)q.ayat.count)
         [rows addObject:[self bigButton:[NSString stringWithFormat:@"وقفت عند: %@", [q ayahLabel:st.stopAyah]] icon:@"mappin.and.ellipse" filled:NO action:@selector(goStop)]];
     if (st.khatmaCount) [rows insertObject:label([NSString stringWithFormat:@"ختمات مكتملة: %@ ✨", QNum(st.khatmaCount)], QFont(14, UIFontWeightSemibold), t.accent) atIndex:5];
@@ -182,6 +199,8 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
                        [self tile:@"الحفظ والمراجعة" icon:@"brain.head.profile" badge:st.dueCount action:@selector(openMemo)],
                        [self tile:@"العلامات" icon:@"bookmark.fill" badge:0 action:@selector(openMarks)],
                        [self tile:@"الاستماع" icon:@"headphones" badge:0 action:@selector(listen)],
+                       [self tile:@"مواقيت الصلاة" icon:@"clock.fill" badge:0 action:@selector(openPrayer)],
+                       [self tile:@"اتجاه القبلة" icon:@"location.north.line.fill" badge:0 action:@selector(openQibla)],
                        [self tile:@"الإعدادات" icon:@"gearshape.fill" badge:0 action:@selector(openSettings)]];
     for (NSInteger i = 0; i < (NSInteger)tiles.count; i += 2) {
         UIStackView *r = [[UIStackView alloc] initWithArrangedSubviews:@[tiles[i], tiles[i + 1]]]; r.spacing = 14; r.distribution = UIStackViewDistributionFillEqually;
@@ -191,6 +210,9 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     src.textAlignment = NSTextAlignmentCenter; [self.stack addArrangedSubview:src];
 }
 - (void)continueReading { QOpen(QStore.shared.lastPage, -1, nil); }
+- (void)fromStart { QOpen(1, -1, nil); }
+- (void)openPrayer { QPresent(self, QMakePrayer()); }
+- (void)openQibla { QPresent(self, QMakeQibla()); }
 - (void)goStop { int a = QStore.shared.stopAyah; QOpen([QData.shared pageOfAyah:a], a, nil); }
 - (void)readKahf { QOpen(293, -1, nil); }
 - (void)listenKahf {
@@ -262,9 +284,9 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     self.rows = r;
     [self.tableView reloadData];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return self.mode == 4 ? 7 : (self.mode == 2 ? 2 : 1); }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return self.mode == 4 ? 8 : (self.mode == 2 ? 2 : 1); }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
-    if (self.mode == 4) return @[@"المظهر", @"تقليب الصفحات", @"القراءة", @"القارئ", @"الاستماع", @"التذكير", @"عن المصحف"][s];
+    if (self.mode == 4) return @[@"المظهر", @"تقليب الصفحات", @"عند فتح التطبيق", @"القراءة", @"القارئ", @"الاستماع", @"التذكير", @"عن المصحف"][s];
     if (self.mode == 2) return s == 0 ? @"وقفت هنا" : @"العلامات";
     if (self.mode == 3) return self.rows.count ? [NSString stringWithFormat:@"للمراجعة اليوم: %@", QNum(QStore.shared.dueCount)] : nil;
     if (self.mode == 1 && self.bar.text.length >= 2) return [NSString stringWithFormat:@"النتائج: %@%@", QNum(self.rows.count), self.rows.count >= 300 ? @"+" : @""];
@@ -273,11 +295,12 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (self.mode == 3 && !self.rows.count) return @"اضغط ＋ لإضافة سورة أو آيات تحفظها. التطبيق يذكّرك بموعد مراجعتها، وكل ما أتقنتها تتباعد المراجعة.";
     if (self.mode == 2 && s == 1 && !self.rows.count) return @"اضغط مطوّلاً على أي آية واختر «إضافة علامة».";
-    if (self.mode == 4 && s == 6) return @"الخط والنص والترقيم من إصدارات مجمع الملك فهد لطباعة المصحف الشريف (رواية حفص عن عاصم، مصحف المدينة النبوية ١٤٤١هـ)، وترتيب الأسطر مطابق لبيانات المجمع في كل الصفحات والآيات. التلاوات من موقع «كل آية».";
+    if (self.mode == 4 && s == 1) return @"«من الطرف الأيمن»: تسحب الصفحة من يمين الشاشة إلى يسارها لتنتقل للصفحة التالية.";
+    if (self.mode == 4 && s == 7) return @"الخط والنص والترقيم من إصدارات مجمع الملك فهد لطباعة المصحف الشريف (رواية حفص عن عاصم، مصحف المدينة النبوية ١٤٤١هـ)، وترتيب الأسطر مطابق لبيانات المجمع في كل الصفحات والآيات. التلاوات من موقع «كل آية».";
     return nil;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
-    if (self.mode == 4) return [@[@4, @2, @2, @1, @1, @1, @1][s] integerValue];
+    if (self.mode == 4) return [@[@4, @4, @3, @2, @1, @1, @1, @1][s] integerValue];
     if (self.mode == 2 && s == 0) return QStore.shared.stopAyah >= 0 ? 1 : 0;
     return self.rows.count;
 }
@@ -329,20 +352,22 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     } else if (self.mode == 4) {
         NSInteger s = ip.section, r = ip.row;
         if (s == 0) { cf.text = QTheme.names[r]; c.accessoryType = st.theme == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
-        if (s == 1) { cf.text = r == 0 ? @"ورق (مثل المصحف)" : @"سحب"; c.accessoryType = st.flipStyle == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
-        if (s == 2) {
+        if (s == 1 && r < 2) { cf.text = r == 0 ? @"ورق (مثل المصحف)" : @"سحب"; c.accessoryType = st.flipStyle == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 1 && r >= 2) { cf.text = r == 2 ? @"التقليب من الطرف الأيمن" : @"التقليب من الطرف الأيسر"; c.accessoryType = st.flipFromRight == (r == 2) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 2) { cf.text = @[@"افتح المصحف من آخر صفحة قرأتها", @"افتح المصحف من البداية (الفاتحة)", @"افتح الصفحة الرئيسية"][r]; c.accessoryType = st.launchMode == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 3) {
             cf.text = r == 0 ? @"صفحتين جنب بعض في الشاشة العريضة" : @"إبقاء الشاشة مضاءة أثناء القراءة";
             UISwitch *sw = [UISwitch new]; sw.on = r == 0 ? st.spread : st.keepAwake; sw.onTintColor = t.accent; sw.tag = r;
             [sw addTarget:self action:@selector(sw:) forControlEvents:UIControlEventValueChanged]; c.accessoryView = sw; c.selectionStyle = UITableViewCellSelectionStyleNone;
         }
-        if (s == 3) { cf.text = QReciters()[st.reciter][0]; cf.secondaryText = @"اضغط للتغيير"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
-        if (s == 4) { cf.text = [NSString stringWithFormat:@"تكرار كل آية: %@", st.repeatCount == 1 ? @"بدون تكرار" : [QNum(st.repeatCount) stringByAppendingString:@" مرات"]]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
-        if (s == 5) {
+        if (s == 4) { cf.text = QReciters()[st.reciter][0]; cf.secondaryText = @"اضغط للتغيير"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+        if (s == 5) { cf.text = [NSString stringWithFormat:@"تكرار كل آية: %@", st.repeatCount == 1 ? @"بدون تكرار" : [QNum(st.repeatCount) stringByAppendingString:@" مرات"]]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+        if (s == 6) {
             cf.text = @"تذكير يوم الجمعة بسورة الكهف";
             UISwitch *sw = [UISwitch new]; sw.on = st.fridayReminder; sw.onTintColor = t.accent; sw.tag = 9;
             [sw addTarget:self action:@selector(sw:) forControlEvents:UIControlEventValueChanged]; c.accessoryView = sw; c.selectionStyle = UITableViewCellSelectionStyleNone;
         }
-        if (s == 6) { cf.text = @"ابدأ ختمة جديدة"; cf.secondaryText = [NSString stringWithFormat:@"الختمة الحالية: %@ من ٦٠٤ صفحة", QNum(st.readPages.count)]; cf.textProperties.color = t.accent; }
+        if (s == 7) { cf.text = @"ابدأ ختمة جديدة"; cf.secondaryText = [NSString stringWithFormat:@"الختمة الحالية: %@ من ٦٠٤ صفحة", QNum(st.readPages.count)]; cf.textProperties.color = t.accent; }
     }
     c.contentConfiguration = cf;
     return c;
@@ -396,20 +421,22 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     else if (self.mode == 4) {
         NSInteger s = ip.section, r = ip.row;
         if (s == 0) { st.theme = r; [self restyle]; }
-        if (s == 1) st.flipStyle = r;
-        if (s == 3) {
+        if (s == 1 && r < 2) st.flipStyle = r;
+        if (s == 1 && r >= 2) st.flipFromRight = r == 2;
+        if (s == 2) st.launchMode = r;
+        if (s == 4) {
             UIAlertController *x = [self sheet:@"اختر القارئ" msg:nil at:ip]; NSArray *rs = QReciters();
             for (NSInteger i = 0; i < (NSInteger)rs.count; i++) [x addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@%@", rs[i][0], st.reciter == i ? @"  ✓" : @""] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { st.reciter = i; }]];
             [x addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:nil]];
             [self presentViewController:x animated:YES completion:nil];
         }
-        if (s == 4) {
+        if (s == 5) {
             UIAlertController *x = [self sheet:@"تكرار كل آية" msg:@"مفيد للحفظ: القارئ يعيد الآية قبل ما ينتقل للي بعدها." at:ip];
             for (NSNumber *n in @[@1, @2, @3, @5, @7, @10]) [x addAction:[UIAlertAction actionWithTitle:n.intValue == 1 ? @"بدون تكرار" : [QNum(n.intValue) stringByAppendingString:@" مرات"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { st.repeatCount = n.integerValue; [self reload]; }]];
             [x addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:nil]];
             [self presentViewController:x animated:YES completion:nil];
         }
-        if (s == 6) {
+        if (s == 7) {
             UIAlertController *x = [self sheet:@"ختمة جديدة" msg:@"يبدأ عدّاد الختمة من جديد. علاماتك وحفظك ما يتأثرون." at:ip];
             [x addAction:[UIAlertAction actionWithTitle:@"ابدأ ختمة جديدة" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) { [st newKhatma]; }]];
             [x addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:nil]];
