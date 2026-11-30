@@ -62,14 +62,23 @@ static NSString *appSupport(void) {
     return d;
 }
 
+// جلسة التحميل: تمر عبر الاتصال الخاص إذا كان مفعّلاً
+- (void)buildSession {
+    NSURLSessionConfiguration *c = NSURLSessionConfiguration.defaultSessionConfiguration;
+    c.HTTPAdditionalHeaders = @{@"User-Agent": VGUserAgent, @"Accept": @"*/*"};
+    c.HTTPCookieStorage = NSHTTPCookieStorage.sharedHTTPCookieStorage;
+    c.HTTPMaximumConnectionsPerHost = 8;
+    c.timeoutIntervalForRequest = 60;
+    VGApplyProxyToSession(c);
+    NSURLSession *old = self.session;
+    self.session = [NSURLSession sessionWithConfiguration:c];
+    [old finishTasksAndInvalidate];
+}
+
 - (instancetype)init {
     if ((self = [super init])) {
-        NSURLSessionConfiguration *c = NSURLSessionConfiguration.defaultSessionConfiguration;
-        c.HTTPAdditionalHeaders = @{@"User-Agent": VGUserAgent, @"Accept": @"*/*"};
-        c.HTTPCookieStorage = NSHTTPCookieStorage.sharedHTTPCookieStorage;
-        c.HTTPMaximumConnectionsPerHost = 8;
-        c.timeoutIntervalForRequest = 60;
-        self.session = [NSURLSession sessionWithConfiguration:c];
+        [self buildSession];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(buildSession) name:VGProxyChanged object:nil];
         self.jobs = [NSMutableArray array];
         self.keys = [NSMutableDictionary dictionary];
         self.lastPing = [NSMutableDictionary dictionary];

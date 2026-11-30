@@ -1,5 +1,6 @@
 #import <UserNotifications/UserNotifications.h>
 #import "VG.h"
+#import <LocalAuthentication/LocalAuthentication.h>
 
 BOOL VGIsArabic(void) {
     NSString *l = [NSUserDefaults.standardUserDefaults stringForKey:@"app_lang"];
@@ -54,7 +55,17 @@ NSString *VGDocs(void) {
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate, UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, strong) UIView *cover;
+@property (nonatomic, strong) UINavigationController *nav;
+@property (nonatomic) BOOL needsAuth, authing;
 @end
+
+// تقرير الانهيار: يُحفظ السبب ويظهر عند الفتح التالي
+static NSString *crashPath(void) { return [NSTemporaryDirectory() stringByAppendingPathComponent:@"../Library/vg_crash.txt"]; }
+static void onCrash(NSException *e) {
+    NSString *t = [NSString stringWithFormat:@"%@\n%@\n%@", e.name, e.reason, [e.callStackSymbols componentsJoinedByString:@"\n"]];
+    [t writeToFile:crashPath() atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
 
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)app willFinishLaunchingWithOptions:(NSDictionary *)opts { return YES; }
@@ -64,13 +75,76 @@ NSString *VGDocs(void) {
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback error:nil];
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.tintColor = VGAccent;
+    NSSetUncaughtExceptionHandler(onCrash);
     UINavigationController *nav = [[VGNav alloc] initWithRootViewController:[BrowserVC new]];
+    self.nav = nav;
     self.window.rootViewController = [[VGRTL alloc] initWithChild:nav];
     [self.window makeKeyAndVisible];
+    if (VGLockOn()) { self.needsAuth = YES; [self showCover]; }
+    NSString *crash = [NSString stringWithContentsOfFile:crashPath() encoding:NSUTF8StringEncoding error:nil];
+    if (crash.length) {
+        [NSFileManager.defaultManager removeItemAtPath:crashPath() error:nil];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"التطبيق انغلق فجأة آخر مرة") message:[L(@"انسخ هذا وأرسله لي حتى أصلحه:\n\n") stringByAppendingString:[crash substringToIndex:MIN(crash.length, 900)]] preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:L(@"نسخ") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { UIPasteboard.generalPasteboard.string = crash; }]];
+            [a addAction:[UIAlertAction actionWithTitle:L(@"إغلاق") style:UIAlertActionStyleCancel handler:nil]];
+            UIViewController *top = self.window.rootViewController; while (top.presentedViewController) top = top.presentedViewController;
+            [top presentViewController:a animated:YES completion:nil];
+        });
+    }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [Downloader.shared resumeInterrupted]; });
     return YES;
 }
-- (void)applicationDidEnterBackground:(UIApplication *)app { [Downloader.shared appDidEnterBackground]; }
+- (void)applicationDidEnterBackground:(UIApplication *)app {
+    [Downloader.shared appDidEnterBackground];
+    if (VGLockOn()) self.needsAuth = YES;
+}
+// غطاء يخفي المحتوى في شاشة التطبيقات المفتوحة، ويقفل التطبيق إذا كان القفل مفعّلاً
+- (BOOL)shouldHide {
+    BrowserVC *b = (BrowserVC *)self.nav.viewControllers.firstObject;
+    return VGLockOn() || [NSUserDefaults.standardUserDefaults boolForKey:@"vg_blur"] || ([b isKindOfClass:BrowserVC.class] && [b currentIsPrivate]);
+}
+- (void)showCover {
+    if (self.cover) return;
+    UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+    v.frame = self.window.bounds;
+    v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:VGLockOn() ? @"lock.fill" : @"eye.slash.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:44]]];
+    icon.tintColor = UIColor.secondaryLabelColor;
+    icon.center = CGPointMake(v.bounds.size.width / 2, v.bounds.size.height / 2 - 30);
+    icon.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [v.contentView addSubview:icon];
+    if (VGLockOn()) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        [b setTitle:L(@"فتح القفل") forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightSemibold];
+        b.frame = CGRectMake(0, 0, 200, 50);
+        b.center = CGPointMake(v.bounds.size.width / 2, v.bounds.size.height / 2 + 40);
+        b.autoresizingMask = icon.autoresizingMask;
+        [b addTarget:self action:@selector(authenticate) forControlEvents:UIControlEventTouchUpInside];
+        [v.contentView addSubview:b];
+    }
+    [self.window addSubview:v];
+    self.cover = v;
+}
+- (void)hideCover { [self.cover removeFromSuperview]; self.cover = nil; }
+- (void)applicationWillResignActive:(UIApplication *)app { if ([self shouldHide] && !self.authing) [self showCover]; }
+- (void)applicationDidBecomeActive:(UIApplication *)app {
+    if (self.needsAuth && VGLockOn()) { [self showCover]; [self authenticate]; }
+    else if (!self.authing) [self hideCover];
+}
+- (void)authenticate {
+    if (self.authing) return;
+    LAContext *ctx = [LAContext new];
+    if (![ctx canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]) { self.needsAuth = NO; [self hideCover]; return; }
+    self.authing = YES;
+    [ctx evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:L(@"افتح محمّل الفيديو") reply:^(BOOL ok, NSError *e) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.authing = NO;
+            if (ok) { self.needsAuth = NO; [self hideCover]; }
+        });
+    }];
+}
 - (void)applicationWillTerminate:(UIApplication *)app { [Downloader.shared appDidEnterBackground]; }
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c willPresentNotification:(UNNotification *)n withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done {
     done(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound);

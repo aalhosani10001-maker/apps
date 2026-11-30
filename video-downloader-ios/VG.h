@@ -63,7 +63,53 @@ NSString *VGDocs(void);
 + (BOOL)remux:(NSString *)inPath to:(NSString *)outPath error:(NSString **)err;
 @end
 
+#define VGBookmarksChanged @"VGBookmarksChanged"
+#define VGProxyChanged @"VGProxyChanged"
+
+@interface VGStore : NSObject
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *bookmarks, *history;
++ (instancetype)shared;
+- (void)saveBookmarks;
+- (void)saveHistory;
+- (NSInteger)bookmarkIndex:(NSString *)url;
+- (void)addBookmark:(NSString *)url title:(NSString *)title;
+- (void)removeBookmark:(NSString *)url;
+- (void)addHistory:(NSString *)url title:(NSString *)title;
+- (void)clearHistorySince:(double)t;   // ٠ = الكل
+@end
+
+id VGCleanJSON(id o);
+NSString *VGSearchURL(NSString *q);
+NSString *VGEngineName(NSInteger i);
+WKWebsiteDataStore *VGPrivateStore(void);
+void VGForgetPrivateStore(void);
+BOOL VGProxySupported(void);
+BOOL VGProxyOn(void);
+NSArray<NSDictionary *> *VGServers(void);
+void VGSetServers(NSArray *a);
+NSDictionary *VGCurrentServer(void);
+NSArray *VGProxyConfigs(void);
+void VGApplyProxy(void);
+void VGApplyProxyToSession(NSURLSessionConfiguration *c);
+void VGTestServer(NSDictionary *srv, void (^done)(NSString *ip, NSString *country, NSString *err));
+NSDictionary *VGParseServer(NSString *text);
+BOOL VGLockOn(void);
+
 @interface BrowserVC : UIViewController <WKNavigationDelegate, UITextFieldDelegate, WKUIDelegate>
+- (void)openURLString:(NSString *)u mode:(NSInteger)mode;
+- (BOOL)currentIsPrivate;   // ٠ هنا، ١ صفحة جديدة، ٢ صفحة خفية
+@end
+
+@interface BookmarksVC : UITableViewController
+@property (nonatomic, weak) BrowserVC *browser;
+@end
+@interface HistoryVC : UITableViewController
+@property (nonatomic, weak) BrowserVC *browser;
+@end
+@interface ProxyVC : UITableViewController
+@end
+@interface SettingsVC : UITableViewController
+@property (nonatomic, weak) BrowserVC *browser;
 @end
 
 @interface LibraryVC : UITableViewController
