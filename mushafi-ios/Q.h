@@ -52,6 +52,8 @@ NSString *QTakeCrash(void);
 - (NSString *)juzName:(int)j;
 - (NSArray<NSNumber *> *)search:(NSString *)q limit:(NSInteger)n;
 - (CGFontRef)pageFont:(int)p;
+- (CGFontRef)tajweedFont:(int)p;                  // خط التجويد الملوّن للصفحة
+- (NSString *)tafsir:(NSInteger)kind ofAyah:(int)a; // 0 الميسر، 1 السعدي، 2 معاني الكلمات
 @end
 
 // ========= الإعدادات والحفظ =========
@@ -62,7 +64,9 @@ NSString *QTakeCrash(void);
 @property (nonatomic) NSInteger flipStyle;      // 0 ورق، 1 سحب
 @property (nonatomic) BOOL keepAwake, fridayReminder, spread;
 @property (nonatomic) BOOL flipFromRight;     // التقليب يبدأ من طرف الصفحة الأيمن
-@property (nonatomic) NSInteger launchMode;     // 0 المصحف من آخر صفحة، 1 المصحف من البداية، 2 الصفحة الرئيسية
+@property (nonatomic) NSInteger launchMode;
+@property (nonatomic) BOOL tajweed;             // مصحف التجويد الملوّن
+@property (nonatomic) NSInteger tafsirKind;     // 0 المصحف من آخر صفحة، 1 المصحف من البداية، 2 الصفحة الرئيسية
 @property (nonatomic) NSInteger repeatCount;    // تكرار الآية في الاستماع
 @property (nonatomic) int lastPage;
 @property (nonatomic) int stopAyah;             // «وقفت هنا» (-1 لا شيء)
@@ -128,6 +132,11 @@ UIViewController *QMakeSettings(void);
 void QPresent(UIViewController *from, UIViewController *vc);
 // المواقيت والقبلة
 UIViewController *QMakePrayer(void);
+UIViewController *QMakeTafsir(int ayah);
+UIViewController *QMakeAdhkar(void);
+UIViewController *QMakeAdhkarList(NSInteger cat);
+UIViewController *QMakeTasbih(void);
+NSArray *QPrayerTimesFor(NSDate *day);
 UIViewController *QMakeQibla(void);
 NSString *QNextPrayerLine(void);
 void QSchedulePrayerAlerts(void);

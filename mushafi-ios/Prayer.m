@@ -166,13 +166,15 @@ NSString *QNextPrayerLine(void) {
 }
 
 // تنبيهات الأذان لأسبوع قادم
+void QScheduleAdhkarAlerts(UNUserNotificationCenter *nc);
 void QSchedulePrayerAlerts(void) {
     UNUserNotificationCenter *nc = UNUserNotificationCenter.currentNotificationCenter;
     [nc getPendingNotificationRequestsWithCompletionHandler:^(NSArray<UNNotificationRequest *> *rs) {
         NSMutableArray *ids = [NSMutableArray array]; for (UNNotificationRequest *r in rs) if ([r.identifier hasPrefix:@"pr-"]) [ids addObject:r.identifier];
         [nc removePendingNotificationRequestsWithIdentifiers:ids];
-        if (![U() boolForKey:@"pr_alerts"]) return;
         dispatch_async(dispatch_get_main_queue(), ^{
+            QScheduleAdhkarAlerts(nc);
+            if (![U() boolForKey:@"pr_alerts"]) return;
             NSDate *now = NSDate.date; int n = 0;
             for (int day = 0; day < 8 && n < 50; day++) {
                 NSArray *t = QPrayerTimesFor([now dateByAddingTimeInterval:day * 86400]);

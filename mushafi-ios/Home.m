@@ -201,6 +201,8 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
                        [self tile:@"الاستماع" icon:@"headphones" badge:0 action:@selector(listen)],
                        [self tile:@"مواقيت الصلاة" icon:@"clock.fill" badge:0 action:@selector(openPrayer)],
                        [self tile:@"اتجاه القبلة" icon:@"location.north.line.fill" badge:0 action:@selector(openQibla)],
+                       [self tile:@"الأذكار" icon:@"sun.and.horizon.fill" badge:0 action:@selector(openAdhkar)],
+                       [self tile:@"المسبحة" icon:@"circle.grid.cross.fill" badge:0 action:@selector(openTasbih)],
                        [self tile:@"الإعدادات" icon:@"gearshape.fill" badge:0 action:@selector(openSettings)]];
     for (NSInteger i = 0; i < (NSInteger)tiles.count; i += 2) {
         UIStackView *r = [[UIStackView alloc] initWithArrangedSubviews:@[tiles[i], tiles[i + 1]]]; r.spacing = 14; r.distribution = UIStackViewDistributionFillEqually;
@@ -213,6 +215,8 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
 - (void)fromStart { QOpen(1, -1, nil); }
 - (void)openPrayer { QPresent(self, QMakePrayer()); }
 - (void)openQibla { QPresent(self, QMakeQibla()); }
+- (void)openAdhkar { QPresent(self, QMakeAdhkar()); }
+- (void)openTasbih { QPresent(self, QMakeTasbih()); }
 - (void)goStop { int a = QStore.shared.stopAyah; QOpen([QData.shared pageOfAyah:a], a, nil); }
 - (void)readKahf { QOpen(293, -1, nil); }
 - (void)listenKahf {
@@ -300,7 +304,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     return nil;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
-    if (self.mode == 4) return [@[@4, @4, @3, @2, @1, @1, @1, @1][s] integerValue];
+    if (self.mode == 4) return [@[@5, @4, @3, @2, @1, @1, @1, @1][s] integerValue];
     if (self.mode == 2 && s == 0) return QStore.shared.stopAyah >= 0 ? 1 : 0;
     return self.rows.count;
 }
@@ -351,7 +355,12 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
         cf.imageProperties.tintColor = due ? UIColor.systemOrangeColor : t.accent;
     } else if (self.mode == 4) {
         NSInteger s = ip.section, r = ip.row;
-        if (s == 0) { cf.text = QTheme.names[r]; c.accessoryType = st.theme == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 0 && r < 4) { cf.text = QTheme.names[r]; c.accessoryType = st.theme == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
+        if (s == 0 && r == 4) {
+            cf.text = @"مصحف التجويد الملوّن"; cf.secondaryText = @"ألوان أحكام التجويد من مجمع الملك فهد";
+            UISwitch *sw = [UISwitch new]; sw.on = st.tajweed; sw.onTintColor = t.accent; sw.tag = 2;
+            [sw addTarget:self action:@selector(sw:) forControlEvents:UIControlEventValueChanged]; c.accessoryView = sw; c.selectionStyle = UITableViewCellSelectionStyleNone;
+        }
         if (s == 1 && r < 2) { cf.text = r == 0 ? @"ورق (مثل المصحف)" : @"سحب"; c.accessoryType = st.flipStyle == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
         if (s == 1 && r >= 2) { cf.text = r == 2 ? @"اسحب من اليسار لليمين (مثل المصحف)" : @"اسحب من اليمين لليسار"; c.accessoryType = st.flipFromRight == (r == 3) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
         if (s == 2) { cf.text = @[@"افتح المصحف من آخر صفحة قرأتها", @"افتح المصحف من البداية (الفاتحة)", @"افتح الصفحة الرئيسية"][r]; c.accessoryType = st.launchMode == r ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; }
@@ -375,6 +384,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
 - (void)sw:(UISwitch *)s {
     if (s.tag == 0) QStore.shared.spread = s.on;
     else if (s.tag == 1) QStore.shared.keepAwake = s.on;
+    else if (s.tag == 2) QStore.shared.tajweed = s.on;
     else if (s.tag == 9) {
         QStore.shared.fridayReminder = s.on;
         UNUserNotificationCenter *nc = UNUserNotificationCenter.currentNotificationCenter;
@@ -420,7 +430,7 @@ static void pin(UIView *v, UIView *in, CGFloat m) {
     }
     else if (self.mode == 4) {
         NSInteger s = ip.section, r = ip.row;
-        if (s == 0) { st.theme = r; [self restyle]; }
+        if (s == 0 && r < 4) { st.theme = r; [self restyle]; }
         if (s == 1 && r < 2) st.flipStyle = r;
         if (s == 1 && r >= 2) st.flipFromRight = r == 3;
         if (s == 2) st.launchMode = r;
@@ -543,6 +553,12 @@ UIViewController *QMakeSettings(void) { QListVC *v = [QListVC new]; v.mode = 4; 
 }
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c willPresentNotification:(UNNotification *)n withCompletionHandler:(void (^)(UNNotificationPresentationOptions))h { h(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound); }
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))h {
+    NSNumber *az = r.notification.request.content.userInfo[@"adhkar"];
+    if (az) [QData.shared loadAsync:^{
+        if (!gRoot) return;
+        UIViewController *top = gRoot; while (top.presentedViewController) top = top.presentedViewController;
+        QPresent(top, QMakeAdhkarList(az.integerValue));
+    }];
     if ([r.notification.request.identifier isEqualToString:@"kahf"]) [QData.shared loadAsync:^{ if (gRoot) QOpen(293, -1, nil); }];
     h();
 }

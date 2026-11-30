@@ -339,6 +339,7 @@
     NSArray *names = QTheme.names;
     for (NSInteger i = 0; i < (NSInteger)names.count; i++)
         [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@%@", names[i], QStore.shared.theme == i ? @"  ✓" : @""] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.theme = i; }]];
+    [a addAction:[UIAlertAction actionWithTitle:QStore.shared.tajweed ? @"🎨 مصحف التجويد الملوّن: مفعّل ← أوقفه" : @"🎨 مصحف التجويد الملوّن ← فعّله" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.tajweed = !QStore.shared.tajweed; }]];
     [a addAction:[UIAlertAction actionWithTitle:QStore.shared.flipStyle == 0 ? @"التقليب: ورق ← غيّره إلى سحب" : @"التقليب: سحب ← غيّره إلى ورق" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.flipStyle = QStore.shared.flipStyle ? 0 : 1; }]];
     [a addAction:[UIAlertAction actionWithTitle:QStore.shared.flipFromRight ? @"التقليب: سحب من اليمين لليسار ← غيّره" : @"التقليب: سحب من اليسار لليمين ← غيّره" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QStore.shared.flipFromRight = !QStore.shared.flipFromRight; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"الإعدادات" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { QPresent(self, QMakeSettings()); }]];
@@ -356,6 +357,7 @@
     m.popoverPresentationController.sourceView = v; m.popoverPresentationController.sourceRect = CGRectMake(p.x, p.y, 1, 1);
     int sura = [q suraOfAyah:a], suraEnd = [q ayahIndexSura:sura aya:[q.surahs[sura - 1][2] intValue]];
     __weak typeof(self) w = self;
+    [m addAction:[UIAlertAction actionWithTitle:@"📖 التفسير" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [w clearHighlight]; QPresent(w, QMakeTafsir(a)); }]];
     [m addAction:[UIAlertAction actionWithTitle:@"▶︎ استماع للآية" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [QAudio.shared playFrom:a to:a repeatEach:1]; }]];
     [m addAction:[UIAlertAction actionWithTitle:@"▶︎ استماع من هنا إلى آخر السورة" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [QAudio.shared playFrom:a to:suraEnd repeatEach:1]; }]];
     NSInteger rc = MAX(3, QStore.shared.repeatCount);

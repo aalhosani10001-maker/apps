@@ -204,6 +204,30 @@ static UIColor *hex(unsigned v) { return [UIColor colorWithRed:((v >> 16) & 255)
         if ([_norm[i] rangeOfString:k].location != NSNotFound && ![r containsObject:@(i)]) [r addObject:@(i)];
     return r;
 }
+- (CGFontRef)tajweedFont:(int)p {
+    static NSCache *cache; static dispatch_once_t o; dispatch_once(&o, ^{ cache = [NSCache new]; cache.countLimit = 8; });
+    id f = [cache objectForKey:@(p)]; if (f) return (__bridge CGFontRef)f;
+    NSString *path = [NSBundle.mainBundle pathForResource:[NSString stringWithFormat:@"p%d", p] ofType:@"ttf" inDirectory:@"tajweed"];
+    CGDataProviderRef dp = path ? CGDataProviderCreateWithFilename(path.fileSystemRepresentation) : NULL;
+    if (!dp) return NULL;
+    CGFontRef cg = CGFontCreateWithDataProvider(dp); CGDataProviderRelease(dp);
+    if (!cg) return NULL;
+    [cache setObject:(__bridge id)cg forKey:@(p)]; CGFontRelease(cg);
+    return (__bridge CGFontRef)[cache objectForKey:@(p)];
+}
+- (NSString *)tafsir:(NSInteger)kind ofAyah:(int)a {
+    static NSMutableDictionary *loaded; static dispatch_once_t o; dispatch_once(&o, ^{ loaded = [NSMutableDictionary dictionary]; });
+    NSString *name = @[@"muyassar", @"saadi", @"gharib"][MAX(0, MIN(2, kind))];
+    NSArray *arr = loaded[name];
+    if (!arr) {
+        NSData *d = [NSData dataWithContentsOfFile:[NSBundle.mainBundle pathForResource:name ofType:@"json" inDirectory:@"tafsir"]];
+        arr = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        if (![arr isKindOfClass:NSArray.class]) return @"";
+        loaded[name] = arr;
+    }
+    if (a < 0 || a >= (int)arr.count) return @"";
+    id t = arr[a]; return [t isKindOfClass:NSString.class] ? t : @"";
+}
 - (CGFontRef)pageFont:(int)p {
     id f = [_fonts objectForKey:@(p)];
     if (f) return (__bridge CGFontRef)f;
@@ -248,6 +272,10 @@ NSArray<NSArray<NSString *> *> *QReciters(void) {
 - (void)setFlipFromRight:(BOOL)b { [self.u setBool:b forKey:@"q_flipR2"]; [self post]; }
 - (NSInteger)launchMode { id v = [self.u objectForKey:@"q_launch2"]; return v ? [v integerValue] : 2; }
 - (void)setLaunchMode:(NSInteger)m { [self.u setInteger:m forKey:@"q_launch2"]; [self post]; }
+- (BOOL)tajweed { return [self.u boolForKey:@"q_tajweed"]; }
+- (void)setTajweed:(BOOL)b { [self.u setBool:b forKey:@"q_tajweed"]; [self post]; }
+- (NSInteger)tafsirKind { return [self.u integerForKey:@"q_tafsir"]; }
+- (void)setTafsirKind:(NSInteger)k { [self.u setInteger:k forKey:@"q_tafsir"]; }
 - (BOOL)spread { id v = [self.u objectForKey:@"q_spread"]; return v ? [v boolValue] : YES; }
 - (void)setSpread:(BOOL)b { [self.u setBool:b forKey:@"q_spread"]; [self post]; }
 - (NSInteger)repeatCount { NSInteger r = [self.u integerForKey:@"q_repeat"]; return r < 1 ? 1 : r; }

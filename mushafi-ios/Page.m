@@ -13,6 +13,63 @@
 
 typedef struct { NSInteger word; int ayah; CGFloat x, w, base; int line; } QWordBox;
 
+#pragma mark - طبقات الألوان في خط التجويد
+
+@interface QColorMap : NSObject
+@property (nonatomic, strong) NSData *colr, *cpal;
+@end
+@implementation QColorMap @end
+
+static uint16_t be16(const uint8_t *b) { return (uint16_t)((b[0] << 8) | b[1]); }
+static uint32_t be32(const uint8_t *b) { return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3]; }
+
+static QColorMap *colorMapFor(int page, CGFontRef f) {
+    static NSCache *cache; static dispatch_once_t o; dispatch_once(&o, ^{ cache = [NSCache new]; cache.countLimit = 8; });
+    QColorMap *m = [cache objectForKey:@(page)]; if (m) return m;
+    m = [QColorMap new];
+    CFDataRef c = CGFontCopyTableForTag(f, 'COLR'), p = CGFontCopyTableForTag(f, 'CPAL');
+    m.colr = c ? (__bridge_transfer NSData *)c : [NSData data]; m.cpal = p ? (__bridge_transfer NSData *)p : [NSData data];
+    [cache setObject:m forKey:@(page)];
+    return m;
+}
+// يرسم حرفاً بطبقاته الملوّنة؛ اللون الأسود في الخط يأخذ لون حبر الثيم
+static void drawColorGlyph(CGContextRef c, CTFontRef font, QColorMap *m, CGGlyph g, CGPoint pos, UIColor *ink) {
+    const uint8_t *cr = m.colr.bytes; NSUInteger cl = m.colr.length;
+    const uint8_t *pr = m.cpal.bytes; NSUInteger pl = m.cpal.length;
+    if (cl >= 14) {
+        uint16_t nBase = be16(cr + 2); uint32_t baseOff = be32(cr + 4), layOff = be32(cr + 8);
+        int lo = 0, hi = nBase - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) / 2; const uint8_t *r = cr + baseOff + mid * 6;
+            if (baseOff + mid * 6 + 6 > cl) break;
+            uint16_t gid = be16(r);
+            if (gid == g) {
+                uint16_t first = be16(r + 2), n = be16(r + 4);
+                for (uint16_t i = 0; i < n; i++) {
+                    const uint8_t *L = cr + layOff + (first + i) * 4; if (layOff + (first + i) * 4 + 4 > cl) break;
+                    CGGlyph lg = be16(L); uint16_t ci = be16(L + 2);
+                    UIColor *col = ink;
+                    if (ci != 0xFFFF && pl >= 12) {
+                        uint32_t recOff = be32(pr + 8); uint16_t idx0 = be16(pr + 12);
+                        NSUInteger at = recOff + (idx0 + ci) * 4;
+                        if (at + 4 <= pl) {
+                            const uint8_t *bgra = pr + at;
+                            BOOL blackish = bgra[0] < 24 && bgra[1] < 24 && bgra[2] < 24;
+                            if (!blackish) col = [UIColor colorWithRed:bgra[2] / 255.0 green:bgra[1] / 255.0 blue:bgra[0] / 255.0 alpha:bgra[3] / 255.0];
+                        }
+                    }
+                    CGContextSetFillColorWithColor(c, col.CGColor);
+                    CTFontDrawGlyphs(font, &lg, &pos, 1, c);
+                }
+                return;
+            }
+            if (gid < g) lo = mid + 1; else hi = mid - 1;
+        }
+    }
+    CGContextSetFillColorWithColor(c, ink.CGColor);
+    CTFontDrawGlyphs(font, &g, &pos, 1, c);
+}
+
 @implementation QPageView {
     NSMutableData *_boxes; NSMutableArray *_lines; CGFloat _s; CGRect _pageRect; CGFloat _textTop, _textLeft;
     NSMutableArray *_headers;  // [lineIndex, type, sura]
@@ -129,12 +186,29 @@ typedef struct { NSInteger word; int ayah; CGFloat x, w, base; int line; } QWord
     CGFloat H = self.bounds.size.height;
     CGContextTranslateCTM(c, 0, H); CGContextScaleCTM(c, 1, -1);
     CGContextSetFillColorWithColor(c, t.ink.CGColor);
+    // مصحف التجويد: نفس ترتيب الكلمات، بخط المجمع الملوّن
+    CGFontRef tjCG = QStore.shared.tajweed ? [q tajweedFont:_page] : NULL;
+    CTFontRef tjFont = tjCG ? CTFontCreateWithGraphicsFont(tjCG, s, NULL, NULL) : NULL;
+    QColorMap *tjMap = tjCG ? colorMapFor(_page, tjCG) : nil;
+    BOOL tj = tjFont != NULL;
     for (NSInteger i = 0; i < nb; i++) {
         BOOL hidden = _hideFrom >= 0 && bx[i].ayah >= _hideFrom && bx[i].ayah <= _hideTo && bx[i].word > _revealWord && bx[i].word != [q lastWordOfAyah:bx[i].ayah];
         if (hidden) continue;
+        if (tj) {
+            CTLineRef tl = [self lineFor:q.glyphs[bx[i].word - 1] font:tjFont];
+            for (id rr in (__bridge NSArray *)CTLineGetGlyphRuns(tl)) {
+                CTRunRef run = (__bridge CTRunRef)rr; CFIndex n = CTRunGetGlyphCount(run);
+                CGGlyph gs[n]; CGPoint ps[n]; CTRunGetGlyphs(run, CFRangeMake(0, n), gs); CTRunGetPositions(run, CFRangeMake(0, n), ps);
+                for (CFIndex k = 0; k < n; k++) drawColorGlyph(c, tjFont, tjMap, gs[k], CGPointMake(bx[i].x + ps[k].x, H - bx[i].base + ps[k].y), t.ink);
+            }
+            CFRelease(tl);
+            continue;
+        }
         CGContextSetTextPosition(c, bx[i].x, H - bx[i].base);
         CTLineDraw((__bridge CTLineRef)_lines[i], c);
     }
+    if (tjFont) CFRelease(tjFont);
+    CGContextSetFillColorWithColor(c, t.ink.CGColor);
     // البسملة من خط الصفحة الأولى (نفس رسم المصحف)
     for (NSArray *h in _headers) if ([h[1] intValue] == 2) {
         CGFontRef cg1 = [q pageFont:1]; if (!cg1) break;
