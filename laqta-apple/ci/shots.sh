@@ -24,6 +24,8 @@ xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE"; sleep 10
 xcrun simctl io "$UDID" screenshot "$SHOTS/2-editor.png"
+PID=$(pgrep -f "Laqta.app/Laqta" | head -1)
+[ -n "$PID" ] && sample "$PID" 3 -file "$SHOTS/sample.txt" > /dev/null 2>&1
 xcrun simctl terminate "$UDID" $BID
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoSelect; sleep 10
 xcrun simctl io "$UDID" screenshot "$SHOTS/3-selected.png"
