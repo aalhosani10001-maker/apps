@@ -24,7 +24,7 @@
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return self.sections.count + 1; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s < self.sections.count ? [self.sections[s][@"rows"] count] : 1; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s < self.sections.count ? [self.sections[s][@"rows"] count] : 2; }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return s < self.sections.count ? self.sections[s][@"title"] : nil; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     if (s == self.sections.count) {
