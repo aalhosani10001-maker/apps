@@ -30,14 +30,14 @@ final class EditorModel: ObservableObject {
         self.project = project
         self.store = store
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30),
-                                                      queue: .main) { [weak self] t in
+                                                      queue: .main) { @Sendable [weak self] t in
             Task { @MainActor in
                 guard let self, self.isPlaying else { return }
                 self.currentTime = min(t.seconds, self.project.duration)
             }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
-                                                             object: nil, queue: .main) { [weak self] n in
+                                                             object: nil, queue: .main) { @Sendable [weak self] n in
             Task { @MainActor in
                 guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }
                 self.isPlaying = false
@@ -54,7 +54,8 @@ final class EditorModel: ObservableObject {
         player.replaceCurrentItem(with: nil)
     }
 
-    var mediaURL: (String) -> URL { let id = project.id; let s = store; return { s.mediaURL(id, $0) } }
+    var mediaFolder: URL { store.mediaFolder(project.id) }
+    func mediaURL(_ file: String) -> URL { mediaFolder.appendingPathComponent(file) }
     var selectedIndex: Int? { project.clips.firstIndex { $0.id == selectedID } }
     var selectedClip: Clip? { selectedIndex.map { project.clips[$0] } }
     var canUndo: Bool { !undoStack.isEmpty }
@@ -65,14 +66,14 @@ final class EditorModel: ObservableObject {
     func rebuild() {
         rebuildTask?.cancel()
         let p = project
-        let urlFor = mediaURL
+        let folder = mediaFolder
         rebuildTask = Task {
             guard !p.clips.isEmpty else {
                 player.replaceCurrentItem(with: nil)
                 return
             }
             do {
-                let built = try await CompositionBuilder.build(project: p, mediaURL: urlFor, shortSide: 720, fps: 30)
+                let built = try await CompositionBuilder.build(project: p, mediaFolder: folder, shortSide: 720, fps: 30)
                 if Task.isCancelled { return }
                 let item = AVPlayerItem(asset: built.asset)
                 item.videoComposition = built.videoComposition
@@ -115,7 +116,7 @@ final class EditorModel: ObservableObject {
     private func seekNow(_ t: Double) {
         isSeeking = true
         player.seek(to: CMTime(seconds: t, preferredTimescale: 600),
-                    toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                    toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 self.isSeeking = false

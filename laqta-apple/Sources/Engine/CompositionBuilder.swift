@@ -50,15 +50,15 @@ enum CompositionBuilder {
     }
 
     /// نسبة المقطع الأول (لمقاس «الأصلي»)
-    static func firstRatio(project: Project, mediaURL: (String) -> URL) async -> CGFloat {
+    static func firstRatio(project: Project, mediaFolder: URL) async -> CGFloat {
         guard let c = project.clips.first,
-              let tr = try? await AVURLAsset(url: mediaURL(c.fileName)).loadTracks(withMediaType: .video).first,
+              let tr = try? await AVURLAsset(url: mediaFolder.appendingPathComponent(c.fileName)).loadTracks(withMediaType: .video).first,
               let pair = try? await tr.load(.naturalSize, .preferredTransform) else { return 9.0 / 16.0 }
         let o = orientedSize(pair.0, pair.1)
         return o.height > 0 ? o.width / o.height : 9.0 / 16.0
     }
 
-    static func build(project: Project, mediaURL: (String) -> URL,
+    static func build(project: Project, mediaFolder: URL,
                       shortSide: CGFloat, fps: Int32) async throws -> BuiltComposition {
         guard !project.clips.isEmpty else { throw BuildError.empty }
         let comp = AVMutableComposition()
@@ -73,7 +73,7 @@ enum CompositionBuilder {
         var hasAudio = false
 
         for (i, clip) in project.clips.enumerated() {
-            let url = mediaURL(clip.fileName)
+            let url = mediaFolder.appendingPathComponent(clip.fileName)
             guard FileManager.default.fileExists(atPath: url.path) else { throw BuildError.missing(clip.fileName) }
             let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             guard let sv = try await asset.loadTracks(withMediaType: .video).first else { continue }

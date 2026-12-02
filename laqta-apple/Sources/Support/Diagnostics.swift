@@ -7,9 +7,18 @@ private func writeCrash(_ s: String) {
     s.withCString { p in _ = write(crashFD, p, strlen(p)) }
 }
 
+// رسائل جاهزة مسبقاً: داخل معالج الإشارة لا يجوز حجز ذاكرة
+private var crashHeader: [UInt8] = Array("عطل مفاجئ — رقم الإشارة: ".utf8)
+
 private func crashSignalHandler(_ sig: Int32) {
-    writeCrash("عطل: إشارة \(sig)\n")
-    writeCrash(Thread.callStackSymbols.prefix(30).joined(separator: "\n") + "\n")
+    if crashFD >= 0 {
+        crashHeader.withUnsafeBufferPointer { _ = write(crashFD, $0.baseAddress, $0.count) }
+        var d: (UInt8, UInt8, UInt8) = (UInt8(48 + (sig / 10) % 10), UInt8(48 + sig % 10), 10)
+        withUnsafeBytes(of: &d) { _ = write(crashFD, $0.baseAddress, 3) }
+        var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 40)
+        let n = backtrace(&frames, 40)
+        backtrace_symbols_fd(&frames, n, crashFD)
+    }
     signal(sig, SIG_DFL)
     raise(sig)
 }
@@ -52,6 +61,7 @@ final class Diag {
         try? fm.removeItem(at: crashURL)
         fm.createFile(atPath: crashURL.path, contents: nil)
         crashFD = open(crashURL.path, O_WRONLY | O_APPEND)
+        _ = crashHeader.count   // تهيئة مسبقة قبل أي عطل
         NSSetUncaughtExceptionHandler { e in
             writeCrash("استثناء: \(e.name.rawValue) — \(e.reason ?? "")\n")
             writeCrash(e.callStackSymbols.prefix(30).joined(separator: "\n") + "\n")

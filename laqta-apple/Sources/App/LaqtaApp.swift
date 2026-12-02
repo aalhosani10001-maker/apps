@@ -48,6 +48,7 @@ struct RootView: View {
         }
         .task {
             if Diag.shared.crashedLastRun { crashNotice = true }
+            if ProcessInfo.processInfo.arguments.contains("-demo") { crashNotice = false }
             await demoSetup()
         }
     }

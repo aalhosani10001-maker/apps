@@ -24,8 +24,7 @@ struct ExportView: View {
             }
         }
         .task {
-            let pid = project.id
-            ratio = await CompositionBuilder.firstRatio(project: project, mediaURL: { store.mediaURL(pid, $0) })
+            ratio = await CompositionBuilder.firstRatio(project: project, mediaFolder: store.mediaFolder(project.id))
         }
         .rtl()
     }

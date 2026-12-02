@@ -62,9 +62,8 @@ final class ExportJob: ObservableObject {
         Task {
             defer { Platform.keepAwake(false) }
             do {
-                let pid = project.id
                 let built = try await CompositionBuilder.build(
-                    project: project, mediaURL: { store.mediaURL(pid, $0) },
+                    project: project, mediaFolder: store.mediaFolder(project.id),
                     shortSide: CGFloat(settings.resolution.rawValue), fps: settings.fps)
                 let preset = settings.codec == .hevc ? AVAssetExportPresetHEVCHighestQuality
                                                       : AVAssetExportPresetHighestQuality
@@ -92,7 +91,7 @@ final class ExportJob: ObservableObject {
                     }
                 }
                 await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-                    s.exportAsynchronously { c.resume() }
+                    s.exportAsynchronously { @Sendable in c.resume() }
                 }
                 poll.cancel()
                 session = nil
