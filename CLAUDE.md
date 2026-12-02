@@ -28,7 +28,9 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - Status: GET .../actions/runs?per_page=1 → read only status/conclusion; on failure read the job step names, then the build-logs artifact (grep errors only).
 - Output: GitHub release tagged <Name>-<version> with the .ipa (he can download it on the iPhone). First run 2026-12-02: remoti-ios 1.2.0 OK in 85s, binary signed.
 - tools/ci-build.sh <app-dir> = same silent build locally (prints OK + path, or first 15 errors). Optional per-app post-build.sh <app-path> hook (e.g. patchsdk for mushafi-ios — not added yet).
-- Not yet verified on CI: cinema-ios (needs prebuilt mpv libs at /opt/mpv — store them as a release asset), mushafi-ios (patchsdk hook), tilfaz-appletv (custom clang build).
+- cinema-ios on CI OK (2026-12-03, 1.3): tools/fetch-mpv.sh pulls every binaryTarget from MPVKit Package.swift (tag 1.0.0) into /opt/mpv (cached, key mpv-ios-vN); cinema pre-build.sh regenerates msgsend_stubs.s via tools/gen-msgsend-stubs.py. iOS results (summary, logs, mpv-info.txt) are force-pushed to branch `builds-ios`. Note: ci-build exit code is masked by tee — always read summary.txt.
+- MPVKit libavformat has NO hls/webvtt muxers and no ac3/eac3 encoders (mp4, mpegts muxers and aac encoder exist) — cinema AirPlay.m cuts fMP4 HLS segments by hand.
+- Not yet verified on CI: mushafi-ios (patchsdk hook), tilfaz-appletv (custom clang build).
 
 ## Swift apps (*-apple, iPhone + Mac from one SwiftUI codebase)
 - .github/workflows/build-apple.yml on macos-15: xcodegen + xcodebuild via <app>/ci/build.sh → release <Name>-<ver> with .ipa + -mac.zip.
