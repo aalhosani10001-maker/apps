@@ -90,6 +90,7 @@ struct ColorSheet: View {
         .onAppear { c = m.selectedClip?.color ?? ColorAdjust() }
         .task { await loadBase() }
         .onChange(of: c) { _ in updateLive() }
+        .onDisappear { commit() }
         .rtl()
     }
 
@@ -265,6 +266,8 @@ struct TextSheet: View {
             try? await Task.sleep(nanoseconds: 450_000_000)
             if !Task.isCancelled { m.updateText(id) { $0 = t } }
         }
+        // لا يضيع آخر تعديل إذا أُغلقت النافذة قبل انتهاء الانتظار
+        .onDisappear { if loaded { m.updateText(id) { $0 = t } } }
         .rtl()
     }
 }
@@ -302,6 +305,7 @@ struct AudioSheet: View {
             Spacer(minLength: 0)
         }
         .onAppear { a = m.project.audios.first { $0.id == id } }
+        .onDisappear { commit() }
         .rtl()
     }
 

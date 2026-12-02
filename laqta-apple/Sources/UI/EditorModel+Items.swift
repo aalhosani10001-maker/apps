@@ -199,7 +199,7 @@ extension EditorModel {
     func itemDragEnded() {
         guard itemOrigin != nil else { return }
         itemOrigin = nil
-        store.save(project)
+        saveNow()
         rebuild()
     }
 

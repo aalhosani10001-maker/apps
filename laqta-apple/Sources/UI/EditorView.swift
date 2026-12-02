@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct EditorView: View {
     @StateObject var m: EditorModel
+    @Environment(\.scenePhase) private var phase
     /// لا نستخدم الإغلاق من البيئة ولا مراقبة المخزن هنا: مع التنقل يسببان حلقة تحديث لا تنتهي
     let onClose: () -> Void
     private var store: ProjectStore { m.store }
@@ -119,6 +120,8 @@ struct EditorView: View {
         .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 3).padding(4) } }
         .onAppear { Diag.shared.log("فتح المحرر: \(m.project.clips.count) مقاطع") }
         .onDisappear { Diag.shared.log("إغلاق المحرر"); m.close() }
+        // حفظ عند ترك التطبيق أو إغلاقه
+        .onChange(of: phase) { p in if p != .active { m.pause(); m.saveNow() } }
         .task { demoHooks() }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
@@ -133,6 +136,11 @@ struct EditorView: View {
                 Button { onClose() } label: { Image(systemName: "chevron.right").font(.system(size: 18, weight: .semibold)) }
             }
             Text(m.project.name).font(.subheadline).lineLimit(1).foregroundStyle(Theme.text2)
+            if m.lastSaved != nil {
+                Label("محفوظ", systemImage: "checkmark.circle.fill")
+                    .font(.caption2).foregroundStyle(Theme.accent.opacity(0.8))
+                    .labelStyle(.titleAndIcon)
+            }
             Spacer()
             Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                 .disabled(!m.canUndo).keyboardShortcut("z", modifiers: .command)

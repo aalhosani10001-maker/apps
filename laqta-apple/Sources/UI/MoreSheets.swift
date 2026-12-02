@@ -34,6 +34,7 @@ struct TransformSheet: View {
             Spacer(minLength: 0)
         }
         .onAppear { c = m.selectedClip }
+        .onDisappear { commit() }
         .rtl()
     }
 
@@ -94,6 +95,7 @@ struct StickerSheet: View {
             Spacer(minLength: 0)
         }
         .onAppear { s = m.project.stickers.first { $0.id == id } }
+        .onDisappear { commit() }
         .rtl()
     }
 

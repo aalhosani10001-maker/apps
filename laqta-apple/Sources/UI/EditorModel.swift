@@ -19,6 +19,7 @@ final class EditorModel: ObservableObject {
     @Published var renderRatio: CGFloat = 9.0 / 16.0
     @Published var errorText: String?
     @Published var busy = false
+    @Published var lastSaved: Date?
     /// صورة ثابتة للإطار الحالي وهو متوقف (أوضح وأسرع من انتظار المشغّل)
     @Published var poster: CGImage?
     private var posterGen: AVAssetImageGenerator?
@@ -61,7 +62,14 @@ final class EditorModel: ObservableObject {
         rebuild()
     }
 
+    /// حفظ تلقائي: يُستدعى بعد كل تعديل وعند الخروج من المشروع أو من التطبيق
+    func saveNow() {
+        store.save(project)
+        lastSaved = Date()
+    }
+
     func close() {
+        saveNow()
         player.pause()
         if let o = timeObserver { player.removeTimeObserver(o); timeObserver = nil }
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
@@ -182,7 +190,7 @@ final class EditorModel: ObservableObject {
         if undoStack.count > 60 { undoStack.removeFirst() }
         redoStack.removeAll()
         f(&project)
-        store.save(project)
+        saveNow()
         rebuild()
     }
 
@@ -191,7 +199,7 @@ final class EditorModel: ObservableObject {
         redoStack.append(project)
         project = p
         dropStaleSelection()
-        store.save(project)
+        saveNow()
         rebuild()
     }
 
@@ -210,7 +218,7 @@ final class EditorModel: ObservableObject {
         undoStack.append(project)
         project = p
         dropStaleSelection()
-        store.save(project)
+        saveNow()
         rebuild()
     }
 
@@ -305,7 +313,7 @@ final class EditorModel: ObservableObject {
         trimOrigin = nil
         leadTrim = nil
         currentTime = min(currentTime, project.duration)
-        store.save(project)
+        saveNow()
         rebuild()
     }
 

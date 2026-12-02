@@ -48,6 +48,7 @@ struct SpeedSheet: View {
             Spacer(minLength: 0)
         }
         .onAppear { value = m.selectedClip?.speed ?? 1 }
+        .onDisappear { apply() }
         .rtl()
     }
 
@@ -93,6 +94,7 @@ struct VolumeSheet: View {
             Spacer(minLength: 0)
         }
         .onAppear { value = Double(m.selectedClip?.volume ?? 1) }
+        .onDisappear { m.updateSelected { $0.volume = Float(value) } }
         .rtl()
     }
 }
