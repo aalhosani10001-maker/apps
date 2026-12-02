@@ -1,0 +1,80 @@
+name: build-apple
+
+# تطبيقات لغة أبل الحديثة (آيفون + ماك من كود واحد) على خادم ماك.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "app folder, e.g. laqta-apple"
+        required: true
+        default: laqta-apple
+      shots:
+        description: "simulator screenshots (yes/no)"
+        required: false
+        default: "no"
+  push:
+    branches: [main]
+    paths: ["*-apple/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Pick apps
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            APPS="${{ github.event.inputs.app }}"
+          else
+            APPS=$(git diff --name-only HEAD~1 HEAD | cut -d/ -f1 | grep -- '-apple$' | sort -u | tr '\n' ' ')
+          fi
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+
+      - name: Tools
+        run: brew install xcodegen > /dev/null 2>&1 || true
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          for APP in ${{ steps.pick.outputs.apps }}; do
+            bash "$APP/ci/build.sh" "$APP" | tee -a dist/summary.txt
+          done
+
+      - name: Screenshots
+        if: github.event.inputs.shots == 'yes'
+        continue-on-error: true
+        run: |
+          for APP in ${{ steps.pick.outputs.apps }}; do bash "$APP/ci/shots.sh" "$APP"; done
+
+      - name: Upload screenshots
+        if: github.event.inputs.shots == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: dist/shots
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: dist/*.log
+
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for DIR in dist/release/*/; do
+            [ -d "$DIR" ] || continue
+            TAG=$(basename "$DIR")
+            gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+            gh release create "$TAG" "$DIR"* -t "$TAG" -n "$(cat dist/summary.txt)"
+          done

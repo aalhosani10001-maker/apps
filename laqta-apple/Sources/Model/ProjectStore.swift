@@ -1,0 +1,128 @@
+import Foundation
+import AVFoundation
+
+enum StoreError: LocalizedError {
+    case notVideo
+    var errorDescription: String? { "الملف ليس فيديو صالحاً" }
+}
+
+/// حفظ المشاريع: كل مشروع مجلد فيه ملف المشروع ومجلد الوسائط.
+@MainActor
+final class ProjectStore: ObservableObject {
+    @Published private(set) var projects: [Project] = []
+    let root: URL
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        root = base.appendingPathComponent("Laqta/Projects", isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        reload()
+    }
+
+    nonisolated func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
+    nonisolated func mediaFolder(_ id: UUID) -> URL { folder(id).appendingPathComponent("media", isDirectory: true) }
+    nonisolated func mediaURL(_ projectID: UUID, _ file: String) -> URL { mediaFolder(projectID).appendingPathComponent(file) }
+    private func jsonURL(_ id: UUID) -> URL { folder(id).appendingPathComponent("project.json") }
+
+    func project(_ id: UUID) -> Project? { projects.first { $0.id == id } }
+
+    func reload() {
+        let fm = FileManager.default
+        let dirs = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        let dec = JSONDecoder()
+        var list: [Project] = []
+        for d in dirs {
+            let f = d.appendingPathComponent("project.json")
+            guard let data = try? Data(contentsOf: f) else { continue }
+            do { list.append(try dec.decode(Project.self, from: data)) }
+            catch { Diag.shared.log("تعذر قراءة مشروع \(d.lastPathComponent): \(error)") }
+        }
+        projects = list.sorted { $0.modified > $1.modified }
+    }
+
+    func save(_ p: Project) {
+        var p = p
+        p.modified = Date()
+        do {
+            try FileManager.default.createDirectory(at: mediaFolder(p.id), withIntermediateDirectories: true)
+            let enc = JSONEncoder()
+            enc.outputFormatting = [.prettyPrinted]
+            try enc.encode(p).write(to: jsonURL(p.id), options: .atomic)
+        } catch {
+            Diag.shared.log("فشل حفظ المشروع: \(error)")
+        }
+        if let i = projects.firstIndex(where: { $0.id == p.id }) {
+            projects.remove(at: i)
+        }
+        projects.insert(p, at: 0)
+    }
+
+    func create(name: String? = nil) -> Project {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "ar")
+        df.dateFormat = "d MMMM - h:mm a"
+        let p = Project(name: name ?? "مشروع \(df.string(from: Date()))")
+        save(p)
+        return p
+    }
+
+    func delete(_ id: UUID) {
+        try? FileManager.default.removeItem(at: folder(id))
+        projects.removeAll { $0.id == id }
+    }
+
+    func rename(_ id: UUID, to name: String) {
+        guard var p = project(id), !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        p.name = name
+        save(p)
+    }
+
+    func duplicate(_ id: UUID) {
+        guard var p = project(id) else { return }
+        let old = folder(id)
+        p.id = UUID()
+        p.name += " (نسخة)"
+        p.created = Date()
+        do {
+            try FileManager.default.copyItem(at: old, to: folder(p.id))
+            save(p)
+        } catch { Diag.shared.log("فشل نسخ المشروع: \(error)") }
+    }
+
+    /// نسخ ملف فيديو إلى مجلد المشروع وإرجاع مقطع جاهز.
+    func addMedia(projectID: UUID, from src: URL) async throws -> Clip {
+        let fm = FileManager.default
+        let ext = src.pathExtension.isEmpty ? "mov" : src.pathExtension.lowercased()
+        let name = UUID().uuidString + "." + ext
+        let dst = mediaURL(projectID, name)
+        try fm.createDirectory(at: mediaFolder(projectID), withIntermediateDirectories: true)
+
+        let scoped = src.startAccessingSecurityScopedResource()
+        defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+        if src.path.hasPrefix(fm.temporaryDirectory.path) {
+            try fm.moveItem(at: src, to: dst)
+        } else {
+            try fm.copyItem(at: src, to: dst)
+        }
+
+        let asset = AVURLAsset(url: dst)
+        let dur = try await asset.load(.duration).seconds
+        let hasVideo = !(try await asset.loadTracks(withMediaType: .video)).isEmpty
+        guard dur.isFinite, dur > 0.05, hasVideo else {
+            try? fm.removeItem(at: dst)
+            throw StoreError.notVideo
+        }
+        Diag.shared.log("استيراد \(src.lastPathComponent) مدة \(String(format: "%.1f", dur))")
+        return Clip(fileName: name, sourceDuration: dur)
+    }
+
+    /// حجم كل المشاريع على الجهاز
+    func totalSize() -> Int64 {
+        let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey])
+        var sum: Int64 = 0
+        while let u = e?.nextObject() as? URL {
+            sum += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return sum
+    }
+}

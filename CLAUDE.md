@@ -30,6 +30,11 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - tools/ci-build.sh <app-dir> = same silent build locally (prints OK + path, or first 15 errors). Optional per-app post-build.sh <app-path> hook (e.g. patchsdk for mushafi-ios — not added yet).
 - Not yet verified on CI: cinema-ios (needs prebuilt mpv libs at /opt/mpv — store them as a release asset), mushafi-ios (patchsdk hook), tilfaz-appletv (custom clang build).
 
+## Swift apps (*-apple, iPhone + Mac from one SwiftUI codebase)
+- .github/workflows/build-apple.yml on macos-15: xcodegen + xcodebuild via <app>/ci/build.sh → release <Name>-<ver> with .ipa + -mac.zip.
+- Dispatch with inputs {"app":"laqta-apple","shots":"yes"} for simulator screenshots (artifact "shots"). macOS minutes cost 10x — use shots only for UI changes.
+- Each app has STATUS.md (file map, decisions, open issues).
+
 ## Workflow
 - Code map: `pip install --break-system-packages graphifyy && graphify update .` inside a project folder.
 - Commit + push after every delivered version so the next chat can continue.

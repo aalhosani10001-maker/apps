@@ -1,0 +1,76 @@
+import SwiftUI
+
+@main
+struct LaqtaApp: App {
+    @StateObject private var store = ProjectStore()
+
+    init() {
+        Diag.shared.installCrashHandlers()
+        Diag.shared.log("تشغيل \(Diag.shared.appVersion)")
+    }
+
+    #if os(macOS)
+    var body: some Scene {
+        WindowGroup {
+            RootView().environmentObject(store)
+        }
+        .defaultSize(width: 1180, height: 820)
+    }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            RootView().environmentObject(store)
+        }
+    }
+    #endif
+}
+
+struct RootView: View {
+    @EnvironmentObject var store: ProjectStore
+    @State private var path: [UUID] = []
+    @State private var crashNotice = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            HomeView(path: $path)
+                .navigationDestination(for: UUID.self) { id in
+                    EditorScreen(projectID: id)
+                }
+        }
+        .rtl()
+        .preferredColorScheme(.dark)
+        .tint(Theme.accent)
+        .alert("توقف التطبيق في المرة السابقة", isPresented: $crashNotice) {
+            Button("نسخ التقرير") { Platform.copy(Diag.shared.report()) }
+            Button("تجاهل", role: .cancel) {}
+        } message: {
+            Text("يمكنك نسخ التقرير وإرساله لإصلاح المشكلة.")
+        }
+        .task {
+            if Diag.shared.crashedLastRun { crashNotice = true }
+            await demoSetup()
+        }
+    }
+
+    /// للقطات المحاكي فقط: مشروع تجريبي من ملف
+    private func demoSetup() async {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demoEmpty") {
+            for p in store.projects { store.delete(p.id) }
+            return
+        }
+        guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return }
+        for p in store.projects { store.delete(p.id) }
+        let src = URL(fileURLWithPath: args[i + 1])
+        var p = store.create(name: "مشروع تجريبي")
+        var clips: [Clip] = []
+        for _ in 0..<3 {
+            if let c = try? await store.addMedia(projectID: p.id, from: src) { clips.append(c) }
+        }
+        if clips.count > 1 { clips[1].speed = 2 }
+        p.clips = clips
+        p.aspect = .portrait
+        store.save(p)
+        path = [p.id]
+    }
+}
