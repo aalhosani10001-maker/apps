@@ -130,7 +130,6 @@ struct EditorView: View {
         HStack {
             Text("\(formatTime(m.currentTime, fraction: true)) / \(formatTime(m.project.duration))")
                 .font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text2)
-                .ltr()
             Spacer()
             Button { m.togglePlay() } label: {
                 Image(systemName: m.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 22))
