@@ -10,7 +10,8 @@ struct TimelineView: View {
     private let rulerH: CGFloat = 22
 
     var body: some View {
-        GeometryReader { geo in
+        RenderCount.hit("الخط الزمني")
+        return GeometryReader { geo in
             let center = geo.size.width / 2
             let originX = center - CGFloat(m.currentTime) * m.pps
             let lay = m.layout()
@@ -90,6 +91,7 @@ struct ClipStrip: View {
     private var tileW: CGFloat { height * 0.8 }
 
     var body: some View {
+        let _ = RenderCount.hit("مقطع")
         let url = m.mediaURL(clip.fileName)
         let count = max(1, Int(ceil(width / tileW)))
         let first = max(0, Int((-x) / tileW) - 1)

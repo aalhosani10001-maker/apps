@@ -22,7 +22,8 @@ struct EditorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        RenderCount.hit("المحرر")
+        return VStack(spacing: 0) {
             topBar
             preview
             controls

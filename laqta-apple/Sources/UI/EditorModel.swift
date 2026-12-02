@@ -29,6 +29,7 @@ final class EditorModel: ObservableObject {
     init(project: Project, store: ProjectStore) {
         self.project = project
         self.store = store
+        Diag.shared.log("إنشاء نموذج المحرر \(project.clips.count)")
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30),
                                                       queue: .main) { @Sendable [weak self] t in
             Task { @MainActor in
@@ -79,6 +80,7 @@ final class EditorModel: ObservableObject {
                 item.videoComposition = built.videoComposition
                 item.audioMix = built.audioMix
                 renderRatio = built.renderSize.width / max(1, built.renderSize.height)
+                Diag.shared.log("معاينة جاهزة \(Int(built.renderSize.width))×\(Int(built.renderSize.height))")
                 let wasPlaying = isPlaying
                 player.replaceCurrentItem(with: item)
                 currentTime = min(currentTime, p.duration)

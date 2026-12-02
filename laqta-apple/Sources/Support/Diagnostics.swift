@@ -23,6 +23,16 @@ private func crashSignalHandler(_ sig: Int32) {
     raise(sig)
 }
 
+/// عدّاد مؤقت لاكتشاف حلقات إعادة الرسم
+enum RenderCount {
+    private static var counts: [String: Int] = [:]
+    static func hit(_ name: String) {
+        let n = (counts[name] ?? 0) + 1
+        counts[name] = n
+        if [1, 10, 100, 1000, 5000].contains(n) { Diag.shared.log("رسم \(name) ×\(n)") }
+    }
+}
+
 /// سجل التشخيص ومبلّغ الأعطال (يُنسخ من الإعدادات عند أي مشكلة).
 final class Diag {
     static let shared = Diag()
