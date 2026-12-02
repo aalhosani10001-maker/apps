@@ -1,0 +1,89 @@
+name: build-ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "app folder, e.g. remoti-ios"
+        required: true
+        default: remoti-ios
+  push:
+    branches: [main]
+    paths: ["*-ios/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      THEOS: /opt/theos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Pick apps
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            APPS="${{ github.event.inputs.app }}"
+          else
+            APPS=$(git diff --name-only HEAD~1 HEAD | cut -d/ -f1 | grep -- '-ios$' | sort -u | tr '\n' ' ')
+          fi
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+          echo "apps: $APPS"
+
+      - name: Cache theos
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: /opt/theos
+          key: theos-linux-v1
+
+      - name: Install theos
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo mkdir -p /opt/theos && sudo chown "$USER" /opt/theos
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" < /dev/null
+          if [ ! -d "$THEOS/sdks/iPhoneOS16.5.sdk" ]; then
+            git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks /tmp/sdks
+            git -C /tmp/sdks sparse-checkout set iPhoneOS16.5.sdk
+            cp -r /tmp/sdks/iPhoneOS16.5.sdk "$THEOS/sdks/"
+          fi
+
+      - name: Tools
+        run: |
+          sudo apt-get install -y -qq fakeroot rsync zip libxml2 > /dev/null
+          if ! command -v ldid >/dev/null && [ ! -x "$THEOS/toolchain/linux/iphone/bin/ldid" ]; then
+            sudo curl -fsSL -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
+            sudo chmod +x /usr/local/bin/ldid
+          fi
+
+      - name: Build
+        run: |
+          chmod +x tools/ci-build.sh; mkdir -p dist
+          for APP in ${{ steps.pick.outputs.apps }}; do
+            tools/ci-build.sh "$APP" | tee -a dist/summary.txt
+          done
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: dist/*.log
+
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for IPA in dist/*.ipa; do
+            [ -f "$IPA" ] || continue
+            BASE=$(basename "$IPA" .ipa)
+            TAG="$BASE"
+            gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+            gh release create "$TAG" "$IPA" -t "$BASE" -n "$(cat dist/summary.txt)"
+          done
