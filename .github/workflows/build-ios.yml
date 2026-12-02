@@ -61,6 +61,20 @@ jobs:
             sudo chmod +x /usr/local/bin/ldid
           fi
 
+      - name: Cache mpv libs
+        if: contains(steps.pick.outputs.apps, 'cinema-ios')
+        id: mpvcache
+        uses: actions/cache@v4
+        with:
+          path: /opt/mpv
+          key: mpv-ios-v1
+
+      - name: Fetch mpv libs
+        if: contains(steps.pick.outputs.apps, 'cinema-ios') && steps.mpvcache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/fetch-mpv.sh /opt/mpv
+
       - name: Build
         run: |
           chmod +x tools/ci-build.sh; mkdir -p dist
@@ -74,6 +88,19 @@ jobs:
         with:
           name: build-logs
           path: dist/*.log
+
+      # نسخة من الملخص والسجلات في فرع builds-ios — تُقرأ من الجلسة عبر git
+      - name: Push results to builds-ios branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          cp dist/*.log dist/summary.txt /tmp/out/ 2>/dev/null || true
+          cp /opt/mpv/info.txt /tmp/out/mpv-info.txt 2>/dev/null || true
+          cd /tmp/out
+          git init -q && git checkout -q -b builds-ios
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "build ${{ github.run_id }}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/builds-ios
 
       - name: Publish release
         if: success()
