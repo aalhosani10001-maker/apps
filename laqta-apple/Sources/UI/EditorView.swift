@@ -157,8 +157,8 @@ struct EditorView: View {
                     ToolButton(icon: c.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                title: c.fill ? "ملاءمة" : "ملء الإطار") { m.updateSelected { $0.fill.toggle() } }
                     ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelected() }
-                    ToolButton(icon: "arrow.right", title: "للأمام", enabled: (m.selectedIndex ?? 0) > 0) { m.moveSelected(-1) }
-                    ToolButton(icon: "arrow.left", title: "للخلف",
+                    ToolButton(icon: "arrow.left", title: "نقل يساراً", enabled: (m.selectedIndex ?? 0) > 0) { m.moveSelected(-1) }
+                    ToolButton(icon: "arrow.right", title: "نقل يميناً",
                                enabled: (m.selectedIndex ?? 0) < m.project.clips.count - 1) { m.moveSelected(1) }
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { showDeleteConfirm = true }
                         .keyboardShortcut(.delete, modifiers: [])

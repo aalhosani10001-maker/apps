@@ -35,5 +35,9 @@ xcrun simctl io "$UDID" screenshot "$SHOTS/4-export.png"
 cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/diag.log" 2>/dev/null
 cat "$DATA/Library/Application Support/Laqta/"*crash*.txt > "$SHOTS/crash.txt" 2>/dev/null
 cat "$DATA/Library/Application Support/Laqta/Projects"/*/project.json > "$SHOTS/projects.json" 2>/dev/null
+xcrun simctl terminate "$UDID" $BID
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoExport -demoExportRun; sleep 25
+xcrun simctl io "$UDID" screenshot "$SHOTS/5-exported.png"
+cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/diag.log" 2>/dev/null
 xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Laqta"' --style compact 2>/dev/null | grep -iE "error|fault|crash" | head -20 > "$SHOTS/log.txt"
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

@@ -25,6 +25,9 @@ struct ExportView: View {
         }
         .task {
             ratio = await CompositionBuilder.firstRatio(project: project, mediaFolder: store.mediaFolder(project.id))
+            if ProcessInfo.processInfo.arguments.contains("-demoExportRun") {
+                job.start(project: project, store: store, settings: settings)
+            }
         }
         .rtl()
     }
@@ -58,7 +61,7 @@ struct ExportView: View {
                 HStack {
                     Text("المقاس النهائي")
                     Spacer()
-                    Text("\(Int(outSize.width)) × \(Int(outSize.height))").ltr()
+                    Text(verbatim: "\(Int(outSize.width)) × \(Int(outSize.height))").ltr()
                 }
                 HStack {
                     Text("المدة")

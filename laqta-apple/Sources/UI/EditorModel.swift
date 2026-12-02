@@ -84,6 +84,12 @@ final class EditorModel: ObservableObject {
                 let wasPlaying = isPlaying
                 player.replaceCurrentItem(with: item)
                 currentTime = min(currentTime, p.duration)
+                // انتظار جاهزية المقطع قبل البحث حتى تظهر الصورة وهو متوقف
+                for _ in 0..<60 where item.status != .readyToPlay {
+                    if Task.isCancelled || item.status == .failed { break }
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                if let e = item.error { Diag.shared.log("خطأ المعاينة: \(e)") }
                 seekNow(currentTime)
                 if wasPlaying { player.play() }
                 errorText = nil
