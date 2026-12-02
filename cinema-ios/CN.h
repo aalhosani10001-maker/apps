@@ -16,6 +16,8 @@ NSString *CNDocs(void);
 NSString *CNSupport(void);
 NSString *CNMD5(NSString *s);
 UIAlertController *CNAlert(NSString *title, NSString *msg);
+void CNLog(NSString *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
+UIViewController *CNDiagController(void);
 
 // ملف فيلم في المكتبة
 @interface CNItem : NSObject

@@ -36,7 +36,7 @@ static BOOL cnAudioOK(enum AVCodecID c) {
     return c == AV_CODEC_ID_AAC || c == AV_CODEC_ID_AC3 || c == AV_CODEC_ID_EAC3 || c == AV_CODEC_ID_MP3 || c == AV_CODEC_ID_ALAC;
 }
 
-- (void)fail:(NSString *)m { self.err = m; self.failed = YES; }
+- (void)fail:(NSString *)m { self.err = m; self.failed = YES; CNLog(@"remux fail: %@", m); }
 
 static int cnWritePacket(void *opaque, const uint8_t *buf, int size) {
     [(__bridge NSMutableData *)opaque appendBytes:buf length:(NSUInteger)size];
@@ -207,6 +207,7 @@ end:
 @property (nonatomic) uint16_t port;
 @property (nonatomic, strong) dispatch_source_t src;
 @property (atomic) BOOL stopped;
+@property (atomic) int logged;
 @end
 
 @implementation CNHTTP
@@ -267,6 +268,7 @@ static BOOL cnWriteAll(int fd, const void *buf, size_t n) {
         if (p.count == 2) { rs = [p[0] longLongValue]; re = [p[1] length] ? [p[1] longLongValue] : -1; }
     }
     NSString *path = [self.dir stringByAppendingPathComponent:name];
+    if (self.logged++ < 25) CNLog(@"http %@ %@ range %lld", first[0], name, rs);
     NSString *type = [name hasSuffix:@".m3u8"] ? @"application/vnd.apple.mpegurl" : [name hasSuffix:@".vtt"] ? @"text/vtt; charset=utf-8" : @"video/mp4";
     // الملف قد لا يكون جاهزاً بعد: ننتظره قليلاً
     for (int i = 0; i < 100 && !self.stopped && ![NSFileManager.defaultManager fileExistsAtPath:path]; i++) usleep(200000);
@@ -424,6 +426,7 @@ static NSString *cnWifiIP(void) {
     self.dir = [rootDir stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     [NSFileManager.defaultManager createDirectoryAtPath:self.dir withIntermediateDirectories:YES attributes:nil error:nil];
     NSString *ip = cnWifiIP();
+    CNLog(@"airplay begin at %.1f ip %@ src %@", pos, ip, self.source.lastPathComponent);
     if (!ip) { [self failWith:L(@"الجوال غير متصل بشبكة واي فاي، والبث يحتاج نفس شبكة التلفزيون.")]; return; }
     self.http = [CNHTTP new]; self.http.dir = self.dir;
     if (![self.http start]) { [self failWith:L(@"تعذّر تشغيل خادم البث داخل التطبيق.")]; return; }
@@ -447,6 +450,7 @@ static NSString *cnWifiIP(void) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (sess != self.session) return;
             if (rx.failed) { [self failWith:rx.err]; return; }
+            CNLog(@"segments ready: start %.2f produced %.1f total %.1f", rx.startAbs, rx.produced, rx.total);
             [self playFromIP:ip];
         });
     });
@@ -462,6 +466,7 @@ static NSString *cnWifiIP(void) {
     [m writeToFile:[self.dir stringByAppendingPathComponent:@"master.m3u8"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
     NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"http://%@:%u/master.m3u8", ip, self.http.port]];
+    CNLog(@"player url %@ subs %d", u, self.hasSubs);
     AVPlayerItem *it = [AVPlayerItem playerItemWithURL:u];
     self.player = [AVPlayer playerWithPlayerItem:it];
     self.player.allowsExternalPlayback = YES;
@@ -488,6 +493,7 @@ static NSString *cnWifiIP(void) {
         if (!self.player) return;
         if ([k isEqualToString:@"status"]) {
             AVPlayerItem *it = self.player.currentItem;
+            CNLog(@"item status %ld err %@", (long)it.status, it.error);
             if (it.status == AVPlayerItemStatusFailed) { [self failWith:[NSString stringWithFormat:L(@"تعذّر البث: %@"), it.error.localizedDescription ?: @""]]; return; }
             if (it.status == AVPlayerItemStatusReadyToPlay && self.hasSubs) {
                 AVMediaSelectionGroup *g = [it.asset mediaSelectionGroupForMediaCharacteristic:AVMediaCharacteristicLegible];
@@ -496,6 +502,7 @@ static NSString *cnWifiIP(void) {
                 if (g && opt) [it selectMediaOption:opt inMediaSelectionGroup:g];
             }
         } else if ([k isEqualToString:@"externalPlaybackActive"]) {
+            CNLog(@"externalPlaybackActive %d", self.player.externalPlaybackActive);
             if (self.player.externalPlaybackActive) {
                 self.wasExternal = YES;
                 [self.host airplayStatus:[NSString stringWithFormat:L(@"يُعرض الآن على %@"), [CNAirPlay routeName] ?: L(@"التلفزيون")] busy:NO];
@@ -557,6 +564,7 @@ static NSString *cnWifiIP(void) {
 
 - (void)failWith:(NSString *)msg {
     if (!self.active) return;
+    CNLog(@"airplay failed: %@", msg);
     double pos = self.player ? [self position] : self.lastAbs;
     [self teardown];
     self.active = NO;
@@ -564,6 +572,7 @@ static NSString *cnWifiIP(void) {
 }
 - (void)finish:(NSString *)note {
     if (!self.active) return;
+    CNLog(@"airplay finished: %@", note ?: @"back to phone");
     double pos = self.player ? [self position] : self.lastAbs;
     [self teardown];
     self.active = NO;

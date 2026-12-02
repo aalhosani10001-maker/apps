@@ -45,7 +45,7 @@
 }
 @end
 
-@interface CNPlayerVC () <UIGestureRecognizerDelegate, CNAirPlayHost>
+@interface CNPlayerVC () <UIGestureRecognizerDelegate, CNAirPlayHost, AVRoutePickerViewDelegate>
 @property (nonatomic, strong) CNItem *item;
 @property (nonatomic) BOOL fromStart;
 @property (nonatomic) mpv_handle *mpv;
@@ -68,6 +68,8 @@
 @property (nonatomic, copy) NSString *loadTarget;
 @property (nonatomic, strong) CNAirPlay *air;
 @property (nonatomic) BOOL airGaveUp;
+@property (nonatomic, copy) NSString *lastRoute;
+@property (nonatomic) CFTimeInterval lastRouteCheck;
 @end
 
 static void wakeup(void *ctx);
@@ -158,6 +160,7 @@ static void wakeup(void *ctx);
     self.titleL.translatesAutoresizingMaskIntoConstraints = NO;
     AVRoutePickerView *route = [AVRoutePickerView new];
     route.prioritizesVideoDevices = YES;
+    route.delegate = self;
     route.tintColor = UIColor.whiteColor; route.activeTintColor = CNAccent;
     route.translatesAutoresizingMaskIntoConstraints = NO;
     UIButton *screen = [self iconButton:@"tv" size:18 action:@selector(screenHelp)];
@@ -330,6 +333,9 @@ static void wakeup(void *ctx);
     [self setOpt:"sub-ass-shaper" :@"complex"];
     [self setOpt:"sub-codepage" :@"auto"];
     [self setOpt:"embeddedfonts" :@"yes"];
+    NSError *aerr = nil;
+    [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeMoviePlayback options:0 error:nil];
+    if (![AVAudioSession.sharedInstance setActive:YES error:&aerr]) CNLog(@"audio session activate failed: %@", aerr.localizedDescription);
     if (mpv_initialize(self.mpv) < 0) { [self fail:L(@"تعذّر تشغيل محرك العرض.")]; return; }
     mpv_observe_property(self.mpv, 1, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(self.mpv, 2, "duration", MPV_FORMAT_DOUBLE);
@@ -418,6 +424,8 @@ static void wakeup(void *ctx) {
     self.remainL.text = self.dur > 0 ? [@"-" stringByAppendingString:CNTime(self.dur - self.pos)] : @"";
     if (fabs(self.pos - self.lastSaved) > 5) { self.lastSaved = self.pos; [self saveProgress]; }
     [self updateNowPlaying];
+    // فحص دوري للمخرج: لا نعتمد على إشعار النظام وحده
+    if (!self.air.active && CACurrentMediaTime() - self.lastRouteCheck > 1) { self.lastRouteCheck = CACurrentMediaTime(); [self checkRoute]; }
 }
 
 - (void)saveProgress {
@@ -660,7 +668,14 @@ static void wakeup(void *ctx) {
 
 - (void)screenHelp {
     BOOL ext = self.extWindow != nil;
-    [self presentViewController:CNAlert(L(@"العرض على التلفزيون"), ext ? L(@"الفيلم يُعرض الآن على الشاشة الخارجية، وجوالك صار جهاز التحكم.") : L(@"افتح مركز التحكم في الآيفون واختر «انعكاس الشاشة»، ثم اختر التلفزيون أو جهاز أبل تي في. سيظهر الفيلم على الشاشة كاملة، ويصبح الجوال جهاز تحكم.\n\nيمكنك أيضاً توصيل الآيفون بالتلفزيون بسلك.")) animated:YES completion:nil];
+    UIAlertController *a = CNAlert(L(@"العرض على التلفزيون"), ext ? L(@"الفيلم يُعرض الآن على الشاشة الخارجية، وجوالك صار جهاز التحكم.") : L(@"الأفضل: اضغط زر البث (المثلث) واختر أبل تي في، فتنتقل الصورة والصوت ويبقى الجوال جهاز تحكم.\n\nأو افتح مركز التحكم واختر «انعكاس الشاشة»."));
+    if (!ext && !self.air.active) [a addAction:[UIAlertAction actionWithTitle:L(@"بث الفيلم الآن إلى جهاز البث المختار") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        CNLog(@"manual airplay, outputs: %@", [self routeDescription]);
+        if (![CNAirPlay routeIsAirPlay]) { [self presentViewController:CNAlert(nil, L(@"اختر أبل تي في أولاً من زر البث (المثلث)، ثم اضغط هنا.")) animated:YES completion:nil]; return; }
+        self.airGaveUp = NO;
+        [self beginAirPlay];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)screensChanged {
@@ -693,17 +708,35 @@ static void wakeup(void *ctx) {
 
 // عند اختيار جهاز بث: نسلّم الفيلم لمشغّل أبل حتى تنتقل الصورة مع الصوت
 - (void)routeChanged:(NSNotification *)n {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.closing || !self.fileLoaded || self.extWindow) return;
-        BOOL air = [CNAirPlay routeIsAirPlay];
-        if (!air) self.airGaveUp = NO;
-        if (air && !self.air.active && !self.airGaveUp) [self beginAirPlay];
-        else if (!air && self.air.active) [self.air stop];
-    });
+    if (n) CNLog(@"route change notification, reason %@", n.userInfo[AVAudioSessionRouteChangeReasonKey]);
+    dispatch_async(dispatch_get_main_queue(), ^{ [self checkRoute]; });
+}
+
+- (NSString *)routeDescription {
+    NSMutableArray *a = [NSMutableArray array];
+    for (AVAudioSessionPortDescription *o in AVAudioSession.sharedInstance.currentRoute.outputs) [a addObject:[NSString stringWithFormat:@"%@(%@)", o.portType, o.portName]];
+    return [a componentsJoinedByString:@", "];
+}
+
+- (void)checkRoute {
+    if (self.closing) return;
+    NSString *d = [self routeDescription];
+    if (![d isEqualToString:self.lastRoute]) { self.lastRoute = d; CNLog(@"outputs: %@ | loaded %d ext %d air %d gaveUp %d", d, self.fileLoaded, self.extWindow != nil, self.air.active, self.airGaveUp); }
+    if (!self.fileLoaded || self.extWindow) return;
+    BOOL air = [CNAirPlay routeIsAirPlay];
+    if (!air) self.airGaveUp = NO;
+    if (air && !self.air.active && !self.airGaveUp) [self beginAirPlay];
+    else if (!air && self.air.active) [self.air stop];
+}
+
+- (void)routePickerViewDidEndPresentingRoutes:(AVRoutePickerView *)v {
+    CNLog(@"route picker closed");
+    for (NSNumber *t in @[@0.5, @1.5, @3]) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self checkRoute]; });
 }
 
 - (void)beginAirPlay {
     if (!self.loadTarget) return;
+    CNLog(@"begin airplay at %.1f to %@", self.pos, [CNAirPlay routeName]);
     NSString *ff = [self getProp:@"current-tracks/audio/ff-index"];
     NSString *sub = [self getProp:@"current-tracks/sub/external-filename"];
     if ([[self getProp:@"sub-visibility"] isEqualToString:@"no"]) sub = nil;

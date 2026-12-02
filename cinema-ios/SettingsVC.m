@@ -36,6 +36,11 @@
 
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+    if (ip.section == self.sections.count && ip.row == 1) {
+        c.textLabel.text = L(@"سجل التشخيص");
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return c;
+    }
     if (ip.section == self.sections.count) {
         c.textLabel.text = L(@"إعادة التعرف على كل الأفلام");
         c.textLabel.textColor = CNAccent;
@@ -89,6 +94,7 @@
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == self.sections.count && ip.row == 1) { [self.navigationController pushViewController:CNDiagController() animated:YES]; return; }
     if (ip.section == self.sections.count) {
         for (CNItem *i in CNStore.shared.items) [CNMeta.shared identify:i force:YES completion:nil];
         [self presentViewController:CNAlert(nil, L(@"بدأ التعرف على الأفلام، ستظهر الأغلفة خلال لحظات.")) animated:YES completion:nil];

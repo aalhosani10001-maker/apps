@@ -124,3 +124,11 @@
 "توقف البث: %@" = "Streaming stopped: %@";
 "تعذّر البث." = "Couldn't stream.";
 "تعذّر البث إلى التلفزيون" = "Couldn't stream to the TV";
+"سجل التشخيص" = "Diagnostic log";
+"نسخ" = "Copy";
+"مسح" = "Clear";
+"السجل فارغ." = "The log is empty.";
+"تم نسخ السجل." = "Log copied.";
+"الأفضل: اضغط زر البث (المثلث) واختر أبل تي في، فتنتقل الصورة والصوت ويبقى الجوال جهاز تحكم.\n\nأو افتح مركز التحكم واختر «انعكاس الشاشة»." = "Best: tap the AirPlay button and pick your Apple TV — video and audio move over and the phone becomes the remote.\n\nOr open Control Center and choose Screen Mirroring.";
+"بث الفيلم الآن إلى جهاز البث المختار" = "Stream the movie to the selected AirPlay device now";
+"اختر أبل تي في أولاً من زر البث (المثلث)، ثم اضغط هنا." = "First pick the Apple TV from the AirPlay button, then tap here.";

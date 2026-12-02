@@ -77,6 +77,7 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
         [[UIView appearanceWhenContainedInInstancesOfClasses:@[CNSubsVC.class]] setSemanticContentAttribute:UISemanticContentAttributeForceRightToLeft];
     }
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeMoviePlayback options:0 error:nil];
+    [AVAudioSession.sharedInstance setActive:YES error:nil];
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.tintColor = CNAccent;
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
