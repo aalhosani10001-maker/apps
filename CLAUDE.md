@@ -21,6 +21,15 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - Resources/fonts/p1..p604.ttf = KFGQPC V4 (1441H) page fonts (npm @tlawat/mushaf-fonts-qpc-v4, woff2→ttf; p307 uniFCD9 & p351 uniFCC3 patched from the tajweed set).
 - Resources/quran.json built from QUL qpc-v4 words + layout (github tlawat/remotion-mushaf-line-renderer example/public/data/qpc-v4) and KFGQPC hafsData_v18 (github thetruetruth/quran-data-kfgqpc); page/line of all 6236 ayat verified equal.
 
+## Cloud build (preferred, no local theos needed)
+- .github/workflows/build-ios.yml builds on GitHub servers (theos cached) on every push touching *-ios/**, or on dispatch:
+  `curl -s -X POST -H "Content-Type: application/json" https://api.github.com/repos/aalhosani10001-maker/apps/actions/workflows/build-ios.yml/dispatches -d '{"ref":"main","inputs":{"app":"remoti-ios"}}'`
+  (gh CLI token is invalid in sessions; plain curl to api.github.com works through the proxy.)
+- Status: GET .../actions/runs?per_page=1 → read only status/conclusion; on failure read the job step names, then the build-logs artifact (grep errors only).
+- Output: GitHub release tagged <Name>-<version> with the .ipa (he can download it on the iPhone). First run 2026-12-02: remoti-ios 1.2.0 OK in 85s, binary signed.
+- tools/ci-build.sh <app-dir> = same silent build locally (prints OK + path, or first 15 errors). Optional per-app post-build.sh <app-path> hook (e.g. patchsdk for mushafi-ios — not added yet).
+- Not yet verified on CI: cinema-ios (needs prebuilt mpv libs at /opt/mpv — store them as a release asset), mushafi-ios (patchsdk hook), tilfaz-appletv (custom clang build).
+
 ## Workflow
 - Code map: `pip install --break-system-packages graphifyy && graphify update .` inside a project folder.
 - Commit + push after every delivered version so the next chat can continue.
