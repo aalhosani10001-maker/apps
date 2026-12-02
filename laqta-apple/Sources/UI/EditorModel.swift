@@ -7,7 +7,7 @@ final class EditorModel: ObservableObject {
     @Published var project: Project
     @Published var currentTime: Double = 0
     @Published var isPlaying = false
-    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID) }
+    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID), sticker(UUID) }
     @Published var sel: Selection?
     /// المقطع المحدد (اختصار)
     var selectedID: UUID? {
@@ -30,7 +30,7 @@ final class EditorModel: ObservableObject {
     let store: ProjectStore
     var undoStack: [Project] = []
     var redoStack: [Project] = []
-    var itemOrigin: (text: TextItem?, audio: AudioItem?)?
+    var itemOrigin: (text: TextItem?, audio: AudioItem?, sticker: StickerItem?)?
     private var trimOrigin: Clip?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -200,6 +200,7 @@ final class EditorModel: ObservableObject {
         case .clip(let id): if !project.clips.contains(where: { $0.id == id }) { sel = nil }
         case .text(let id): if !project.texts.contains(where: { $0.id == id }) { sel = nil }
         case .audio(let id): if !project.audios.contains(where: { $0.id == id }) { sel = nil }
+        case .sticker(let id): if !project.stickers.contains(where: { $0.id == id }) { sel = nil }
         case .none: break
         }
     }

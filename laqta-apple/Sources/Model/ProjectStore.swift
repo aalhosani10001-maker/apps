@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import ImageIO
 
 enum StoreError: LocalizedError {
     case notVideo
@@ -122,6 +123,27 @@ final class ProjectStore: ObservableObject {
         defer { if scoped { src.stopAccessingSecurityScopedResource() } }
         let video = try await PhotoVideo.make(from: src)
         return try await addMedia(projectID: projectID, from: video, isPhoto: true)
+    }
+
+    /// صورة شعار أو ملصق ← عنصر فوق الفيديو
+    func addSticker(projectID: UUID, from src: URL) throws -> StickerItem {
+        let fm = FileManager.default
+        let scoped = src.startAccessingSecurityScopedResource()
+        defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+        let ext = src.pathExtension.isEmpty ? "png" : src.pathExtension.lowercased()
+        let file = UUID().uuidString + "." + ext
+        let dst = mediaURL(projectID, file)
+        try fm.createDirectory(at: mediaFolder(projectID), withIntermediateDirectories: true)
+        if src.path.hasPrefix(fm.temporaryDirectory.path) { try fm.moveItem(at: src, to: dst) } else { try fm.copyItem(at: src, to: dst) }
+        guard let s = CGImageSourceCreateWithURL(dst as CFURL, nil),
+              let img = CGImageSourceCreateThumbnailAtIndex(s, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 200] as CFDictionary) else {
+            try? fm.removeItem(at: dst)
+            throw NSError(domain: "laqta", code: 31, userInfo: [NSLocalizedDescriptionKey: "تعذر قراءة الصورة"])
+        }
+        return StickerItem(fileName: file, aspect: Double(img.height) / Double(max(1, img.width)))
     }
 
     /// ملف صوتي (أو صوت فيديو) ← عنصر موسيقى

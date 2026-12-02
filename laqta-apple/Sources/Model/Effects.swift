@@ -96,6 +96,77 @@ enum TextStyleKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// خلفية الإطار عندما لا يملأ المقطع الشاشة
+enum BackgroundKind: String, Codable, CaseIterable, Identifiable {
+    case black, blur, color
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .black: return "أسود"
+        case .blur: return "ضبابية"
+        case .color: return "لون"
+        }
+    }
+}
+
+/// حركة ظهور النص والملصق
+enum OverlayAnim: String, Codable, CaseIterable, Identifiable {
+    case none, fade, slideUp, zoom
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: return "بدون"
+        case .fade: return "تلاشي"
+        case .slideUp: return "صعود"
+        case .zoom: return "تكبير"
+        }
+    }
+}
+
+/// الخطوط العربية المضمّنة
+struct FontChoice: Identifiable {
+    let id: String
+    let title: String
+    let regular: String
+    let bold: String
+    static let all: [FontChoice] = [
+        FontChoice(id: "", title: "النظام", regular: "", bold: ""),
+        FontChoice(id: "almarai", title: "المراعي", regular: "Almarai-Regular", bold: "Almarai-ExtraBold"),
+        FontChoice(id: "tajawal", title: "تجوّل", regular: "Tajawal-Medium", bold: "Tajawal-Black"),
+        FontChoice(id: "cairo", title: "القاهرة", regular: "Cairo-Regular", bold: "Cairo-Regular"),
+        FontChoice(id: "amiri", title: "أميري", regular: "Amiri-Regular", bold: "Amiri-Bold"),
+        FontChoice(id: "kufi", title: "كوفي", regular: "ReemKufi", bold: "ReemKufi"),
+        FontChoice(id: "lalezar", title: "لاله‌زار", regular: "Lalezar-Regular", bold: "Lalezar-Regular"),
+    ]
+    static func find(_ id: String) -> FontChoice { all.first { $0.id == id } ?? all[0] }
+}
+
+/// صورة (شعار أو ملصق) فوق الفيديو
+struct StickerItem: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var fileName: String
+    var aspect: Double          // الارتفاع ÷ العرض
+    var start = 0.0
+    var duration = 3.0
+    var x = 0.82
+    var y = 0.1
+    var width = 0.22            // نسبة من عرض الإطار
+    var opacity = 1.0
+    var anim: OverlayAnim = .fade
+
+    init(fileName: String, aspect: Double) { self.fileName = fileName; self.aspect = aspect }
+    var end: Double { start + duration }
+
+    enum CodingKeys: String, CodingKey { case id, fileName, aspect, start, duration, x, y, width, opacity, anim }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        fileName = try c.decode(String.self, forKey: .fileName)
+        id = c.v(.id, UUID()); aspect = c.v(.aspect, 1); start = c.v(.start, 0); duration = c.v(.duration, 3)
+        x = c.v(.x, 0.82); y = c.v(.y, 0.1); width = c.v(.width, 0.22); opacity = c.v(.opacity, 1)
+        anim = c.v(.anim, OverlayAnim.fade)
+    }
+}
+
 /// نص فوق الفيديو
 struct TextItem: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -109,16 +180,19 @@ struct TextItem: Codable, Identifiable, Equatable {
     var style: TextStyleKind = .shadow
     var bold = true
     var fade = true
+    var font = "almarai"
+    var anim: OverlayAnim = .fade
 
     init() {}
     var end: Double { start + duration }
 
-    enum CodingKeys: String, CodingKey { case id, text, start, duration, x, y, size, colorHex, style, bold, fade }
+    enum CodingKeys: String, CodingKey { case id, text, start, duration, x, y, size, colorHex, style, bold, fade, font, anim }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.v(.id, UUID()); text = c.v(.text, ""); start = c.v(.start, 0); duration = c.v(.duration, 3)
         x = c.v(.x, 0.5); y = c.v(.y, 0.78); size = c.v(.size, 0.07); colorHex = c.v(.colorHex, "FFFFFF")
         style = c.v(.style, TextStyleKind.shadow); bold = c.v(.bold, true); fade = c.v(.fade, true)
+        font = c.v(.font, ""); anim = c.v(.anim, fade ? OverlayAnim.fade : OverlayAnim.none)
     }
 }
 

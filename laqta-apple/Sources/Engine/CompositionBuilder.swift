@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreGraphics
 import SwiftUI
+import ImageIO
 
 /// نتيجة تجميع المشروع: تُستخدم للمعاينة والتصدير والصورة الثابتة.
 struct BuiltComposition {
@@ -40,23 +41,37 @@ enum CompositionBuilder {
     }
 
     /// وضع المقطع داخل الإطار (إحداثيات الأصل أعلى اليسار): ملاءمة أو ملء
-    static func placement(natural: CGSize, pref: CGAffineTransform, render: CGSize, fill: Bool) -> CGAffineTransform {
+    static func placement(natural: CGSize, pref: CGAffineTransform, render: CGSize, fill: Bool,
+                          rotation: Int = 0, flip: Bool = false, zoom: Double = 1, offset: CGPoint = .zero) -> CGAffineTransform {
         let rect = CGRect(origin: .zero, size: natural).applying(pref)
         var t = pref.concatenating(CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
-        let ow = abs(rect.width), oh = abs(rect.height)
+        var ow = abs(rect.width), oh = abs(rect.height)
+        if flip {
+            t = t.concatenating(CGAffineTransform(scaleX: -1, y: 1)).concatenating(CGAffineTransform(translationX: ow, y: 0))
+        }
+        let q = ((rotation % 4) + 4) % 4
+        if q != 0 {
+            let r = CGAffineTransform(rotationAngle: CGFloat(q) * .pi / 2)
+            let box = CGRect(x: 0, y: 0, width: ow, height: oh).applying(r)
+            t = t.concatenating(r).concatenating(CGAffineTransform(translationX: -box.minX, y: -box.minY))
+            ow = abs(box.width); oh = abs(box.height)
+        }
         guard ow > 0, oh > 0 else { return t }
-        let s = fill ? max(render.width / ow, render.height / oh) : min(render.width / ow, render.height / oh)
+        let base = fill ? max(render.width / ow, render.height / oh) : min(render.width / ow, render.height / oh)
+        let s = base * CGFloat(zoom)
         t = t.concatenating(CGAffineTransform(scaleX: s, y: s))
-        t = t.concatenating(CGAffineTransform(translationX: (render.width - ow * s) / 2,
-                                              y: (render.height - oh * s) / 2))
+        t = t.concatenating(CGAffineTransform(translationX: (render.width - ow * s) / 2 + offset.x * render.width / 2,
+                                              y: (render.height - oh * s) / 2 + offset.y * render.height / 2))
         return t
     }
 
     /// نفس الوضع لكن بإحداثيات محرك الصور (الأصل أسفل اليسار)
-    static func ciPlacement(natural: CGSize, pref: CGAffineTransform, render: CGSize, fill: Bool) -> CGAffineTransform {
+    static func ciPlacement(natural: CGSize, pref: CGAffineTransform, render: CGSize, fill: Bool,
+                            rotation: Int = 0, flip: Bool = false, zoom: Double = 1, offset: CGPoint = .zero) -> CGAffineTransform {
         let flipSrc = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: natural.height)
         let flipDst = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: render.height)
-        return flipSrc.concatenating(placement(natural: natural, pref: pref, render: render, fill: fill)).concatenating(flipDst)
+        return flipSrc.concatenating(placement(natural: natural, pref: pref, render: render, fill: fill,
+                                               rotation: rotation, flip: flip, zoom: zoom, offset: offset)).concatenating(flipDst)
     }
 
     /// نسبة المقطع الأول (لمقاس «الأصلي»)
@@ -135,8 +150,13 @@ enum CompositionBuilder {
                 } catch { Diag.shared.log("تعذر إدراج صوت المقطع \(i): \(error)") }
             }
             layers.append(LayerSpec(trackID: vTracks[k].trackID,
-                                    transform: ciPlacement(natural: natural, pref: pref, render: render, fill: clip.fill),
-                                    color: clip.color))
+                                    transform: ciPlacement(natural: natural, pref: pref, render: render, fill: clip.fill,
+                                                           rotation: clip.rotation, flip: clip.flip, zoom: clip.zoom,
+                                                           offset: CGPoint(x: clip.offsetX, y: clip.offsetY)),
+                                    color: clip.color,
+                                    bgTransform: ciPlacement(natural: natural, pref: pref, render: render, fill: true,
+                                                             rotation: clip.rotation, flip: clip.flip),
+                                    kenBurns: clip.kenBurns, start: ps[i].start, end: ps[i].end))
         }
 
         // النصوص
@@ -145,18 +165,35 @@ enum CompositionBuilder {
         for t in project.texts {
             guard let img = textImages[t.id] else { continue }
             overlays.append(OverlaySpec(image: img, start: t.start, end: t.end,
-                                        center: CGPoint(x: t.x * render.width, y: t.y * render.height), fade: t.fade))
+                                        center: CGPoint(x: t.x * render.width, y: t.y * render.height), anim: t.anim, opacity: 1))
             textSizes[t.id] = CGSize(width: CGFloat(img.width) / render.width, height: CGFloat(img.height) / render.height)
+        }
+        // الملصقات (شعار، صورة) فوق النصوص
+        for s in project.stickers {
+            let px = max(16, s.width * render.width)
+            guard let src = CGImageSourceCreateWithURL(mediaFolder.appendingPathComponent(s.fileName) as CFURL, nil),
+                  let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: Int(px * max(1, CGFloat(s.aspect))),
+                  ] as CFDictionary) else { continue }
+            overlays.append(OverlaySpec(image: img, start: s.start, end: s.end,
+                                        center: CGPoint(x: s.x * render.width, y: s.y * render.height),
+                                        anim: s.anim, opacity: s.opacity))
+            textSizes[s.id] = CGSize(width: CGFloat(img.width) / render.width, height: CGFloat(img.height) / render.height)
         }
 
         // تعليمات الرسم: فترة منفردة لكل مقطع ثم فترة انتقال مع التالي
         let total = comp.duration
+        let bgc = Color.rgb(project.backgroundHex)
+        let bgColor = CIColor(red: bgc.r, green: bgc.g, blue: bgc.b)
         var instrs: [LaqtaInstruction] = []
         var cursor = CMTime.zero
         func add(until end: CMTime, _ a: LayerSpec?, _ b: LayerSpec?, _ kind: TransitionKind) {
             let e = CMTimeMinimum(end, total)
             guard CMTimeCompare(e, cursor) > 0 else { return }
-            instrs.append(LaqtaInstruction(range: CMTimeRange(start: cursor, end: e), a: a, b: b, transition: kind, overlays: overlays))
+            instrs.append(LaqtaInstruction(range: CMTimeRange(start: cursor, end: e), a: a, b: b, transition: kind,
+                                           overlays: overlays, background: project.background, bgColor: bgColor))
             cursor = e
         }
         for i in project.clips.indices {
@@ -235,8 +272,12 @@ struct TextBadge: View {
         let color = Color(hex: item.colorHex)
         let o = max(1, fontSize * 0.045)
         let outline: Color = item.style == .outline ? .black : .clear
+        let fc = FontChoice.find(item.font)
+        let name = item.bold ? fc.bold : fc.regular
+        let font: Font = name.isEmpty ? .system(size: fontSize, weight: item.bold ? .heavy : .medium)
+            : .custom(name, fixedSize: fontSize).weight(item.bold ? .heavy : .regular)
         Text(item.text.isEmpty ? " " : item.text)
-            .font(.system(size: fontSize, weight: item.bold ? .heavy : .medium))
+            .font(font)
             .multilineTextAlignment(.center)
             .foregroundStyle(color)
             .shadow(color: item.style == .shadow ? .black.opacity(0.75) : .clear, radius: fontSize * 0.08, x: 0, y: fontSize * 0.04)

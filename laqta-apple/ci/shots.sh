@@ -36,6 +36,8 @@ shot 3-selected -demoSelect
 shot 4-text -demoText
 shot 5-transition -demoTransition
 shot 6-color -demoColor
+shot 6b-frame -demoFrame
+shot 6c-textsheet -demoTextSheet
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

@@ -122,6 +122,7 @@ struct TimelineView: View {
             if abs(b.clip.speed - 1) > 0.001 { tags.append(String(format: "×%g", b.clip.speed)) }
             if b.clip.volume == 0, !b.clip.isPhoto { tags.append("صامت") }
             if !b.clip.color.isIdentity { tags.append("ألوان") }
+            if b.clip.hasFrameEdit { tags.append("إطار") }
             if !tags.isEmpty, b.rect.width > 40 {
                 clipCtx.draw(label(tags.joined(separator: " ")),
                              at: CGPoint(x: b.rect.minX + 5, y: b.rect.minY + 4), anchor: .topLeading)
@@ -263,6 +264,11 @@ struct TimelineView: View {
             out.append(ItemBox(sel: .text(t.id),
                                rect: CGRect(x: ox + CGFloat(t.start) * m.pps, y: textTop, width: max(6, CGFloat(t.duration) * m.pps), height: rowH),
                                title: t.text, color: Color(red: 0.55, green: 0.35, blue: 0.95)))
+        }
+        for s in m.project.stickers {
+            out.append(ItemBox(sel: .sticker(s.id),
+                               rect: CGRect(x: ox + CGFloat(s.start) * m.pps, y: textTop, width: max(6, CGFloat(s.duration) * m.pps), height: rowH),
+                               title: "▣ ملصق", color: Color(red: 0.95, green: 0.55, blue: 0.15)))
         }
         for a in m.project.audios {
             out.append(ItemBox(sel: .audio(a.id),

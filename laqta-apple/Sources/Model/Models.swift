@@ -58,6 +58,13 @@ struct Clip: Codable, Identifiable, Equatable {
     var color = ColorAdjust()
     /// الانتقال إلى المقطع التالي
     var transition = Transition()
+    // تعديل الإطار
+    var rotation = 0          // أرباع دورة مع عقارب الساعة
+    var flip = false
+    var zoom = 1.0            // ١ … ٣
+    var offsetX = 0.0         // -١ … ١
+    var offsetY = 0.0
+    var kenBurns = false      // تقريب تدريجي (حركة) طوال المقطع
 
     init(fileName: String, sourceDuration: Double, isPhoto: Bool = false) {
         self.fileName = fileName
@@ -73,6 +80,7 @@ struct Clip: Codable, Identifiable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, fileName, sourceDuration, start, end, speed, volume, fill, isPhoto, color, transition
+        case rotation, flip, zoom, offsetX, offsetY, kenBurns
     }
 
     init(from decoder: Decoder) throws {
@@ -88,7 +96,11 @@ struct Clip: Codable, Identifiable, Equatable {
         isPhoto = c.v(.isPhoto, false)
         color = c.v(.color, ColorAdjust())
         transition = c.v(.transition, Transition())
+        rotation = c.v(.rotation, 0); flip = c.v(.flip, false); zoom = c.v(.zoom, 1)
+        offsetX = c.v(.offsetX, 0); offsetY = c.v(.offsetY, 0); kenBurns = c.v(.kenBurns, false)
     }
+
+    var hasFrameEdit: Bool { rotation % 4 != 0 || flip || abs(zoom - 1) > 0.001 || offsetX != 0 || offsetY != 0 || kenBurns }
 }
 
 /// موضع مقطع على الخط الزمني بعد حساب الانتقالات المتداخلة
@@ -109,10 +121,13 @@ struct Project: Codable, Identifiable, Equatable {
     var clips: [Clip] = []
     var texts: [TextItem] = []
     var audios: [AudioItem] = []
+    var stickers: [StickerItem] = []
+    var background: BackgroundKind = .black
+    var backgroundHex = "1C1C1E"
 
     init(name: String) { self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips, texts, audios }
+    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips, texts, audios, stickers, background, backgroundHex }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -124,6 +139,9 @@ struct Project: Codable, Identifiable, Equatable {
         clips = c.v(.clips, [])
         texts = c.v(.texts, [])
         audios = c.v(.audios, [])
+        stickers = c.v(.stickers, [])
+        background = c.v(.background, BackgroundKind.black)
+        backgroundHex = c.v(.backgroundHex, "1C1C1E")
     }
 
     /// مواضع المقاطع مع الانتقالات: كل انتقال يُدخل بداية المقطع التالي داخل نهاية الحالي

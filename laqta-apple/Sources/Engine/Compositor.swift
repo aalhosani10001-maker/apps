@@ -7,6 +7,11 @@ struct LayerSpec {
     /// تحويل بإحداثيات الصورة (الأصل أسفل اليسار) من إطار المصدر إلى إطار الإخراج
     let transform: CGAffineTransform
     let color: ColorAdjust
+    /// تحويل الملء للخلفية الضبابية
+    let bgTransform: CGAffineTransform
+    let kenBurns: Bool
+    let start: Double
+    let end: Double
 }
 
 /// نص جاهز كصورة مع توقيته وموضعه
@@ -15,7 +20,8 @@ struct OverlaySpec {
     let start: Double
     let end: Double
     let center: CGPoint      // بإحداثيات الإخراج (الأصل أعلى اليسار)
-    let fade: Bool
+    let anim: OverlayAnim
+    let opacity: Double
 }
 
 /// تعليمة لفترة زمنية: مقطع واحد، أو مقطعان أثناء انتقال، مع النصوص.
@@ -30,9 +36,14 @@ final class LaqtaInstruction: NSObject, AVVideoCompositionInstructionProtocol {
     let b: LayerSpec?
     let transition: TransitionKind
     let overlays: [OverlaySpec]
+    let background: BackgroundKind
+    let bgColor: CIColor
 
-    init(range: CMTimeRange, a: LayerSpec?, b: LayerSpec?, transition: TransitionKind, overlays: [OverlaySpec]) {
+    init(range: CMTimeRange, a: LayerSpec?, b: LayerSpec?, transition: TransitionKind, overlays: [OverlaySpec],
+         background: BackgroundKind, bgColor: CIColor) {
         timeRange = range
+        self.background = background
+        self.bgColor = bgColor
         self.a = a
         self.b = b
         self.transition = transition
@@ -69,8 +80,8 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
                 let t = req.compositionTime.seconds
                 var img = CIImage(color: .black).cropped(to: frame)
 
-                let ia = ins.a.flatMap { layer($0, req, frame) }
-                let ib = ins.b.flatMap { layer($0, req, frame) }
+                let ia = ins.a.flatMap { layer($0, ins, req, frame, t) }
+                let ib = ins.b.flatMap { layer($0, ins, req, frame, t) }
                 if let ia, let ib {
                     let r = ins.timeRange
                     let p = max(0, min(1, (t - r.start.seconds) / max(0.001, r.duration.seconds)))
@@ -80,17 +91,7 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
                 }
 
                 for o in ins.overlays where t >= o.start && t < o.end {
-                    var alpha = 1.0
-                    if o.fade {
-                        let f = min(0.35, (o.end - o.start) / 4)
-                        alpha = min(1, (t - o.start) / f, (o.end - t) / f)
-                    }
-                    var ov = CIImage(cgImage: o.image)
-                    let w = ov.extent.width, h = ov.extent.height
-                    ov = ov.transformed(by: CGAffineTransform(translationX: o.center.x - w / 2,
-                                                              y: size.height - o.center.y - h / 2))
-                    if alpha < 0.999 { ov = Effects.withAlpha(ov, alpha) }
-                    img = ov.composited(over: img)
+                    img = Effects.overlay(o, t: t, frameHeight: size.height).composited(over: img)
                 }
 
                 ctx.render(img.cropped(to: frame), to: out, bounds: frame, colorSpace: CGColorSpaceCreateDeviceRGB())
@@ -99,10 +100,30 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
         }
     }
 
-    private func layer(_ l: LayerSpec, _ req: AVAsynchronousVideoCompositionRequest, _ frame: CGRect) -> CIImage? {
+    private func layer(_ l: LayerSpec, _ ins: LaqtaInstruction, _ req: AVAsynchronousVideoCompositionRequest,
+                       _ frame: CGRect, _ t: Double) -> CIImage? {
         guard let pb = req.sourceFrame(byTrackID: l.trackID) else { return nil }
-        let src = CIImage(cvPixelBuffer: pb).transformed(by: l.transform).cropped(to: frame)
-        return Effects.color(src, l.color).cropped(to: frame)
+        let raw = CIImage(cvPixelBuffer: pb)
+        var tr = l.transform
+        if l.kenBurns, l.end > l.start {
+            let p = max(0, min(1, (t - l.start) / (l.end - l.start)))
+            let s = 1 + 0.15 * p
+            tr = tr.concatenating(CGAffineTransform(translationX: -frame.midX, y: -frame.midY))
+                .concatenating(CGAffineTransform(scaleX: s, y: s))
+                .concatenating(CGAffineTransform(translationX: frame.midX, y: frame.midY))
+        }
+        let main = Effects.color(raw.transformed(by: tr).cropped(to: frame), l.color).cropped(to: frame)
+        let bg: CIImage
+        switch ins.background {
+        case .black: bg = CIImage(color: .black).cropped(to: frame)
+        case .color: bg = CIImage(color: ins.bgColor).cropped(to: frame)
+        case .blur:
+            let fillImg = Effects.color(raw.transformed(by: l.bgTransform).cropped(to: frame), l.color)
+            bg = fillImg.clampedToExtent().applyingGaussianBlur(sigma: 40)
+                .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: -0.08])
+                .cropped(to: frame)
+        }
+        return main.composited(over: bg)
     }
 }
 
@@ -148,6 +169,31 @@ enum Effects {
     }
 
     private static func smooth(_ p: Double) -> Double { p * p * (3 - 2 * p) }
+
+    /// نص أو ملصق في لحظة معينة مع حركة الظهور والاختفاء
+    static func overlay(_ o: OverlaySpec, t: Double, frameHeight: CGFloat) -> CIImage {
+        var ov = CIImage(cgImage: o.image)
+        let w = ov.extent.width, h = ov.extent.height
+        let f = min(0.4, (o.end - o.start) / 4)
+        let pin = f > 0 ? max(0, min(1, (t - o.start) / f)) : 1
+        let pout = f > 0 ? max(0, min(1, (o.end - t) / f)) : 1
+        let p = smooth(min(pin, pout))
+        var alpha = o.opacity
+        var scale = 1.0
+        var dy = 0.0
+        switch o.anim {
+        case .none: break
+        case .fade: alpha *= p
+        case .slideUp: alpha *= p; dy = -(1 - p) * Double(h) * 0.6
+        case .zoom: alpha *= p; scale = 0.6 + 0.4 * p
+        }
+        let cx = o.center.x, cy = frameHeight - o.center.y + CGFloat(dy)
+        ov = ov.transformed(by: CGAffineTransform(translationX: -w / 2, y: -h / 2)
+            .concatenating(CGAffineTransform(scaleX: scale, y: scale))
+            .concatenating(CGAffineTransform(translationX: cx, y: cy)))
+        if alpha < 0.999 { ov = withAlpha(ov, alpha) }
+        return ov
+    }
 
     static func transition(_ kind: TransitionKind, from a: CIImage, to b: CIImage, progress raw: Double, frame: CGRect) -> CIImage {
         let p = smooth(raw)

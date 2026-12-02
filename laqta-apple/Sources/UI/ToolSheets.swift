@@ -123,9 +123,26 @@ struct AspectSheet: View {
                 }
                 .padding(.horizontal, 18)
             }
-            Text("المقاطع تُوضع داخل الإطار بحواف سوداء، ويمكن جعل أي مقطع يملأ الإطار من زر «ملء الإطار».")
-                .font(.footnote).foregroundStyle(Theme.text2)
-                .multilineTextAlignment(.center).padding(.horizontal, 24)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("خلفية الفراغات").font(.subheadline)
+                Picker("الخلفية", selection: Binding(get: { m.project.background }, set: { m.setBackground($0, nil) })) {
+                    ForEach(BackgroundKind.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if m.project.background == .color {
+                    HStack(spacing: 8) {
+                        ForEach(["1C1C1E", "FFFFFF", "22D6CC", "0A84FF", "FF453A", "FFD60A", "30D158", "BF5AF2"], id: \.self) { h in
+                            Circle().fill(Color(hex: h)).frame(width: 26, height: 26)
+                                .overlay(Circle().stroke(m.project.backgroundHex == h ? Theme.accent : .white.opacity(0.3),
+                                                         lineWidth: m.project.backgroundHex == h ? 3 : 1))
+                                .onTapGesture { m.setBackground(.color, h) }
+                        }
+                    }
+                }
+                Text("«ضبابية» تملأ الفراغ بنسخة مكبّرة ضبابية من نفس المقطع.")
+                    .font(.caption).foregroundStyle(Theme.text2)
+            }
+            .padding(.horizontal, 18)
             Spacer(minLength: 0)
         }
         .rtl()

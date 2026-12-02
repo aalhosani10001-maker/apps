@@ -44,17 +44,60 @@ extension EditorModel {
         sel = .text(t.id)
     }
 
-    /// سحب النص فوق المعاينة (يُرسم عند الإفلات)
-    func beginTextDrag() {
+    /// سحب النص أو الملصق فوق المعاينة (يُرسم عند الإفلات)
+    func beginOverlayDrag() {
         guard itemOrigin == nil else { return }
         undoStack.append(project)
         redoStack.removeAll()
-        itemOrigin = (selectedText, nil)
+        itemOrigin = (selectedText, nil, selectedSticker)
     }
 
-    func textDragged(to p: CGPoint) {
-        guard case .text(let id) = sel else { return }
-        updateText(id, rebuild: false) { $0.x = min(0.98, max(0.02, p.x)); $0.y = min(0.98, max(0.02, p.y)) }
+    func overlayDragged(to p: CGPoint) {
+        let x = min(0.98, max(0.02, p.x)), y = min(0.98, max(0.02, p.y))
+        switch sel {
+        case .text(let id): updateText(id, rebuild: false) { $0.x = x; $0.y = y }
+        case .sticker(let id):
+            if let i = project.stickers.firstIndex(where: { $0.id == id }) { project.stickers[i].x = x; project.stickers[i].y = y }
+        default: break
+        }
+    }
+
+    // MARK: الملصقات
+
+    var selectedSticker: StickerItem? {
+        if case .sticker(let id) = sel { return project.stickers.first { $0.id == id } }
+        return nil
+    }
+
+    func addSticker(_ s: StickerItem) {
+        var s = s
+        s.start = 0
+        s.duration = max(0.5, project.duration)
+        mutate { $0.stickers.append(s) }
+        sel = .sticker(s.id)
+    }
+
+    func updateSticker(_ id: UUID, _ f: (inout StickerItem) -> Void) {
+        guard let i = project.stickers.firstIndex(where: { $0.id == id }) else { return }
+        var s = project.stickers[i]
+        f(&s)
+        guard s != project.stickers[i] else { return }
+        mutate { $0.stickers[i] = s }
+    }
+
+    func deleteSelectedSticker() {
+        guard case .sticker(let id) = sel else { return }
+        mutate { $0.stickers.removeAll { $0.id == id } }
+        sel = nil
+    }
+
+    // MARK: التعليق الصوتي
+
+    func addVoice(_ a: AudioItem, at start: Double) {
+        var a = a
+        a.start = max(0, start)
+        mutate { $0.audios.append(a) }
+        sel = .audio(a.id)
     }
 
     // MARK: الموسيقى
@@ -111,8 +154,9 @@ extension EditorModel {
             redoStack.removeAll()
             pause()
             switch s {
-            case .text(let id): itemOrigin = (project.texts.first { $0.id == id }, nil)
-            case .audio(let id): itemOrigin = (nil, project.audios.first { $0.id == id })
+            case .text(let id): itemOrigin = (project.texts.first { $0.id == id }, nil, nil)
+            case .audio(let id): itemOrigin = (nil, project.audios.first { $0.id == id }, nil)
+            case .sticker(let id): itemOrigin = (nil, nil, project.stickers.first { $0.id == id })
             case .clip: return
             }
         }
@@ -128,6 +172,16 @@ extension EditorModel {
             case .trailing: t.duration = max(0.3, min(o.duration + d, total - o.start))
             }
             project.texts[i] = t
+        } else if let o = itemOrigin?.sticker, let i = project.stickers.firstIndex(where: { $0.id == o.id }) {
+            var t = o
+            switch edge {
+            case .move: t.start = min(max(0, o.start + d), max(0, total - o.duration))
+            case .leading:
+                let s = min(max(0, o.start + d), o.end - 0.3)
+                t.start = s; t.duration = o.end - s
+            case .trailing: t.duration = max(0.3, min(o.duration + d, total - o.start))
+            }
+            project.stickers[i] = t
         } else if let o = itemOrigin?.audio, let i = project.audios.firstIndex(where: { $0.id == o.id }) {
             var a = o
             switch edge {
@@ -158,6 +212,11 @@ extension EditorModel {
 
     func applyTransitionToAll(_ t: Transition) {
         mutate { p in for i in p.clips.indices.dropLast() { p.clips[i].transition = t } }
+    }
+
+    func setBackground(_ k: BackgroundKind, _ hex: String?) {
+        guard k != project.background || (hex != nil && hex != project.backgroundHex) else { return }
+        mutate { $0.background = k; if let hex { $0.backgroundHex = hex } }
     }
 
     func applyColorToAll(_ c: ColorAdjust) {

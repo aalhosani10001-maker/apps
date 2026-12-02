@@ -9,8 +9,8 @@ struct EditorView: View {
     private var store: ProjectStore { m.store }
 
     enum SheetKind: Identifiable, Equatable {
-        case speed, volume, aspect, export, color
-        case transition(Int), text(UUID), audio(UUID)
+        case speed, volume, aspect, export, color, transform, voice
+        case transition(Int), text(UUID), audio(UUID), sticker(UUID)
         var id: String {
             switch self {
             case .speed: return "speed"
@@ -18,6 +18,9 @@ struct EditorView: View {
             case .aspect: return "aspect"
             case .export: return "export"
             case .color: return "color"
+            case .transform: return "transform"
+            case .voice: return "voice"
+            case .sticker(let u): return "st\(u)"
             case .transition(let i): return "tr\(i)"
             case .text(let u): return "tx\(u)"
             case .audio(let u): return "au\(u)"
@@ -25,7 +28,7 @@ struct EditorView: View {
         }
     }
     /// ما الذي نستورده الآن: مقاطع أو موسيقى
-    enum ImportMode { case clips, audio }
+    enum ImportMode { case clips, audio, sticker }
 
     @State private var sheet: SheetKind?
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -35,6 +38,8 @@ struct EditorView: View {
     @State private var showAddChoice = false
     @State private var showMusicChoice = false
     @State private var showDeleteConfirm = false
+    @State private var showStickerChoice = false
+    @State private var dropTargeted = false
 
     init(project: Project, store: ProjectStore, onClose: @escaping () -> Void) {
         self.onClose = onClose
@@ -64,6 +69,9 @@ struct EditorView: View {
                 case .transition(let i): TransitionSheet(m: m, index: i).presentationDetents([.height(330)])
                 case .text(let id): TextSheet(m: m, id: id).presentationDetents([.medium, .large])
                 case .audio(let id): AudioSheet(m: m, id: id).presentationDetents([.height(330)])
+                case .sticker(let id): StickerSheet(m: m, id: id).presentationDetents([.height(330)])
+                case .transform: TransformSheet(m: m).presentationDetents([.height(380)])
+                case .voice: VoiceSheet(m: m).presentationDetents([.height(340)]).interactiveDismissDisabled()
                 case .export: ExportView(project: m.project).environmentObject(store)
                 }
             }
@@ -73,10 +81,10 @@ struct EditorView: View {
             #endif
         }
         .photosPicker(isPresented: $showPicker, selection: $pickerItems, selectionBehavior: .ordered,
-                      matching: importMode == .clips ? .any(of: [.videos, .images]) : .videos,
+                      matching: importMode == .clips ? .any(of: [.videos, .images]) : importMode == .sticker ? .images : .videos,
                       preferredItemEncoding: .current)
         .fileImporter(isPresented: $showFiles,
-                      allowedContentTypes: importMode == .clips ? [.movie, .image] : [.audio, .movie],
+                      allowedContentTypes: importMode == .clips ? [.movie, .image] : importMode == .sticker ? [.image] : [.audio, .movie],
                       allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { importURLs(urls) }
         }
@@ -95,10 +103,20 @@ struct EditorView: View {
             Button("صوت فيديو من الصور") { importMode = .audio; showPicker = true }
             Button("إلغاء", role: .cancel) {}
         }
+        .confirmationDialog("إضافة ملصق أو شعار", isPresented: $showStickerChoice) {
+            Button("صورة من الصور") { importMode = .sticker; showPicker = true }
+            Button("من الملفات (يفضّل بخلفية شفافة)") { importMode = .sticker; showFiles = true }
+            Button("إلغاء", role: .cancel) {}
+        }
         .confirmationDialog("حذف المقطع؟", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("حذف", role: .destructive) { m.deleteSelected() }
             Button("إلغاء", role: .cancel) {}
         }
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+            handleDrop(providers)
+            return true
+        }
+        .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 3).padding(4) } }
         .onAppear { Diag.shared.log("فتح المحرر: \(m.project.clips.count) مقاطع") }
         .onDisappear { Diag.shared.log("إغلاق المحرر"); m.close() }
         .task { demoHooks() }
@@ -149,7 +167,8 @@ struct EditorView: View {
                     if !m.isPlaying, let p = m.poster {
                         Image(decorative: p, scale: 1).resizable().scaledToFit()
                     }
-                    if !m.isPlaying, let t = m.selectedText { TextHandle(m: m, item: t) }
+                    if !m.isPlaying, let t = m.selectedText { OverlayHandle(m: m, id: t.id, x: t.x, y: t.y) }
+                    if !m.isPlaying, let s = m.selectedSticker { OverlayHandle(m: m, id: s.id, x: s.x, y: s.y) }
                 }
                 .aspectRatio(m.renderRatio, contentMode: .fit)
             }
@@ -161,7 +180,7 @@ struct EditorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture { if m.selectedText == nil { m.togglePlay() } }
+        .onTapGesture { if m.selectedText == nil && m.selectedSticker == nil { m.togglePlay() } }
     }
 
     private var controls: some View {
@@ -194,6 +213,10 @@ struct EditorView: View {
                     ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelectedText() }
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedText() }
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
+                } else if let st = m.selectedSticker {
+                    ToolButton(icon: "slider.horizontal.3", title: "تعديل") { sheet = .sticker(st.id) }
+                    ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedSticker() }
+                    ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
                 } else if let a = m.selectedAudio {
                     ToolButton(icon: "slider.horizontal.3", title: "الصوت") { sheet = .audio(a.id) }
                     ToolButton(icon: "scissors", title: "تقسيم") { m.splitSelectedAudio() }
@@ -205,10 +228,12 @@ struct EditorView: View {
                         m.pause(); m.addText()
                         if let t = m.selectedText { sheet = .text(t.id) }
                     }
+                    ToolButton(icon: "seal", title: "ملصق", enabled: !m.project.clips.isEmpty) { showStickerChoice = true }
                     ToolButton(icon: "music.note", title: "موسيقى", enabled: !m.project.clips.isEmpty) { showMusicChoice = true }
+                    ToolButton(icon: "mic.fill", title: "تعليق صوتي", enabled: !m.project.clips.isEmpty) { m.pause(); sheet = .voice }
                     ToolButton(icon: "scissors", title: "تقسيم", enabled: !m.project.clips.isEmpty) { m.split() }
                         .keyboardShortcut("b", modifiers: .command)
-                    ToolButton(icon: "aspectratio", title: "المقاس") { sheet = .aspect }
+                    ToolButton(icon: "aspectratio", title: "المقاس والخلفية") { sheet = .aspect }
                 }
             }
             .padding(.horizontal, 10)
@@ -223,6 +248,7 @@ struct EditorView: View {
         ToolButton(icon: "scissors", title: "تقسيم") { m.split() }
             .keyboardShortcut("b", modifiers: .command)
         ToolButton(icon: "camera.filters", title: "الألوان") { m.pause(); sheet = .color }
+        ToolButton(icon: "crop.rotate", title: "تعديل الإطار") { m.pause(); sheet = .transform }
         ToolButton(icon: "rectangle.on.rectangle.angled", title: "الانتقال", enabled: i < m.project.clips.count - 1) {
             m.pause(); sheet = .transition(i)
         }
@@ -245,7 +271,12 @@ struct EditorView: View {
         m.busy = true
         let mode = importMode
         Task {
-            if mode == .audio {
+            if mode == .sticker {
+                for item in items {
+                    if let f = try? await item.loadTransferable(type: PickedFile.self),
+                       let st = try? store.addSticker(projectID: m.project.id, from: f.url) { m.addSticker(st) }
+                }
+            } else if mode == .audio {
                 let a = await MediaImport.audios(from: items, projectID: m.project.id, store: store)
                 m.addAudios(a)
                 if a.isEmpty { m.errorText = "لم يُعثر على صوت في الفيديو" }
@@ -262,7 +293,9 @@ struct EditorView: View {
         m.busy = true
         let mode = importMode
         Task {
-            if mode == .audio {
+            if mode == .sticker {
+                for u in urls { if let st = try? store.addSticker(projectID: m.project.id, from: u) { m.addSticker(st) } }
+            } else if mode == .audio {
                 let a = await MediaImport.audios(from: urls, projectID: m.project.id, store: store)
                 m.addAudios(a)
                 if a.count < urls.count { m.errorText = "تعذر استيراد بعض الملفات الصوتية" }
@@ -271,6 +304,32 @@ struct EditorView: View {
                 m.addClips(r.clips)
                 if r.failed > 0 { m.errorText = "تعذر استيراد \(r.failed) من الملفات" }
             }
+            m.busy = false
+        }
+    }
+
+    /// سحب ملفات وإفلاتها على المحرر (الماك والآيباد): فيديو وصور ← مقاطع، صوت ← موسيقى
+    private func handleDrop(_ providers: [NSItemProvider]) {
+        Task {
+            var urls: [URL] = []
+            for p in providers {
+                let u: URL? = await withCheckedContinuation { c in
+                    _ = p.loadObject(ofClass: URL.self) { url, _ in
+                        guard let url else { c.resume(returning: nil); return }
+                        // نسخة مؤقتة لأن الرابط قد لا يبقى صالحاً بعد الإفلات
+                        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
+                        let ok = url.startAccessingSecurityScopedResource()
+                        defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                        c.resume(returning: (try? FileManager.default.copyItem(at: url, to: tmp)) != nil ? tmp : nil)
+                    }
+                }
+                if let u { urls.append(u) }
+            }
+            let audio = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) ?? false }
+            let media = urls.filter { !audio.contains($0) }
+            m.busy = true
+            if !audio.isEmpty { m.addAudios(await MediaImport.audios(from: audio, projectID: m.project.id, store: store)) }
+            if !media.isEmpty { m.addClips(await MediaImport.clips(from: media, projectID: m.project.id, store: store).clips) }
             m.busy = false
         }
     }
@@ -289,6 +348,16 @@ struct EditorView: View {
         if args.contains("-demoTransition") {
             m.scrub(to: max(0, (m.project.placements.first?.end ?? 1) - 0.3))
         }
+        if args.contains("-demoFrame") {
+            m.selectedID = m.project.clips.first?.id
+            m.scrub(to: 1.0)
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .transform }
+        }
+        if args.contains("-demoTextSheet"), let t = m.project.texts.first {
+            m.sel = .text(t.id)
+            m.scrub(to: 1.0)
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .text(t.id) }
+        }
         if args.contains("-demoColor") {
             m.selectedID = m.project.clips.first?.id
             m.scrub(to: 1.0)
@@ -300,16 +369,18 @@ struct EditorView: View {
     }
 }
 
-/// إطار النص المحدد فوق المعاينة: اسحبه لتغيير مكانه
-struct TextHandle: View {
+/// إطار النص أو الملصق المحدد فوق المعاينة: اسحبه لتغيير مكانه
+struct OverlayHandle: View {
     @ObservedObject var m: EditorModel
-    let item: TextItem
+    let id: UUID
+    let x: Double
+    let y: Double
 
     var body: some View {
         GeometryReader { g in
-            let s = m.textSizes[item.id] ?? CGSize(width: 0.4, height: 0.08)
+            let s = m.textSizes[id] ?? CGSize(width: 0.3, height: 0.08)
             Canvas { ctx, size in
-                let r = CGRect(x: (item.x - s.width / 2) * size.width, y: (item.y - s.height / 2) * size.height,
+                let r = CGRect(x: (x - s.width / 2) * size.width, y: (y - s.height / 2) * size.height,
                                width: s.width * size.width, height: s.height * size.height)
                 ctx.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(.white),
                            style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
@@ -318,8 +389,8 @@ struct TextHandle: View {
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { v in
-                        m.beginTextDrag()
-                        m.textDragged(to: CGPoint(x: v.location.x / g.size.width, y: v.location.y / g.size.height))
+                        m.beginOverlayDrag()
+                        m.overlayDragged(to: CGPoint(x: v.location.x / g.size.width, y: v.location.y / g.size.height))
                     }
                     .onEnded { _ in m.itemDragEnded() }
             )

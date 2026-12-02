@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 @main
 struct LaqtaApp: App {
@@ -6,6 +7,11 @@ struct LaqtaApp: App {
 
     init() {
         Diag.shared.installCrashHandlers()
+        VoiceRecorder.prepareSession()
+        // تسجيل الخطوط العربية المضمّنة
+        for u in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil)
+        }
         Diag.shared.log("تشغيل \(Diag.shared.appVersion)")
     }
 
@@ -90,7 +96,17 @@ struct RootView: View {
         text.start = 0.3
         text.duration = 4
         text.style = .box
+        text.font = "almarai"
+        text.anim = .slideUp
         p.texts = [text]
+        p.background = .blur
+        if clips.count > 0 { clips[0].zoom = 0.7; clips[0].kenBurns = true }
+        if let j = args.firstIndex(of: "-demoPhoto"), j + 1 < args.count,
+           let st = try? store.addSticker(projectID: p.id, from: URL(fileURLWithPath: args[j + 1])) {
+            var s = st
+            s.duration = 11
+            p.stickers = [s]
+        }
         if let a = try? await store.addAudio(projectID: p.id, from: src, name: "موسيقى تجريبية") { p.audios = [a] }
         p.clips = clips
         p.aspect = .portrait

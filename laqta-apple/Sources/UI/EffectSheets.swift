@@ -201,6 +201,22 @@ struct TextSheet: View {
                                 .onTapGesture { t.colorHex = h }
                         }
                     }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(FontChoice.all) { f in
+                                Text(f.id.isEmpty ? "النظام" : "لقطة")
+                                    .font(f.regular.isEmpty ? .system(size: 17, weight: .bold) : .custom(f.bold, fixedSize: 17))
+                                    .frame(width: 70, height: 44)
+                                    .background(t.font == f.id ? Theme.accent.opacity(0.3) : Theme.panel2,
+                                                in: RoundedRectangle(cornerRadius: 8))
+                                    .overlay(alignment: .bottom) {
+                                        Text(f.title).font(.system(size: 8)).foregroundStyle(Theme.text2).offset(y: 12)
+                                    }
+                                    .onTapGesture { t.font = f.id }
+                            }
+                        }
+                        .padding(.bottom, 12)
+                    }
                     Picker("الشكل", selection: $t.style) {
                         ForEach(TextStyleKind.allCases) { Text($0.title).tag($0) }
                     }
@@ -217,11 +233,14 @@ struct TextSheet: View {
                     Text("ويمكنك سحب النص بإصبعك فوق المعاينة.").font(.caption).foregroundStyle(Theme.text2)
                     LabeledSlider(title: "المدة", value: $t.duration, range: 0.5...max(0.6, m.project.duration - t.start),
                                   format: { String(format: "%.1fث", $0) })
-                    HStack {
-                        Toggle("عريض", isOn: $t.bold)
-                        Toggle("ظهور تدريجي", isOn: $t.fade)
+                    Toggle("عريض", isOn: $t.bold).font(.footnote)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("حركة الظهور").font(.footnote)
+                        Picker("الحركة", selection: $t.anim) {
+                            ForEach(OverlayAnim.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .font(.footnote)
                     HStack {
                         Button("يبدأ عند المؤشر") {
                             t.start = min(m.currentTime, max(0, m.project.duration - 0.5))
