@@ -7,29 +7,26 @@ sudo mkdir -p "$OUT" && sudo chown "$USER" "$OUT"
 mkdir -p "$OUT/ios/lib" "$OUT/ios/include"
 W="$(mktemp -d)"
 TAG="${MPVKIT_TAG:-latest}"
-if [ "$TAG" = latest ]; then API="https://api.github.com/repos/mpvkit/MPVKit/releases/latest"
-else API="https://api.github.com/repos/mpvkit/MPVKit/releases/tags/$TAG"; fi
-curl -fsSL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} "$API" > "$W/rel.json"
+if [ "$TAG" = latest ]; then
+  TAG="$(curl -fsSL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} https://api.github.com/repos/mpvkit/MPVKit/releases/latest | python3 -c 'import json,sys;print(json.load(sys.stdin)["tag_name"])')"
+fi
+# قائمة كل المكتبات (المحرك واعتمادياته) من ملف الحزمة نفسه
+curl -fsSL "https://raw.githubusercontent.com/mpvkit/MPVKit/$TAG/Package.swift" > "$W/Package.swift"
 
-python3 - "$W/rel.json" > "$W/list.txt" <<'EOF'
-import json, re, sys
-r = json.load(open(sys.argv[1]))
-print("#TAG", r["tag_name"])
+python3 - "$W/Package.swift" "$TAG" > "$W/list.txt" <<'PYEOF'
+import re, sys
+src = open(sys.argv[1]).read()
+print("#TAG", sys.argv[2])
 pick = {}
-for a in r["assets"]:
-    n = a["name"]
-    if not n.endswith(".xcframework.zip"):
-        continue
-    base = n[: -len(".xcframework.zip")]
-    key = re.sub(r"-(GPL|LGPL)$", "", base)
+for name, url in re.findall(r'name:\s*"([^"]+)"\s*,\s*url:\s*"([^"]+\.xcframework\.zip)"', src):
+    key = re.sub(r"-(GPL|LGPL)$", "", name)
     if key == "MPVKit":
         continue
-    # نفضّل النسخة العادية، وإن لم توجد نأخذ المتوفرة
-    if key not in pick or base == key:
-        pick[key] = (base, a["browser_download_url"])
+    if key not in pick or name == key:
+        pick[key] = (name, url)
 for k in sorted(pick):
     print(pick[k][0], pick[k][1])
-EOF
+PYEOF
 
 INFO="$OUT/info.txt"; : > "$INFO"
 head -1 "$W/list.txt" >> "$INFO"

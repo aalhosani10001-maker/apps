@@ -45,7 +45,7 @@
 }
 @end
 
-@interface CNPlayerVC () <UIGestureRecognizerDelegate>
+@interface CNPlayerVC () <UIGestureRecognizerDelegate, CNAirPlayHost>
 @property (nonatomic, strong) CNItem *item;
 @property (nonatomic) BOOL fromStart;
 @property (nonatomic) mpv_handle *mpv;
@@ -66,6 +66,8 @@
 @property (nonatomic) double volume;
 @property (nonatomic) BOOL started, fileLoaded;
 @property (nonatomic, copy) NSString *loadTarget;
+@property (nonatomic, strong) CNAirPlay *air;
+@property (nonatomic) BOOL airGaveUp;
 @end
 
 static void wakeup(void *ctx);
@@ -251,6 +253,9 @@ static void wakeup(void *ctx);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screensChanged) name:UIScreenDidDisconnectNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(bg) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fg) name:UIApplicationWillEnterForegroundNotification object:nil];
+    self.air = [CNAirPlay new];
+    self.air.host = self;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(routeChanged:) name:AVAudioSessionRouteChangeNotification object:nil];
 }
 
 - (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [self screensChanged]; [self videoResized]; }
@@ -368,7 +373,8 @@ static void wakeup(void *ctx) {
                 break;
             }
             case MPV_EVENT_FILE_LOADED: {
-                dispatch_async(dispatch_get_main_queue(), ^{ self.fileLoaded = YES; [self.spinner stopAnimating]; [self loadExternalSubs]; });
+                dispatch_async(dispatch_get_main_queue(), ^{ self.fileLoaded = YES; [self.spinner stopAnimating]; [self loadExternalSubs];
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self routeChanged:nil]; }); });
                 break;
             }
             case MPV_EVENT_END_FILE: {
@@ -424,9 +430,14 @@ static void wakeup(void *ctx) {
     [self updateNowPlaying];
 }
 
-- (void)togglePause { [self command:@[@"cycle", @"pause"]]; [self bump]; }
+- (void)togglePause { if (self.air.active) [self.air togglePause]; else [self command:@[@"cycle", @"pause"]]; [self bump]; }
+- (void)seekAbs:(double)t {
+    if (self.air.active) [self.air seekTo:t];
+    else [self command:@[@"seek", [NSString stringWithFormat:@"%.2f", t], @"absolute"]];
+}
 - (void)seekBy:(double)s {
-    [self command:@[@"seek", [NSString stringWithFormat:@"%.1f", s], @"relative+keyframes"]];
+    if (self.air.active) [self.air seekTo:self.air.position + s];
+    else [self command:@[@"seek", [NSString stringWithFormat:@"%.1f", s], @"relative+keyframes"]];
     [self flash:s > 0 ? [NSString stringWithFormat:@"+%@ ⏩", CNNum(s, 0)] : [NSString stringWithFormat:@"⏪ %@", CNNum(s, 0)]];
 }
 - (void)back10 { [self seekBy:-10]; [self bump]; }
@@ -436,7 +447,8 @@ static void wakeup(void *ctx) {
 - (void)scrubMove { self.timeL.text = CNTime(self.slider.value * self.dur); }
 - (void)scrubEnd {
     self.scrubbing = NO;
-    [self command:@[@"seek", [NSString stringWithFormat:@"%.2f", self.slider.value * 100], @"absolute-percent"]];
+    if (self.air.active) [self seekAbs:self.slider.value * self.dur];
+    else [self command:@[@"seek", [NSString stringWithFormat:@"%.2f", self.slider.value * 100], @"absolute-percent"]];
     [self bump];
 }
 
@@ -496,7 +508,7 @@ static void wakeup(void *ctx) {
             [self flash:[NSString stringWithFormat:L(@"الإضاءة %@٪"), CNNum(b * 100, 0)]];
         }
     } else if (g.state == UIGestureRecognizerStateEnded && self.panMode == 1 && self.dur > 0) {
-        [self command:@[@"seek", [NSString stringWithFormat:@"%.2f", self.slider.value * self.dur], @"absolute"]];
+        [self seekAbs:self.slider.value * self.dur];
     }
 }
 
@@ -677,6 +689,65 @@ static void wakeup(void *ctx) {
     }
 }
 
+#pragma mark - البث إلى أبل تي في
+
+// عند اختيار جهاز بث: نسلّم الفيلم لمشغّل أبل حتى تنتقل الصورة مع الصوت
+- (void)routeChanged:(NSNotification *)n {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.closing || !self.fileLoaded || self.extWindow) return;
+        BOOL air = [CNAirPlay routeIsAirPlay];
+        if (!air) self.airGaveUp = NO;
+        if (air && !self.air.active && !self.airGaveUp) [self beginAirPlay];
+        else if (!air && self.air.active) [self.air stop];
+    });
+}
+
+- (void)beginAirPlay {
+    if (!self.loadTarget) return;
+    NSString *ff = [self getProp:@"current-tracks/audio/ff-index"];
+    NSString *sub = [self getProp:@"current-tracks/sub/external-filename"];
+    if ([[self getProp:@"sub-visibility"] isEqualToString:@"no"]) sub = nil;
+    [self setProp:"pause" string:@"yes"];
+    self.video.hidden = YES;
+    [self.air startWithSource:self.loadTarget at:self.pos duration:self.dur audioIndex:ff.length ? ff.intValue : -1 subtitle:sub];
+}
+
+- (void)airplayPos:(double)pos dur:(double)dur paused:(BOOL)paused {
+    self.pos = pos;
+    if (dur > 0) self.dur = dur;
+    if (self.paused != paused) { self.paused = paused; [self updatePlay]; }
+    [self tick];
+}
+
+- (void)airplayStatus:(NSString *)text busy:(BOOL)busy {
+    self.extLabel.text = text;
+    self.extLabel.hidden = NO;
+    busy ? [self.spinner startAnimating] : [self.spinner stopAnimating];
+}
+
+- (void)backFromAir:(double)pos {
+    self.video.hidden = NO;
+    self.extLabel.hidden = YES;
+    self.extLabel.text = L(@"يُعرض الآن على الشاشة الخارجية");
+    [self.spinner stopAnimating];
+    if (self.closing) return;
+    self.pos = pos;
+    [self command:@[@"seek", [NSString stringWithFormat:@"%.1f", pos], @"absolute"]];
+    [self setProp:"pause" string:@"no"];
+}
+
+- (void)airplayEnded:(double)pos note:(NSString *)note {
+    if (note) self.airGaveUp = YES;
+    [self backFromAir:pos];
+    if (note) [self flash:note];
+}
+
+- (void)airplayFailed:(NSString *)msg pos:(double)pos {
+    self.airGaveUp = YES;
+    [self backFromAir:pos];
+    [self presentViewController:CNAlert(L(@"تعذّر البث إلى التلفزيون"), msg) animated:YES completion:nil];
+}
+
 #pragma mark - الخلفية والتحكم من شاشة القفل
 
 - (void)bg { if (!self.extWindow) [self setProp:"vid" string:@"no"]; }
@@ -693,11 +764,11 @@ static void wakeup(void *ctx) {
     [c.changePlaybackPositionCommand addTarget:self action:@selector(remoteSeek:)];
 }
 - (MPRemoteCommandHandlerStatus)remoteToggle { [self togglePause]; return MPRemoteCommandHandlerStatusSuccess; }
-- (MPRemoteCommandHandlerStatus)remotePlay { [self setProp:"pause" string:@"no"]; return MPRemoteCommandHandlerStatusSuccess; }
-- (MPRemoteCommandHandlerStatus)remotePause { [self setProp:"pause" string:@"yes"]; return MPRemoteCommandHandlerStatusSuccess; }
+- (MPRemoteCommandHandlerStatus)remotePlay { if (self.air.active) [self.air setPaused:NO]; else [self setProp:"pause" string:@"no"]; return MPRemoteCommandHandlerStatusSuccess; }
+- (MPRemoteCommandHandlerStatus)remotePause { if (self.air.active) [self.air setPaused:YES]; else [self setProp:"pause" string:@"yes"]; return MPRemoteCommandHandlerStatusSuccess; }
 - (MPRemoteCommandHandlerStatus)remoteFwd { [self seekBy:10]; return MPRemoteCommandHandlerStatusSuccess; }
 - (MPRemoteCommandHandlerStatus)remoteBack { [self seekBy:-10]; return MPRemoteCommandHandlerStatusSuccess; }
-- (MPRemoteCommandHandlerStatus)remoteSeek:(MPChangePlaybackPositionCommandEvent *)e { [self command:@[@"seek", [NSString stringWithFormat:@"%.1f", e.positionTime], @"absolute"]]; return MPRemoteCommandHandlerStatusSuccess; }
+- (MPRemoteCommandHandlerStatus)remoteSeek:(MPChangePlaybackPositionCommandEvent *)e { [self seekAbs:e.positionTime]; return MPRemoteCommandHandlerStatusSuccess; }
 
 - (void)updateNowPlaying {
     if (self.closing) return;
@@ -721,6 +792,8 @@ static void wakeup(void *ctx) {
 - (void)close {
     if (self.closing) return;
     self.closing = YES;
+    if (self.air.active) { self.pos = self.air.position; }
+    [self.air cancel];
     [self saveProgress];
     [self.hideTimer invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];

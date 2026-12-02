@@ -85,3 +85,25 @@ UIAlertController *CNAlert(NSString *title, NSString *msg);
 
 @interface CNSettingsVC : UITableViewController
 @end
+
+// البث الحقيقي إلى أبل تي في (الصورة والصوت) عبر مشغّل أبل
+@protocol CNAirPlayHost <NSObject>
+- (void)airplayPos:(double)pos dur:(double)dur paused:(BOOL)paused;
+- (void)airplayStatus:(NSString *)text busy:(BOOL)busy;
+- (void)airplayEnded:(double)pos note:(NSString *)note;
+- (void)airplayFailed:(NSString *)msg pos:(double)pos;
+@end
+
+@interface CNAirPlay : NSObject
+@property (nonatomic, weak) id<CNAirPlayHost> host;
+@property (nonatomic) BOOL active;
++ (BOOL)routeIsAirPlay;
++ (NSString *)routeName;
+- (void)startWithSource:(NSString *)source at:(double)pos duration:(double)dur audioIndex:(int)audio subtitle:(NSString *)sub;
+- (void)togglePause;
+- (void)setPaused:(BOOL)p;
+- (void)seekTo:(double)abs;
+- (double)position;
+- (void)stop;    // يرجع للجوال من نفس النقطة
+- (void)cancel;  // يوقف بدون رجوع (عند إغلاق المشغّل)
+@end

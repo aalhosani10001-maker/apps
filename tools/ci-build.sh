@@ -9,6 +9,8 @@ mkdir -p "$ROOT/dist"
 cd "$ROOT/$APP_DIR" || { echo "لا يوجد مجلد $APP_DIR"; exit 1; }
 
 rm -rf .theos packages Payload
+# خطوة تحضير خاصة بالتطبيق إن وُجدت (مثل توليد ملفات من المكتبات الجاهزة)
+if [ -x ./pre-build.sh ]; then ./pre-build.sh > "$ROOT/dist/$APP_DIR-prebuild.log" 2>&1 || { echo "فشلت خطوة التحضير"; tail -5 "$ROOT/dist/$APP_DIR-prebuild.log"; exit 1; }; fi
 if ! make FINALPACKAGE=1 > "$ROOT/dist/$APP_DIR-build.log" 2>&1; then
   echo "فشل البناء — أول الأخطاء:"
   grep -E "error:|Error |undefined|fatal" "$ROOT/dist/$APP_DIR-build.log" | sort -u | head -15

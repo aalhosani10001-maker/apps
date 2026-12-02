@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /opt/mpv
-          key: mpv-ios-v1
+          key: mpv-ios-v2
 
       - name: Fetch mpv libs
         if: contains(steps.pick.outputs.apps, 'cinema-ios') && steps.mpvcache.outputs.cache-hit != 'true'
