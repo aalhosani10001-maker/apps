@@ -34,7 +34,11 @@ struct RootView: View {
         NavigationStack(path: $path) {
             HomeView(path: $path)
                 .navigationDestination(for: UUID.self) { id in
-                    EditorScreen(projectID: id)
+                    if let p = store.project(id) {
+                        EditorView(project: p, store: store) { if !path.isEmpty { path.removeLast() } }
+                    } else {
+                        Text("المشروع غير موجود").foregroundStyle(Theme.text2)
+                    }
                 }
         }
         .rtl()

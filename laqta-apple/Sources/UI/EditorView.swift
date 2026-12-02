@@ -1,22 +1,12 @@
 import SwiftUI
 import PhotosUI
 
-struct EditorScreen: View {
-    @EnvironmentObject var store: ProjectStore
-    let projectID: UUID
-    var body: some View {
-        if let p = store.project(projectID) {
-            EditorView(project: p, store: store)
-        } else {
-            Text("المشروع غير موجود").foregroundStyle(Theme.text2)
-        }
-    }
-}
 
 struct EditorView: View {
     @StateObject var m: EditorModel
-    @EnvironmentObject var store: ProjectStore
-    @Environment(\.dismiss) private var dismiss
+    /// لا نستخدم الإغلاق من البيئة ولا مراقبة المخزن هنا: مع التنقل يسببان حلقة تحديث لا تنتهي
+    let onClose: () -> Void
+    private var store: ProjectStore { m.store }
 
     enum SheetKind: String, Identifiable { case speed, volume, aspect, export; var id: String { rawValue } }
     @State private var sheet: SheetKind?
@@ -26,7 +16,8 @@ struct EditorView: View {
     @State private var showAddChoice = false
     @State private var showDeleteConfirm = false
 
-    init(project: Project, store: ProjectStore) {
+    init(project: Project, store: ProjectStore, onClose: @escaping () -> Void) {
+        self.onClose = onClose
         _m = StateObject(wrappedValue: EditorModel(project: project, store: store))
     }
 
@@ -88,7 +79,7 @@ struct EditorView: View {
     private var topBar: some View {
         HStack(spacing: 18) {
             if !Platform.isMac {
-                Button { dismiss() } label: { Image(systemName: "chevron.right").font(.system(size: 18, weight: .semibold)) }
+                Button { onClose() } label: { Image(systemName: "chevron.right").font(.system(size: 18, weight: .semibold)) }
             }
             Text(m.project.name).font(.subheadline).lineLimit(1).foregroundStyle(Theme.text2)
             Spacer()
