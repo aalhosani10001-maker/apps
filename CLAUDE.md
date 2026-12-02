@@ -32,7 +32,7 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 
 ## Swift apps (*-apple, iPhone + Mac from one SwiftUI codebase)
 - .github/workflows/build-apple.yml on macos-15: xcodegen + xcodebuild via <app>/ci/build.sh → release <Name>-<ver> with .ipa + -mac.zip.
-- Dispatch with inputs {"app":"laqta-apple","shots":"yes"} for simulator screenshots (artifact "shots"). macOS minutes cost 10x — use shots only for UI changes.
+- Dispatch with inputs {"app":"laqta-apple","shots":"yes"} for simulator screenshots. Results (ipa, mac zip, shots/, logs) are force-pushed to branch `builds` — fetch with `git fetch --depth 1 origin builds` (release assets and artifacts are NOT downloadable from the session: 403 / blob host blocked). macOS minutes cost 10x — use shots only for UI changes.
 - Each app has STATUS.md (file map, decisions, open issues).
 
 ## Workflow
