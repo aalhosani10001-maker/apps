@@ -12,6 +12,10 @@ final class EditorModel: ObservableObject {
     @Published var renderRatio: CGFloat = 9.0 / 16.0
     @Published var errorText: String?
     @Published var busy = false
+    /// صورة ثابتة للإطار الحالي وهو متوقف (أوضح وأسرع من انتظار المشغّل)
+    @Published var poster: CGImage?
+    private var posterGen: AVAssetImageGenerator?
+    private var posterTask: Task<Void, Never>?
     /// أثناء سحب طرف البداية: إزاحة بصرية حتى لا يقفز الخط الزمني
     @Published private(set) var leadTrim: (id: UUID, origin: Clip)?
 
@@ -43,6 +47,7 @@ final class EditorModel: ObservableObject {
                 guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }
                 self.isPlaying = false
                 self.currentTime = self.project.duration
+                self.refreshPoster(delay: 0)
             }
         }
         rebuild()
@@ -90,7 +95,14 @@ final class EditorModel: ObservableObject {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
                 if let e = item.error { Diag.shared.log("خطأ المعاينة: \(e)") }
+                let g = AVAssetImageGenerator(asset: built.asset)
+                g.videoComposition = built.videoComposition
+                g.maximumSize = CGSize(width: 900, height: 900)
+                g.requestedTimeToleranceBefore = .zero
+                g.requestedTimeToleranceAfter = .zero
+                posterGen = g
                 seekNow(currentTime)
+                refreshPoster(delay: 0)
                 if wasPlaying { player.play() }
                 errorText = nil
             } catch {
@@ -105,18 +117,36 @@ final class EditorModel: ObservableObject {
         guard player.currentItem != nil else { return }
         if currentTime >= project.duration - 0.05 { currentTime = 0; seekNow(0) }
         isPlaying = true
+        poster = nil
         player.play()
     }
 
     func pause() {
+        let was = isPlaying
         isPlaying = false
         player.pause()
+        if was { currentTime = min(player.currentTime().seconds, project.duration); refreshPoster(delay: 0) }
+    }
+
+    func refreshPoster(delay: UInt64 = 120) {
+        posterTask?.cancel()
+        guard let g = posterGen else { poster = nil; return }
+        let t = min(currentTime, max(0, project.duration - 0.04))
+        posterTask = Task {
+            if delay > 0 { try? await Task.sleep(nanoseconds: delay * 1_000_000) }
+            if Task.isCancelled { return }
+            if let img = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image,
+               !Task.isCancelled, !isPlaying {
+                poster = img
+            }
+        }
     }
 
     /// التمرير على الخط الزمني: بحث متتابع بدون تراكم
     func scrub(to t: Double) {
         if isPlaying { pause() }
         currentTime = min(max(0, t), project.duration)
+        refreshPoster()
         if isSeeking { pendingSeek = currentTime; return }
         seekNow(currentTime)
     }

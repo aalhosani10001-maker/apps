@@ -112,8 +112,13 @@ struct EditorView: View {
                     Button("إضافة مقطع") { showAddChoice = true }.buttonStyle(.borderedProminent)
                 }
             } else {
-                PlayerSurface(player: m.player)
-                    .aspectRatio(m.renderRatio, contentMode: .fit)
+                ZStack {
+                    PlayerSurface(player: m.player)
+                    if !m.isPlaying, let p = m.poster {
+                        Image(decorative: p, scale: 1).resizable().scaledToFit()
+                    }
+                }
+                .aspectRatio(m.renderRatio, contentMode: .fit)
             }
             if let e = m.errorText {
                 Text(e).font(.footnote).padding(10)
