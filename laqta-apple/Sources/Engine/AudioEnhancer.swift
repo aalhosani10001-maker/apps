@@ -66,7 +66,7 @@ enum AudioEnhancer {
 
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
         try engine.start()
-        player.scheduleFile(input, at: nil)
+        player.scheduleFile(input, at: nil, completionHandler: nil)
         player.play()
 
         let raw = tmp.appendingPathComponent(UUID().uuidString + ".caf")
