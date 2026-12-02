@@ -74,6 +74,24 @@ struct RootView: View {
             catch { Diag.shared.log("تجربة: فشل الاستيراد \(error)") }
         }
         if clips.count > 1 { clips[1].speed = 2 }
+        if let j = args.firstIndex(of: "-demoPhoto"), j + 1 < args.count {
+            do { clips.append(try await store.addPhoto(projectID: p.id, from: URL(fileURLWithPath: args[j + 1]))) }
+            catch { Diag.shared.log("تجربة: فشل الصورة \(error)") }
+        }
+        if clips.count > 2 {
+            clips[0].transition.kind = .fade
+            clips[0].transition.duration = 0.8
+            clips[1].transition.kind = .slideLeft
+            clips[1].color.warmth = 0.8
+            clips[1].color.filter = "CIPhotoEffectChrome"
+        }
+        var text = TextItem()
+        text.text = "مرحباً بكم في لقطة"
+        text.start = 0.3
+        text.duration = 4
+        text.style = .box
+        p.texts = [text]
+        if let a = try? await store.addAudio(projectID: p.id, from: src, name: "موسيقى تجريبية") { p.audios = [a] }
         p.clips = clips
         p.aspect = .portrait
         store.save(p)

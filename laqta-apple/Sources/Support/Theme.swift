@@ -22,6 +22,13 @@ func formatSeconds(_ t: Double) -> String {
     t < 10 ? String(format: "%.1fث", t) : String(format: "%.0fث", t)
 }
 
+extension Color {
+    init(hex: String) {
+        let v = UInt64(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xFFFFFF
+        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}
+
 extension View {
     func rtl() -> some View { environment(\.layoutDirection, .rightToLeft) }
     func ltr() -> some View { environment(\.layoutDirection, .leftToRight) }

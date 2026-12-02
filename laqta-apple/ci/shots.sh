@@ -22,22 +22,24 @@ mkdir -p "$DATA/Documents"; cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/sampl
 SAMPLE="$DATA/Documents/sample.mp4"
 xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE"; sleep 10
-xcrun simctl io "$UDID" screenshot "$SHOTS/2-editor.png"
-PID=$(pgrep -f "Laqta.app/Laqta" | head -1)
-[ -n "$PID" ] && sample "$PID" 3 -file "$SHOTS/sample.txt" > /dev/null 2>&1
-xcrun simctl terminate "$UDID" $BID
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoSelect; sleep 10
-xcrun simctl io "$UDID" screenshot "$SHOTS/3-selected.png"
-xcrun simctl terminate "$UDID" $BID
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoExport; sleep 10
-xcrun simctl io "$UDID" screenshot "$SHOTS/4-export.png"
+cp "$ROOT/$APP/Resources/Assets.xcassets/AppIcon.appiconset/icon-ios.png" "$DATA/Documents/photo.png"
+PHOTO="$DATA/Documents/photo.png"
+shot() { # name, args...
+  local name=$1; shift
+  xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" "$@"; sleep 11
+  xcrun simctl io "$UDID" screenshot "$SHOTS/$name.png"
+  if [ "$name" = "2-editor" ]; then PID=$(pgrep -f "Laqta.app/Laqta" | head -1); [ -n "$PID" ] && sample "$PID" 2 -file "$SHOTS/sample.txt" > /dev/null 2>&1; fi
+  xcrun simctl terminate "$UDID" $BID
+}
+shot 2-editor
+shot 3-selected -demoSelect
+shot 4-text -demoText
+shot 5-transition -demoTransition
+shot 6-color -demoColor
+shot 7-export -demoExport
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
+xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"
 cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/diag.log" 2>/dev/null
 cat "$DATA/Library/Application Support/Laqta/"*crash*.txt > "$SHOTS/crash.txt" 2>/dev/null
-cat "$DATA/Library/Application Support/Laqta/Projects"/*/project.json > "$SHOTS/projects.json" 2>/dev/null
-xcrun simctl terminate "$UDID" $BID
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoExport -demoExportRun; sleep 25
-xcrun simctl io "$UDID" screenshot "$SHOTS/5-exported.png"
-cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/diag.log" 2>/dev/null
 xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Laqta"' --style compact 2>/dev/null | grep -iE "error|fault|crash" | head -20 > "$SHOTS/log.txt"
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

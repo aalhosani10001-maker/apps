@@ -7,7 +7,14 @@ final class EditorModel: ObservableObject {
     @Published var project: Project
     @Published var currentTime: Double = 0
     @Published var isPlaying = false
-    @Published var selectedID: UUID?
+    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID) }
+    @Published var sel: Selection?
+    /// المقطع المحدد (اختصار)
+    var selectedID: UUID? {
+        get { if case .clip(let id) = sel { return id }; return nil }
+        set { sel = newValue.map { .clip($0) } }
+    }
+    @Published var textSizes: [UUID: CGSize] = [:]
     @Published var pps: CGFloat = 60          // نقاط لكل ثانية في الخط الزمني
     @Published var renderRatio: CGFloat = 9.0 / 16.0
     @Published var errorText: String?
@@ -21,8 +28,9 @@ final class EditorModel: ObservableObject {
 
     let player = AVPlayer()
     let store: ProjectStore
-    private var undoStack: [Project] = []
-    private var redoStack: [Project] = []
+    var undoStack: [Project] = []
+    var redoStack: [Project] = []
+    var itemOrigin: (text: TextItem?, audio: AudioItem?)?
     private var trimOrigin: Clip?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -79,8 +87,9 @@ final class EditorModel: ObservableObject {
                 return
             }
             do {
-                let built = try await CompositionBuilder.build(project: p, mediaFolder: folder, shortSide: 720, fps: 30)
+                let built = try await CompositionBuilder.make(project: p, mediaFolder: folder, shortSide: 720, fps: 30)
                 if Task.isCancelled { return }
+                textSizes = built.textSizes
                 let item = AVPlayerItem(asset: built.asset)
                 item.videoComposition = built.videoComposition
                 item.audioMix = built.audioMix
@@ -151,7 +160,7 @@ final class EditorModel: ObservableObject {
         seekNow(currentTime)
     }
 
-    private func seekNow(_ t: Double) {
+    func seekNow(_ t: Double) {
         isSeeking = true
         player.seek(to: CMTime(seconds: t, preferredTimescale: 600),
                     toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
@@ -168,7 +177,7 @@ final class EditorModel: ObservableObject {
 
     // MARK: التعديل مع التراجع
 
-    private func mutate(_ f: (inout Project) -> Void) {
+    func mutate(_ f: (inout Project) -> Void) {
         undoStack.append(project)
         if undoStack.count > 60 { undoStack.removeFirst() }
         redoStack.removeAll()
@@ -181,16 +190,25 @@ final class EditorModel: ObservableObject {
         guard let p = undoStack.popLast() else { return }
         redoStack.append(project)
         project = p
-        if selectedIndex == nil { selectedID = nil }
+        dropStaleSelection()
         store.save(project)
         rebuild()
+    }
+
+    func dropStaleSelection() {
+        switch sel {
+        case .clip(let id): if !project.clips.contains(where: { $0.id == id }) { sel = nil }
+        case .text(let id): if !project.texts.contains(where: { $0.id == id }) { sel = nil }
+        case .audio(let id): if !project.audios.contains(where: { $0.id == id }) { sel = nil }
+        case .none: break
+        }
     }
 
     func redo() {
         guard let p = redoStack.popLast() else { return }
         undoStack.append(project)
         project = p
-        if selectedIndex == nil { selectedID = nil }
+        dropStaleSelection()
         store.save(project)
         rebuild()
     }
@@ -292,17 +310,16 @@ final class EditorModel: ObservableObject {
 
     /// مواضع المقاطع للرسم (مع تثبيت الطرف الأيمن أثناء سحب البداية)
     func layout() -> [UUID: (x: Double, w: Double)] {
-        var acc = 0.0
         var out: [UUID: (x: Double, w: Double)] = [:]
-        for c in project.clips {
-            if let lt = leadTrim, lt.id == c.id {
-                let shift = (c.start - lt.origin.start) / c.speed
-                out[c.id] = (acc + shift, c.duration)
-                acc += lt.origin.duration
-            } else {
-                out[c.id] = (acc, c.duration)
-                acc += c.duration
-            }
+        var base = project
+        if let lt = leadTrim, let i = base.clips.firstIndex(where: { $0.id == lt.id }) {
+            base.clips[i] = lt.origin
+        }
+        let ps = base.placements
+        for (i, c) in project.clips.enumerated() where i < ps.count {
+            var x = ps[i].start
+            if let lt = leadTrim, lt.id == c.id { x += (c.start - lt.origin.start) / c.speed }
+            out[c.id] = (x, c.duration)
         }
         return out
     }

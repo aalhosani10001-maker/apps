@@ -1,0 +1,166 @@
+import SwiftUI
+
+/// النصوص والموسيقى والانتقالات والألوان
+extension EditorModel {
+
+    var selectedText: TextItem? {
+        if case .text(let id) = sel { return project.texts.first { $0.id == id } }
+        return nil
+    }
+    var selectedAudio: AudioItem? {
+        if case .audio(let id) = sel { return project.audios.first { $0.id == id } }
+        return nil
+    }
+
+    // MARK: النصوص
+
+    func addText() {
+        var t = TextItem()
+        t.start = min(currentTime, max(0, project.duration - 0.5))
+        t.duration = max(0.5, min(3, project.duration - t.start))
+        mutate { $0.texts.append(t) }
+        sel = .text(t.id)
+    }
+
+    func updateText(_ id: UUID, rebuild: Bool = true, _ f: (inout TextItem) -> Void) {
+        guard let i = project.texts.firstIndex(where: { $0.id == id }) else { return }
+        var t = project.texts[i]
+        f(&t)
+        guard t != project.texts[i] else { return }
+        if rebuild { mutate { $0.texts[i] = t } } else { project.texts[i] = t }
+    }
+
+    func deleteSelectedText() {
+        guard case .text(let id) = sel else { return }
+        mutate { $0.texts.removeAll { $0.id == id } }
+        sel = nil
+    }
+
+    func duplicateSelectedText() {
+        guard var t = selectedText else { return }
+        t.id = UUID()
+        t.start = min(t.end, max(0, project.duration - t.duration))
+        mutate { $0.texts.append(t) }
+        sel = .text(t.id)
+    }
+
+    /// سحب النص فوق المعاينة (يُرسم عند الإفلات)
+    func beginTextDrag() {
+        guard itemOrigin == nil else { return }
+        undoStack.append(project)
+        redoStack.removeAll()
+        itemOrigin = (selectedText, nil)
+    }
+
+    func textDragged(to p: CGPoint) {
+        guard case .text(let id) = sel else { return }
+        updateText(id, rebuild: false) { $0.x = min(0.98, max(0.02, p.x)); $0.y = min(0.98, max(0.02, p.y)) }
+    }
+
+    // MARK: الموسيقى
+
+    func addAudios(_ items: [AudioItem]) {
+        guard !items.isEmpty else { return }
+        var list = items
+        for i in list.indices {
+            list[i].start = project.audios.isEmpty && i == 0 ? 0 : min(currentTime, max(0, project.duration - 1))
+        }
+        mutate { $0.audios.append(contentsOf: list) }
+        sel = .audio(list[0].id)
+    }
+
+    func updateAudio(_ id: UUID, _ f: (inout AudioItem) -> Void) {
+        guard let i = project.audios.firstIndex(where: { $0.id == id }) else { return }
+        var a = project.audios[i]
+        f(&a)
+        guard a != project.audios[i] else { return }
+        mutate { $0.audios[i] = a }
+    }
+
+    func deleteSelectedAudio() {
+        guard case .audio(let id) = sel else { return }
+        mutate { $0.audios.removeAll { $0.id == id } }
+        sel = nil
+    }
+
+    /// تقسيم الموسيقى عند المؤشر
+    func splitSelectedAudio() {
+        guard let a = selectedAudio, currentTime > a.start + 0.2, currentTime < a.end - 0.2 else { return }
+        let cut = a.sourceStart + (currentTime - a.start)
+        var first = a, second = a
+        first.sourceEnd = cut
+        second.id = UUID()
+        second.sourceStart = cut
+        second.start = currentTime
+        mutate { p in
+            if let i = p.audios.firstIndex(where: { $0.id == a.id }) {
+                p.audios[i] = first
+                p.audios.insert(second, at: i + 1)
+            }
+        }
+        sel = .audio(second.id)
+    }
+
+    // MARK: سحب عناصر النص والموسيقى على الخط الزمني
+
+    enum ItemEdge { case move, leading, trailing }
+
+    func itemDragChanged(_ s: Selection, edge: ItemEdge, dx: CGFloat) {
+        if itemOrigin == nil {
+            undoStack.append(project)
+            redoStack.removeAll()
+            pause()
+            switch s {
+            case .text(let id): itemOrigin = (project.texts.first { $0.id == id }, nil)
+            case .audio(let id): itemOrigin = (nil, project.audios.first { $0.id == id })
+            case .clip: return
+            }
+        }
+        let d = Double(dx / pps)
+        let total = project.duration
+        if let o = itemOrigin?.text, let i = project.texts.firstIndex(where: { $0.id == o.id }) {
+            var t = o
+            switch edge {
+            case .move: t.start = min(max(0, o.start + d), max(0, total - o.duration))
+            case .leading:
+                let s = min(max(0, o.start + d), o.end - 0.3)
+                t.start = s; t.duration = o.end - s
+            case .trailing: t.duration = max(0.3, min(o.duration + d, total - o.start))
+            }
+            project.texts[i] = t
+        } else if let o = itemOrigin?.audio, let i = project.audios.firstIndex(where: { $0.id == o.id }) {
+            var a = o
+            switch edge {
+            case .move: a.start = min(max(0, o.start + d), max(0, total - 0.3))
+            case .leading:
+                // البداية تتحرك ومعها نقطة البدء داخل الملف
+                let dd = min(max(-o.sourceStart, d), o.duration - 0.3)
+                a.start = max(0, o.start + dd); a.sourceStart = o.sourceStart + dd
+            case .trailing: a.sourceEnd = max(o.sourceStart + 0.3, min(o.sourceDuration, o.sourceEnd + d))
+            }
+            project.audios[i] = a
+        }
+    }
+
+    func itemDragEnded() {
+        guard itemOrigin != nil else { return }
+        itemOrigin = nil
+        store.save(project)
+        rebuild()
+    }
+
+    // MARK: الانتقالات والألوان
+
+    func setTransition(at index: Int, _ t: Transition) {
+        guard index < project.clips.count - 1, project.clips[index].transition != t else { return }
+        mutate { $0.clips[index].transition = t }
+    }
+
+    func applyTransitionToAll(_ t: Transition) {
+        mutate { p in for i in p.clips.indices.dropLast() { p.clips[i].transition = t } }
+    }
+
+    func applyColorToAll(_ c: ColorAdjust) {
+        mutate { p in for i in p.clips.indices { p.clips[i].color = c } }
+    }
+}

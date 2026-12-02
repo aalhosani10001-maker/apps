@@ -90,7 +90,7 @@ final class ProjectStore: ObservableObject {
     }
 
     /// نسخ ملف فيديو إلى مجلد المشروع وإرجاع مقطع جاهز.
-    func addMedia(projectID: UUID, from src: URL) async throws -> Clip {
+    func addMedia(projectID: UUID, from src: URL, isPhoto: Bool = false) async throws -> Clip {
         let fm = FileManager.default
         let ext = src.pathExtension.isEmpty ? "mov" : src.pathExtension.lowercased()
         let name = UUID().uuidString + "." + ext
@@ -113,7 +113,37 @@ final class ProjectStore: ObservableObject {
             throw StoreError.notVideo
         }
         Diag.shared.log("استيراد \(src.lastPathComponent) مدة \(String(format: "%.1f", dur))")
-        return Clip(fileName: name, sourceDuration: dur)
+        return Clip(fileName: name, sourceDuration: dur, isPhoto: isPhoto)
+    }
+
+    /// صورة ← فيديو قصير ← مقطع
+    func addPhoto(projectID: UUID, from src: URL) async throws -> Clip {
+        let scoped = src.startAccessingSecurityScopedResource()
+        defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+        let video = try await PhotoVideo.make(from: src)
+        return try await addMedia(projectID: projectID, from: video, isPhoto: true)
+    }
+
+    /// ملف صوتي (أو صوت فيديو) ← عنصر موسيقى
+    func addAudio(projectID: UUID, from src: URL, name: String) async throws -> AudioItem {
+        let fm = FileManager.default
+        let ext = src.pathExtension.isEmpty ? "m4a" : src.pathExtension.lowercased()
+        let file = UUID().uuidString + "." + ext
+        let dst = mediaURL(projectID, file)
+        try fm.createDirectory(at: mediaFolder(projectID), withIntermediateDirectories: true)
+        let scoped = src.startAccessingSecurityScopedResource()
+        defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+        if src.path.hasPrefix(fm.temporaryDirectory.path) { try fm.moveItem(at: src, to: dst) }
+        else { try fm.copyItem(at: src, to: dst) }
+        let asset = AVURLAsset(url: dst)
+        let dur = try await asset.load(.duration).seconds
+        let hasAudio = !(try await asset.loadTracks(withMediaType: .audio)).isEmpty
+        guard dur.isFinite, dur > 0.2, hasAudio else {
+            try? fm.removeItem(at: dst)
+            throw NSError(domain: "laqta", code: 30, userInfo: [NSLocalizedDescriptionKey: "الملف لا يحتوي صوتاً"])
+        }
+        Diag.shared.log("استيراد صوت \(name) مدة \(Int(dur))")
+        return AudioItem(fileName: file, name: name, sourceDuration: dur)
     }
 
     /// حجم كل المشاريع على الجهاز

@@ -62,7 +62,7 @@ final class ExportJob: ObservableObject {
         Task {
             defer { Platform.keepAwake(false) }
             do {
-                let built = try await CompositionBuilder.build(
+                let built = try await CompositionBuilder.make(
                     project: project, mediaFolder: store.mediaFolder(project.id),
                     shortSide: CGFloat(settings.resolution.rawValue), fps: settings.fps)
                 let preset = settings.codec == .hevc ? AVAssetExportPresetHEVCHighestQuality

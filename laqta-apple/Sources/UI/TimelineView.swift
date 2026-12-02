@@ -22,19 +22,25 @@ final class ThumbStore: ObservableObject {
 /// (نسخة سابقة بعناصر منفصلة لكل صورة سببت تعليقاً عند فتح المحرر)
 struct TimelineView: View {
     @ObservedObject var m: EditorModel
+    /// لمس أيقونة الانتقال بين مقطعين
+    var onJunction: (Int) -> Void = { _ in }
     @StateObject private var thumbs = ThumbStore()
 
-    enum DragMode { case scrub(Double), trim(UUID, Bool) }
+    enum DragMode { case scrub(Double), trim(UUID, Bool), item(EditorModel.Selection, EditorModel.ItemEdge) }
     @State private var drag: DragMode?
     @State private var pinchStart: CGFloat?
 
     struct Tile { let key: String; let url: URL; let time: Double; let rect: CGRect }
     struct Box { let clip: Clip; let rect: CGRect }
+    struct ItemBox { let sel: EditorModel.Selection; let rect: CGRect; let title: String; let color: Color }
 
     private let rulerH: CGFloat = 22
     private let clipTop: CGFloat = 32
     private let clipH: CGFloat = 58
     private let handleW: CGFloat = 14
+    private var textTop: CGFloat { clipTop + clipH + 8 }
+    private let rowH: CGFloat = 22
+    private var audioTop: CGFloat { textTop + rowH + 5 }
 
     var body: some View {
         RenderCount.hit("الخط الزمني")
@@ -42,11 +48,15 @@ struct TimelineView: View {
             let width = geo.size.width
             let boxes = layoutBoxes(width: width)
             let tiles = visibleTiles(boxes: boxes, width: width)
+            let items = itemBoxes(width: width)
+            let joints = junctions(boxes: boxes)
             Canvas { ctx, size in
                 draw(ctx: ctx, size: size, boxes: boxes, tiles: tiles)
+                drawExtras(ctx: ctx, items: items, joints: joints)
+                drawPlayhead(ctx: ctx, size: size)
             }
             .contentShape(Rectangle())
-            .gesture(dragGesture(boxes: boxes, width: width))
+            .gesture(dragGesture(boxes: boxes, items: items, joints: joints))
             .simultaneousGesture(
                 MagnificationGesture()
                     .onChanged { s in
@@ -110,7 +120,8 @@ struct TimelineView: View {
             }
             var tags: [String] = []
             if abs(b.clip.speed - 1) > 0.001 { tags.append(String(format: "×%g", b.clip.speed)) }
-            if b.clip.volume == 0 { tags.append("صامت") }
+            if b.clip.volume == 0, !b.clip.isPhoto { tags.append("صامت") }
+            if !b.clip.color.isIdentity { tags.append("ألوان") }
             if !tags.isEmpty, b.rect.width > 40 {
                 clipCtx.draw(label(tags.joined(separator: " ")),
                              at: CGPoint(x: b.rect.minX + 5, y: b.rect.minY + 4), anchor: .topLeading)
@@ -134,8 +145,11 @@ struct TimelineView: View {
                 }
             }
         }
+    }
+
+    private func drawPlayhead(ctx: GraphicsContext, size: CGSize) {
         let px = size.width / 2
-        ctx.fill(Path(CGRect(x: px - 1, y: rulerH - 2, width: 2, height: clipH + 26)), with: .color(.white))
+        ctx.fill(Path(CGRect(x: px - 1, y: rulerH - 2, width: 2, height: audioTop + rowH - rulerH + 6)), with: .color(.white))
         ctx.fill(Path(ellipseIn: CGRect(x: px - 4, y: rulerH - 6, width: 8, height: 8)), with: .color(.white))
     }
 
@@ -177,18 +191,10 @@ struct TimelineView: View {
 
     // MARK: اللمس
 
-    private func dragGesture(boxes: [Box], width: CGFloat) -> some Gesture {
+    private func dragGesture(boxes: [Box], items: [ItemBox], joints: [(Int, CGRect)]) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { v in
-                if drag == nil {
-                    drag = .scrub(m.currentTime)
-                    if let sel = boxes.first(where: { $0.clip.id == m.selectedID }) {
-                        for leading in [true, false]
-                        where handleRect(sel.rect, leading: leading).insetBy(dx: -10, dy: -6).contains(v.startLocation) {
-                            drag = .trim(sel.clip.id, leading)
-                        }
-                    }
-                }
+                if drag == nil { drag = startMode(v.startLocation, boxes: boxes, items: items) }
                 switch drag {
                 case .scrub(let start):
                     if abs(v.translation.width) > 3 {
@@ -196,25 +202,110 @@ struct TimelineView: View {
                     }
                 case .trim(let id, let leading):
                     m.trimChanged(id: id, leading: leading, dx: v.translation.width)
+                case .item(let s, let edge):
+                    m.itemDragChanged(s, edge: edge, dx: v.translation.width)
                 case .none: break
                 }
             }
             .onEnded { v in
                 switch drag {
                 case .trim: m.trimEnded()
+                case .item: m.itemDragEnded()
                 case .scrub:
-                    // لمسة بدون سحب = تحديد أو إلغاء تحديد مقطع
+                    // لمسة بدون سحب = تحديد عنصر أو فتح انتقال
                     if abs(v.translation.width) < 4, abs(v.translation.height) < 4 {
-                        if let hit = boxes.first(where: { $0.rect.contains(v.location) }) {
-                            m.selectedID = m.selectedID == hit.clip.id ? nil : hit.clip.id
-                        } else {
-                            m.selectedID = nil
-                        }
+                        tap(v.location, boxes: boxes, items: items, joints: joints)
                     }
                 case .none: break
                 }
                 drag = nil
             }
+    }
+
+    private func startMode(_ p: CGPoint, boxes: [Box], items: [ItemBox]) -> DragMode {
+        if let sel = boxes.first(where: { $0.clip.id == m.selectedID }) {
+            for leading in [true, false]
+            where handleRect(sel.rect, leading: leading).insetBy(dx: -10, dy: -6).contains(p) {
+                return .trim(sel.clip.id, leading)
+            }
+        }
+        if let it = items.first(where: { $0.sel == m.sel }) {
+            let r = it.rect
+            if CGRect(x: r.minX - 16, y: r.minY - 4, width: 22, height: r.height + 8).contains(p) { return .item(it.sel, .leading) }
+            if CGRect(x: r.maxX - 6, y: r.minY - 4, width: 22, height: r.height + 8).contains(p) { return .item(it.sel, .trailing) }
+            if r.contains(p) { return .item(it.sel, .move) }
+        }
+        return .scrub(m.currentTime)
+    }
+
+    private func tap(_ p: CGPoint, boxes: [Box], items: [ItemBox], joints: [(Int, CGRect)]) {
+        if let j = joints.first(where: { $0.1.insetBy(dx: -6, dy: -6).contains(p) }) {
+            onJunction(j.0)
+            return
+        }
+        if let it = items.first(where: { $0.rect.contains(p) }) {
+            m.sel = m.sel == it.sel ? nil : it.sel
+            return
+        }
+        if let hit = boxes.last(where: { $0.rect.contains(p) }) {
+            m.selectedID = m.selectedID == hit.clip.id ? nil : hit.clip.id
+        } else {
+            m.sel = nil
+        }
+    }
+
+    // MARK: صفوف النصوص والموسيقى والانتقالات
+
+    private func itemBoxes(width: CGFloat) -> [ItemBox] {
+        let ox = originX(width)
+        var out: [ItemBox] = []
+        for t in m.project.texts {
+            out.append(ItemBox(sel: .text(t.id),
+                               rect: CGRect(x: ox + CGFloat(t.start) * m.pps, y: textTop, width: max(6, CGFloat(t.duration) * m.pps), height: rowH),
+                               title: t.text, color: Color(red: 0.55, green: 0.35, blue: 0.95)))
+        }
+        for a in m.project.audios {
+            out.append(ItemBox(sel: .audio(a.id),
+                               rect: CGRect(x: ox + CGFloat(a.start) * m.pps, y: audioTop, width: max(6, CGFloat(a.duration) * m.pps), height: rowH),
+                               title: "♪ " + a.name, color: Color(red: 0.15, green: 0.65, blue: 0.4)))
+        }
+        return out
+    }
+
+    private func junctions(boxes: [Box]) -> [(Int, CGRect)] {
+        guard boxes.count > 1 else { return [] }
+        let ps = m.project.placements
+        var out: [(Int, CGRect)] = []
+        for i in 0..<(boxes.count - 1) where i < ps.count {
+            let mid = (boxes[i].rect.maxX + boxes[i + 1].rect.minX) / 2
+            out.append((i, CGRect(x: mid - 11, y: clipTop + clipH / 2 - 11, width: 22, height: 22)))
+        }
+        return out
+    }
+
+    private func drawExtras(ctx: GraphicsContext, items: [ItemBox], joints: [(Int, CGRect)]) {
+        for (i, r) in joints {
+            let kind = m.project.clips[i].transition.kind
+            ctx.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(kind == .none ? .white.opacity(0.85) : Theme.accent))
+            var img = ctx.resolve(Image(systemName: kind == .none ? "plus" : kind.icon))
+            img.shading = .color(.black)
+            ctx.draw(img, in: r.insetBy(dx: 5, dy: 5))
+        }
+        for it in items {
+            let path = Path(roundedRect: it.rect, cornerRadius: 4)
+            ctx.fill(path, with: .color(it.color.opacity(0.85)))
+            var c = ctx
+            c.clip(to: path)
+            c.draw(Text(it.title).font(.system(size: 10, weight: .semibold)).foregroundColor(.white),
+                   at: CGPoint(x: it.rect.minX + 6, y: it.rect.midY), anchor: .leading)
+            if it.sel == m.sel {
+                ctx.stroke(path, with: .color(.white), lineWidth: 2)
+                for r in [CGRect(x: it.rect.minX - 8, y: it.rect.minY, width: 8, height: it.rect.height),
+                          CGRect(x: it.rect.maxX, y: it.rect.minY, width: 8, height: it.rect.height)] {
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(.white))
+                }
+            }
+        }
     }
 
     private var zoomButtons: some View {

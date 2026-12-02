@@ -42,7 +42,7 @@ struct HomeView: View {
             pickerItems = []
             createFrom { pid in await MediaImport.clips(from: items, projectID: pid, store: store) }
         }
-        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie], allowsMultipleSelection: true) { r in
+        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .image], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r {
                 createFrom { pid in await MediaImport.clips(from: urls, projectID: pid, store: store) }
             }
@@ -94,7 +94,7 @@ struct HomeView: View {
 
     private var newButtons: some View {
         HStack(spacing: 12) {
-            PhotosPicker(selection: $pickerItems, selectionBehavior: .ordered, matching: .videos,
+            PhotosPicker(selection: $pickerItems, selectionBehavior: .ordered, matching: .any(of: [.videos, .images]),
                          preferredItemEncoding: .current) {
                 bigButton("مشروع جديد", "plus", filled: true)
             }

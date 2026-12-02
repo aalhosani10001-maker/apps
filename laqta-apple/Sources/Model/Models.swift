@@ -1,6 +1,13 @@
 import Foundation
 import CoreGraphics
 
+extension KeyedDecodingContainer {
+    /// قراءة متسامحة: أي حقل ناقص يأخذ قيمته الافتراضية (حتى لا تنكسر المشاريع القديمة)
+    func v<T: Decodable>(_ key: Key, _ fallback: T) -> T {
+        ((try? decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+    }
+}
+
 /// مقاس الفيديو النهائي.
 enum AspectRatio: String, Codable, CaseIterable, Identifiable {
     case original, portrait, square, fourFive, landscape
@@ -19,9 +26,8 @@ enum AspectRatio: String, Codable, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .original: return "rectangle.dashed"
-        case .portrait: return "rectangle.portrait"
+        case .portrait, .fourFive: return "rectangle.portrait"
         case .square: return "square"
-        case .fourFive: return "rectangle.portrait"
         case .landscape: return "rectangle"
         }
     }
@@ -38,26 +44,26 @@ enum AspectRatio: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// مقطع على الخط الزمني: جزء من ملف فيديو داخل مجلد المشروع.
+/// مقطع على الخط الزمني: جزء من ملف فيديو (أو صورة محوّلة لفيديو) داخل مجلد المشروع.
 struct Clip: Codable, Identifiable, Equatable {
-    var id: UUID
+    var id = UUID()
     var fileName: String
     var sourceDuration: Double
-    var start: Double
+    var start: Double = 0
     var end: Double
-    var speed: Double
-    var volume: Float
-    var fill: Bool
+    var speed: Double = 1
+    var volume: Float = 1
+    var fill = false
+    var isPhoto = false
+    var color = ColorAdjust()
+    /// الانتقال إلى المقطع التالي
+    var transition = Transition()
 
-    init(fileName: String, sourceDuration: Double) {
-        id = UUID()
+    init(fileName: String, sourceDuration: Double, isPhoto: Bool = false) {
         self.fileName = fileName
         self.sourceDuration = sourceDuration
-        start = 0
-        end = sourceDuration
-        speed = 1
-        volume = 1
-        fill = false
+        self.isPhoto = isPhoto
+        end = isPhoto ? min(3, sourceDuration) : sourceDuration
     }
 
     /// المدة على الخط الزمني بعد السرعة
@@ -66,69 +72,86 @@ struct Clip: Codable, Identifiable, Equatable {
     func copyWithNewID() -> Clip { var c = self; c.id = UUID(); return c }
 
     enum CodingKeys: String, CodingKey {
-        case id, fileName, sourceDuration, start, end, speed, volume, fill
+        case id, fileName, sourceDuration, start, end, speed, volume, fill, isPhoto, color, transition
     }
 
-    // قراءة متسامحة: أي حقل جديد في النسخ القادمة لا يكسر المشاريع القديمة
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         fileName = try c.decode(String.self, forKey: .fileName)
-        sourceDuration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) ?? 0
-        start = try c.decodeIfPresent(Double.self, forKey: .start) ?? 0
-        end = try c.decodeIfPresent(Double.self, forKey: .end) ?? sourceDuration
-        speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
-        volume = try c.decodeIfPresent(Float.self, forKey: .volume) ?? 1
-        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+        id = c.v(.id, UUID())
+        sourceDuration = c.v(.sourceDuration, 0)
+        start = c.v(.start, 0)
+        end = c.v(.end, sourceDuration)
+        speed = c.v(.speed, 1)
+        volume = c.v(.volume, 1)
+        fill = c.v(.fill, false)
+        isPhoto = c.v(.isPhoto, false)
+        color = c.v(.color, ColorAdjust())
+        transition = c.v(.transition, Transition())
     }
 }
 
+/// موضع مقطع على الخط الزمني بعد حساب الانتقالات المتداخلة
+struct Placement {
+    let start: Double
+    let duration: Double
+    /// مدة الانتقال إلى المقطع التالي (تداخل)
+    let transOut: Double
+    var end: Double { start + duration }
+}
+
 struct Project: Codable, Identifiable, Equatable {
-    var id: UUID
+    var id = UUID()
     var name: String
-    var created: Date
-    var modified: Date
-    var aspect: AspectRatio
-    var clips: [Clip]
+    var created = Date()
+    var modified = Date()
+    var aspect: AspectRatio = .original
+    var clips: [Clip] = []
+    var texts: [TextItem] = []
+    var audios: [AudioItem] = []
 
-    init(name: String) {
-        id = UUID()
-        self.name = name
-        created = Date()
-        modified = Date()
-        aspect = .original
-        clips = []
-    }
+    init(name: String) { self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips }
+    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips, texts, audios }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "مشروع"
-        created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
-        modified = try c.decodeIfPresent(Date.self, forKey: .modified) ?? Date()
-        aspect = (try? c.decodeIfPresent(AspectRatio.self, forKey: .aspect)) ?? .original
-        clips = try c.decodeIfPresent([Clip].self, forKey: .clips) ?? []
+        id = c.v(.id, UUID())
+        name = c.v(.name, "مشروع")
+        created = c.v(.created, Date())
+        modified = c.v(.modified, Date())
+        aspect = c.v(.aspect, AspectRatio.original)
+        clips = c.v(.clips, [])
+        texts = c.v(.texts, [])
+        audios = c.v(.audios, [])
     }
 
-    var duration: Double { clips.reduce(0) { $0 + $1.duration } }
-
-    /// بداية كل مقطع على الخط الزمني
-    var starts: [Double] {
-        var acc = 0.0
-        return clips.map { c in defer { acc += c.duration }; return acc }
+    /// مواضع المقاطع مع الانتقالات: كل انتقال يُدخل بداية المقطع التالي داخل نهاية الحالي
+    var placements: [Placement] {
+        var out: [Placement] = []
+        var t = 0.0
+        for (i, c) in clips.enumerated() {
+            var d = 0.0
+            if i < clips.count - 1, c.transition.kind != .none {
+                d = max(0, min(c.transition.duration, c.duration / 2, clips[i + 1].duration / 2))
+            }
+            out.append(Placement(start: t, duration: c.duration, transOut: d))
+            t += c.duration - d
+        }
+        return out
     }
+
+    var duration: Double { placements.last?.end ?? 0 }
+    var starts: [Double] { placements.map(\.start) }
 
     /// أي مقطع تحت الوقت المحدد، وموضع الوقت داخله
     func locate(_ t: Double) -> (index: Int, local: Double)? {
-        guard !clips.isEmpty else { return nil }
-        var acc = 0.0
-        for (i, c) in clips.enumerated() {
-            if t < acc + c.duration || i == clips.count - 1 {
-                return (i, min(max(0, t - acc), c.duration))
+        let ps = placements
+        guard !ps.isEmpty else { return nil }
+        for (i, p) in ps.enumerated() {
+            if t < p.end - p.transOut || i == ps.count - 1 {
+                return (i, min(max(0, t - p.start), p.duration))
             }
-            acc += c.duration
         }
         return nil
     }
