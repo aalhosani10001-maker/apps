@@ -16,8 +16,10 @@ print(c[-1] if c else '')")
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Laqta.app
 BID=com.abdelaziz.laqta
-SAMPLE="$ROOT/$APP/ci/sample.mp4"
 xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 6
+DATA=$(xcrun simctl get_app_container "$UDID" $BID data)
+mkdir -p "$DATA/Documents"; cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/sample.mp4"
+SAMPLE="$DATA/Documents/sample.mp4"
 xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE"; sleep 10
@@ -28,5 +30,6 @@ xcrun simctl io "$UDID" screenshot "$SHOTS/3-selected.png"
 xcrun simctl terminate "$UDID" $BID
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoExport; sleep 10
 xcrun simctl io "$UDID" screenshot "$SHOTS/4-export.png"
+cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/diag.log" 2>/dev/null
 xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Laqta"' --style compact 2>/dev/null | grep -iE "error|fault|crash" | head -20 > "$SHOTS/log.txt"
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

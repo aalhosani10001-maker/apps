@@ -65,7 +65,8 @@ struct RootView: View {
         var p = store.create(name: "مشروع تجريبي")
         var clips: [Clip] = []
         for _ in 0..<3 {
-            if let c = try? await store.addMedia(projectID: p.id, from: src) { clips.append(c) }
+            do { clips.append(try await store.addMedia(projectID: p.id, from: src)) }
+            catch { Diag.shared.log("تجربة: فشل الاستيراد \(error)") }
         }
         if clips.count > 1 { clips[1].speed = 2 }
         p.clips = clips
