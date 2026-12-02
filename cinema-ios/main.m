@@ -1,5 +1,6 @@
 #import "CN.h"
 #import <CommonCrypto/CommonDigest.h>
+#import <QuartzCore/QuartzCore.h>
 
 BOOL CNIsArabic(void) {
     NSString *l = [NSUserDefaults.standardUserDefaults stringForKey:@"app_lang"];
@@ -68,6 +69,7 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, strong) dispatch_source_t watchdog;
 @end
 
 @implementation AppDelegate
@@ -78,6 +80,19 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
     }
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeMoviePlayback options:0 error:nil];
     [AVAudioSession.sharedInstance setActive:YES error:nil];
+    CNLog(@"launch %@", [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]);
+    // مراقب: يسجّل إذا تعطّل الخيط الرئيسي (التطبيق لا يستجيب) أكثر من ثانية ونصف
+    static CFTimeInterval lastBeat = 0;
+    lastBeat = CACurrentMediaTime();
+    dispatch_source_t wd = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    dispatch_source_set_timer(wd, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC / 2, NSEC_PER_SEC / 10);
+    dispatch_source_set_event_handler(wd, ^{
+        CFTimeInterval lag = CACurrentMediaTime() - lastBeat;
+        if (lag > 1.5) CNLog(@"main thread stalled %.1fs", lag);
+        dispatch_async(dispatch_get_main_queue(), ^{ lastBeat = CACurrentMediaTime(); });
+    });
+    dispatch_resume(wd);
+    self.watchdog = wd;
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.tintColor = CNAccent;
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;

@@ -76,6 +76,7 @@
 @property (nonatomic, strong) UILabel *empty;
 @property (nonatomic, strong) UISearchController *search;
 @property (nonatomic) BOOL copyImport;
+@property (nonatomic, strong) UIDocumentPickerViewController *picker;
 @end
 
 @implementation CNLibraryVC
@@ -198,16 +199,25 @@
 
 - (void)pick:(BOOL)copy {
     self.copyImport = copy;
+    if (self.search.isActive) self.search.active = NO;
     NSArray *types = @[UTTypeMovie, UTTypeVideo, UTTypeAudiovisualContent, UTTypeData];
-    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:NO];
+    // النسخ: النظام ينسخ الملف بنفسه (أضمن)، التشغيل من مكانه: إشارة للملف الأصلي
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:copy];
     p.allowsMultipleSelection = YES;
     p.delegate = self;
-    [self presentViewController:p animated:YES completion:nil];
+    self.picker = p;
+    UIViewController *top = self.navigationController ?: self;
+    while (top.presentedViewController) top = top.presentedViewController;
+    CNLog(@"picker open copy=%d from %@", copy, NSStringFromClass(top.class));
+    [top presentViewController:p animated:YES completion:nil];
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    CNLog(@"picker picked %lu: %@", (unsigned long)urls.count, [urls valueForKey:@"lastPathComponent"]);
+    self.picker = nil;
     [CNStore.shared importURLs:urls copy:self.copyImport];
     if (self.copyImport) [self presentViewController:CNAlert(L(@"جاري النسخ"), L(@"تظهر الأفلام في المكتبة بعد انتهاء النسخ. الأفلام الكبيرة قد تأخذ دقيقة.")) animated:YES completion:nil];
 }
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)c { CNLog(@"picker cancelled"); self.picker = nil; }
 
 - (void)addURL {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"تشغيل رابط بث") message:L(@"الصق رابط الفيلم المباشر") preferredStyle:UIAlertControllerStyleAlert];

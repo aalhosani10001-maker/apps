@@ -132,11 +132,15 @@ static NSArray *videoExts(void) {
                     int n = 2;
                     while ([NSFileManager.defaultManager fileExistsAtPath:dest]) dest = [CNDocs() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %d.%@", u.lastPathComponent.stringByDeletingPathExtension, n++, ext]];
                     NSError *e = nil;
-                    if ([u.path containsString:@"/Inbox/"]) [NSFileManager.defaultManager moveItemAtURL:u toURL:[NSURL fileURLWithPath:dest] error:&e];
+                    BOOL temp = [u.path containsString:@"/Inbox/"] || [u.path containsString:@"/tmp/"] || [u.path containsString:@"-Inbox/"];
+                    if (temp) [NSFileManager.defaultManager moveItemAtURL:u toURL:[NSURL fileURLWithPath:dest] error:&e];
                     else [NSFileManager.defaultManager copyItemAtURL:u toURL:[NSURL fileURLWithPath:dest] error:&e];
+                    CNLog(@"import %@ %@ -> %@", temp ? @"move" : @"copy", u.lastPathComponent, e ? e.localizedDescription : @"ok");
                 }
             } else {
-                NSData *bm = [u bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
+                NSError *be = nil;
+                NSData *bm = [u bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&be];
+                CNLog(@"import link %@ scoped=%d bookmark=%@", u.lastPathComponent, scoped, bm ? @"ok" : be.localizedDescription);
                 if (bm) {
                     NSNumber *sz = nil; [u getResourceValue:&sz forKey:NSURLFileSizeKey error:nil];
                     @synchronized (self) {
