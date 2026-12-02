@@ -75,7 +75,8 @@ struct EditorView: View {
             Button("حذف", role: .destructive) { m.deleteSelected() }
             Button("إلغاء", role: .cancel) {}
         }
-        .onDisappear { m.close() }
+        .onAppear { Diag.shared.log("فتح المحرر: \(m.project.clips.count) مقاطع") }
+        .onDisappear { Diag.shared.log("إغلاق المحرر"); m.close() }
         .task { demoHooks() }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)

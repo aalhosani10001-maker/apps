@@ -72,6 +72,7 @@ struct RootView: View {
         p.clips = clips
         p.aspect = .portrait
         store.save(p)
+        Diag.shared.log("تجربة: حُفظ \(p.clips.count) مقاطع، المخزن فيه \(store.project(p.id)?.clips.count ?? -1)")
         path = [p.id]
     }
 }
