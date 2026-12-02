@@ -73,9 +73,9 @@ struct StickerSheet: View {
             if s != nil {
                 VStack(spacing: 12) {
                     LabeledSlider(title: "الحجم", value: bind(\.width), range: 0.05...1,
-                                  format: { "\(Int($0 * 100))٪" }, onCommit: commit)
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     LabeledSlider(title: "الشفافية", value: bind(\.opacity), range: 0.1...1,
-                                  format: { "\(Int($0 * 100))٪" }, onCommit: commit)
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     Picker("الحركة", selection: Binding(get: { s?.anim ?? .fade }, set: { s?.anim = $0; commit() })) {
                         ForEach(OverlayAnim.allCases) { Text($0.title).tag($0) }
                     }

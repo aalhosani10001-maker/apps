@@ -16,10 +16,10 @@ enum AspectRatio: String, Codable, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .original: return "الأصلي"
-        case .portrait: return "عمودي ٩:١٦"
-        case .square: return "مربع ١:١"
-        case .fourFive: return "منشور ٤:٥"
-        case .landscape: return "أفقي ١٦:٩"
+        case .portrait: return "عمودي 9:16"
+        case .square: return "مربع 1:1"
+        case .fourFive: return "منشور 4:5"
+        case .landscape: return "أفقي 16:9"
         }
     }
 
@@ -61,8 +61,8 @@ struct Clip: Codable, Identifiable, Equatable {
     // تعديل الإطار
     var rotation = 0          // أرباع دورة مع عقارب الساعة
     var flip = false
-    var zoom = 1.0            // ١ … ٣
-    var offsetX = 0.0         // -١ … ١
+    var zoom = 1.0            // 1 … 3
+    var offsetX = 0.0         // -1 … 1
     var offsetY = 0.0
     var kenBurns = false      // تقريب تدريجي (حركة) طوال المقطع
 

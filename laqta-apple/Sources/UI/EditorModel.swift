@@ -247,7 +247,7 @@ final class EditorModel: ObservableObject {
         selectedID = copy.id
     }
 
-    /// نقل المقطع المحدد: -١ للأمام (أبكر)، +١ للخلف (أبعد)
+    /// نقل المقطع المحدد: -1 للأمام (أبكر)، +1 للخلف (أبعد)
     func moveSelected(_ dir: Int) {
         guard let i = selectedIndex else { return }
         let j = i + dir

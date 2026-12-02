@@ -34,6 +34,7 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - .github/workflows/build-apple.yml on macos-15: xcodegen + xcodebuild via <app>/ci/build.sh → release <Name>-<ver> with .ipa + -mac.zip.
 - Dispatch with inputs {"app":"laqta-apple","shots":"yes"} for simulator screenshots. Results (ipa, mac zip, shots/, logs) are force-pushed to branch `builds` — fetch with `git fetch --depth 1 origin builds` (release assets and artifacts are NOT downloadable from the session: 403 / blob host blocked). macOS minutes cost 10x — use shots only for UI changes.
 - Each app has STATUS.md (file map, decisions, open issues).
+- Owner rule (2026-12-03): Western digits 0-9 only in every app/UI string — never Arabic-Indic digits; Arabic date formatters use Locale("ar@numbers=latn").
 - Lessons (laqta 1.0.0): many small views inside a NavigationStack destination (per-thumbnail views in a timeline) hung the app in SwiftUI preference resolution — draw dense UI in one Canvas. Don't pass closures formed in @MainActor types to background code. AVPlayerLayer is black in the CI simulator — use a poster frame. Diagnose hangs with `sample <pid>` in ci/shots.sh + render counters in the diag log. Use "[skip ci]" in commit messages when dispatching a shots run manually.
 
 ## Workflow

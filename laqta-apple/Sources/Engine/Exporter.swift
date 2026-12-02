@@ -7,14 +7,14 @@ struct ExportSettings: Equatable {
         var id: Int { rawValue }
         var title: String {
             switch self {
-            case .p480: return "٤٨٠"
-            case .p720: return "٧٢٠"
-            case .p1080: return "١٠٨٠"
-            case .p1440: return "١٤٤٠"
-            case .p2160: return "٢١٦٠"
+            case .p480: return "480"
+            case .p720: return "720"
+            case .p1080: return "1080"
+            case .p1440: return "1440"
+            case .p2160: return "2160"
             }
         }
-        /// معدل البت التقريبي بالميغابت عند ٣٠ إطاراً
+        /// معدل البت التقريبي بالميغابت عند 30 إطاراً
         var baseMbps: Double {
             switch self {
             case .p480: return 2.5

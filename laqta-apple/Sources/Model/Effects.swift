@@ -173,8 +173,8 @@ struct TextItem: Codable, Identifiable, Equatable {
     var text = "اكتب هنا"
     var start = 0.0
     var duration = 3.0
-    var x = 0.5          // مركز النص (٠ يسار، ١ يمين)
-    var y = 0.78         // (٠ أعلى، ١ أسفل)
+    var x = 0.5          // مركز النص (0 يسار، 1 يمين)
+    var y = 0.78         // (0 أعلى، 1 أسفل)
     var size = 0.07      // نسبة من الضلع القصير
     var colorHex = "FFFFFF"
     var style: TextStyleKind = .shadow

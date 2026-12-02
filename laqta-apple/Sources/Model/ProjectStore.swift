@@ -60,7 +60,7 @@ final class ProjectStore: ObservableObject {
 
     func create(name: String? = nil) -> Project {
         let df = DateFormatter()
-        df.locale = Locale(identifier: "ar")
+        df.locale = Locale(identifier: "ar@numbers=latn")
         df.dateFormat = "d MMMM - h:mm a"
         let p = Project(name: name ?? "مشروع \(df.string(from: Date()))")
         save(p)

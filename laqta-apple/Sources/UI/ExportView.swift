@@ -48,7 +48,7 @@ struct ExportView: View {
             }
             option("الإطارات في الثانية") {
                 Picker("الإطارات", selection: $settings.fps) {
-                    ForEach(ExportSettings.fpsOptions, id: \.self) { Text(arabicDigits("\($0)")).tag($0) }
+                    ForEach(ExportSettings.fpsOptions, id: \.self) { Text("\($0)").tag($0) }
                 }
             }
             option("الترميز") {
@@ -113,7 +113,7 @@ struct ExportView: View {
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.2), value: job.progress)
-                Text("\(Int(job.progress * 100))٪").font(.system(size: 30, weight: .bold, design: .rounded))
+                Text("\(Int(job.progress * 100))%").font(.system(size: 30, weight: .bold, design: .rounded))
             }
             .frame(width: 150, height: 150)
             .padding(.top, 30)
@@ -164,10 +164,4 @@ struct ExportView: View {
 
 func sizeText(_ mb: Double) -> String {
     mb >= 1024 ? String(format: "%.1f غ.ب", mb / 1024) : String(format: "%.0f م.ب", max(1, mb))
-}
-
-func arabicDigits(_ s: String) -> String {
-    let map: [Character: Character] = ["0": "٠", "1": "١", "2": "٢", "3": "٣", "4": "٤",
-                                       "5": "٥", "6": "٦", "7": "٧", "8": "٨", "9": "٩"]
-    return String(s.map { map[$0] ?? $0 })
 }

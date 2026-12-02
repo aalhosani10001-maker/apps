@@ -4,7 +4,7 @@ import CoreGraphics
 
 /// تحويل صورة ثابتة إلى فيديو قصير (إطار كل ثانية) حتى تعامل كأي مقطع.
 enum PhotoVideo {
-    static let length = 30   // ثوانٍ؛ المقطع يبدأ بثلاث ثوانٍ ويمكن مدّه حتى ٣٠
+    static let length = 30   // ثوانٍ؛ المقطع يبدأ بثلاث ثوانٍ ويمكن مدّه حتى 30
 
     static func make(from imageURL: URL) async throws -> URL {
         guard let src = CGImageSourceCreateWithURL(imageURL as CFURL, nil),

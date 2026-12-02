@@ -31,7 +31,7 @@ enum CompositionBuilder {
         return CGSize(width: abs(r.width), height: abs(r.height))
     }
 
-    /// مقاس الإخراج: الضلع القصير = الدقة المختارة (٧٢٠، ١٠٨٠ …)
+    /// مقاس الإخراج: الضلع القصير = الدقة المختارة (720، 1080 …)
     static func renderSize(ratio: CGFloat, shortSide: CGFloat) -> CGSize {
         let r = ratio > 0 ? ratio : 9.0 / 16.0
         let w: CGFloat, h: CGFloat

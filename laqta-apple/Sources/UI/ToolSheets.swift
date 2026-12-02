@@ -70,7 +70,7 @@ struct VolumeSheet: View {
     var body: some View {
         VStack(spacing: 18) {
             SheetHeader(title: "الصوت") { dismiss() }
-            Text("\(Int(value * 100))٪").font(.system(size: 30, weight: .bold, design: .rounded))
+            Text("\(Int(value * 100))%").font(.system(size: 30, weight: .bold, design: .rounded))
             HStack {
                 Image(systemName: "speaker.fill")
                 Slider(value: $value, in: 0...1, step: 0.05) { editing in

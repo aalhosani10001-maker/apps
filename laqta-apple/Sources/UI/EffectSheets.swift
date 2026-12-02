@@ -68,14 +68,14 @@ struct ColorSheet: View {
                 VStack(spacing: 10) {
                     if !c.filter.isEmpty {
                         LabeledSlider(title: "قوة الفلتر", value: $c.intensity, range: 0...1,
-                                      format: { "\(Int($0 * 100))٪" }, onCommit: commit)
+                                      format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     }
                     LabeledSlider(title: "السطوع", value: $c.brightness, onCommit: commit)
                     LabeledSlider(title: "التباين", value: $c.contrast, onCommit: commit)
                     LabeledSlider(title: "التشبع", value: $c.saturation, onCommit: commit)
                     LabeledSlider(title: "الدفء", value: $c.warmth, onCommit: commit)
                     LabeledSlider(title: "تظليل الأطراف", value: $c.vignette, range: 0...1,
-                                  format: { "\(Int($0 * 100))٪" }, onCommit: commit)
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     HStack {
                         Button("إعادة الضبط") { c = ColorAdjust(); commit() }
                         Spacer()
@@ -283,7 +283,7 @@ struct AudioSheet: View {
             if a != nil {
                 VStack(spacing: 12) {
                     LabeledSlider(title: "مستوى الصوت", value: binding(\.volumeD), range: 0...1,
-                                  format: { "\(Int($0 * 100))٪" }, onCommit: commit)
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     LabeledSlider(title: "ظهور تدريجي", value: binding(\.fadeIn), range: 0...5,
                                   format: { String(format: "%.1fث", $0) }, onCommit: commit)
                     LabeledSlider(title: "اختفاء تدريجي", value: binding(\.fadeOut), range: 0...5,
