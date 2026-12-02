@@ -20,6 +20,9 @@ final class EditorModel: ObservableObject {
     @Published var errorText: String?
     @Published var busy = false
     @Published var lastSaved: Date?
+    @Published var aiTitle: String?
+    @Published var aiProgress = 0.0
+    var aiTask: Task<Void, Never>?
     /// صورة ثابتة للإطار الحالي وهو متوقف (أوضح وأسرع من انتظار المشغّل)
     @Published var poster: CGImage?
     private var posterGen: AVAssetImageGenerator?

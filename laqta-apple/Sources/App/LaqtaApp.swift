@@ -100,7 +100,8 @@ struct RootView: View {
         text.anim = .slideUp
         p.texts = [text]
         p.background = .blur
-        if clips.count > 0 { clips[0].zoom = 0.7; clips[0].kenBurns = true }
+        if clips.count > 0 { clips[0].zoom = 0.7; clips[0].kenBurns = true; clips[0].color.sharpen = 0.5 }
+        if clips.count > 1 { clips[1].bokeh = 0.8 }
         if let j = args.firstIndex(of: "-demoPhoto"), j + 1 < args.count,
            let st = try? store.addSticker(projectID: p.id, from: URL(fileURLWithPath: args[j + 1])) {
             var s = st

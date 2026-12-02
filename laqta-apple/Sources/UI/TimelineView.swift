@@ -124,6 +124,7 @@ struct TimelineView: View {
             if b.clip.volume == 0, !b.clip.isPhoto { tags.append("صامت") }
             if !b.clip.color.isIdentity { tags.append("ألوان") }
             if b.clip.hasFrameEdit { tags.append("إطار") }
+            if b.clip.hasAI { tags.append("ذكاء") }
             if !tags.isEmpty, b.rect.width > 40 {
                 clipCtx.draw(label(tags.joined(separator: " ")),
                              at: CGPoint(x: b.rect.minX + 5, y: b.rect.minY + 4), anchor: .topLeading)

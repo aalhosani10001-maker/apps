@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import Vision
 
 /// طبقة مقطع داخل تعليمة الرسم
 struct LayerSpec {
@@ -12,6 +13,16 @@ struct LayerSpec {
     let kenBurns: Bool
     let start: Double
     let end: Double
+    /// ضبابية الخلفية حول الأشخاص
+    var bokeh: Double = 0
+    /// تتبع الوجه
+    var trackX: [Double] = []
+    var trackY: [Double] = []
+    var trackStep = 0.25
+    var srcStart = 0.0
+    var speed = 1.0
+    var contentSize = CGSize.zero
+    var flip = false
 }
 
 /// نص جاهز كصورة مع توقيته وموضعه
@@ -65,6 +76,27 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
     private let queue = DispatchQueue(label: "laqta.render", qos: .userInitiated)
 
     func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+
+    private lazy var segRequest: VNGeneratePersonSegmentationRequest = {
+        let r = VNGeneratePersonSegmentationRequest()
+        r.qualityLevel = .balanced
+        r.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        return r
+    }()
+
+    /// قناع الأشخاص في الإطار (يُتجاهل إذا لم يظهر شخص)
+    private func personMask(_ pb: CVPixelBuffer) -> CIImage? {
+        let h = VNImageRequestHandler(cvPixelBuffer: pb, options: [:])
+        guard (try? h.perform([segRequest])) != nil,
+              let m = segRequest.results?.first?.pixelBuffer else { return nil }
+        let img = CIImage(cvPixelBuffer: m)
+        // تجاهل الإطارات التي لا شخص فيها حتى لا تتضبب الصورة كلها
+        let avg = img.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: img.extent)])
+        var px = [UInt8](repeating: 0, count: 4)
+        ctx.render(avg, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                   format: .RGBA8, colorSpace: nil)
+        return px[0] < 3 ? nil : img
+    }
     func cancelAllPendingVideoCompositionRequests() {}
 
     func startRequest(_ req: AVAsynchronousVideoCompositionRequest) {
@@ -105,6 +137,18 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
         guard let pb = req.sourceFrame(byTrackID: l.trackID) else { return nil }
         let raw = CIImage(cvPixelBuffer: pb)
         var tr = l.transform
+        if !l.trackX.isEmpty, l.contentSize.width > 0 {
+            // إبقاء الوجه في منتصف الإطار دون كشف حواف فارغة
+            let st = l.srcStart + (t - l.start) * l.speed
+            var fx = SmartFrame.value(l.trackX, step: l.trackStep, at: st)
+            let fy = SmartFrame.value(l.trackY, step: l.trackStep, at: st)
+            if l.flip { fx = 1 - fx }
+            let W = l.contentSize.width, H = l.contentSize.height
+            let mx = max(0, (W - frame.width) / 2), my = max(0, (H - frame.height) / 2)
+            let dx = max(-mx, min(mx, (0.5 - CGFloat(fx)) * W))
+            let dy = max(-my, min(my, (CGFloat(fy) - 0.5) * H))
+            tr = tr.concatenating(CGAffineTransform(translationX: dx, y: dy))
+        }
         if l.kenBurns, l.end > l.start {
             let p = max(0, min(1, (t - l.start) / (l.end - l.start)))
             let s = 1 + 0.15 * p
@@ -112,7 +156,17 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
                 .concatenating(CGAffineTransform(scaleX: s, y: s))
                 .concatenating(CGAffineTransform(translationX: frame.midX, y: frame.midY))
         }
-        let main = Effects.color(raw.transformed(by: tr).cropped(to: frame), l.color).cropped(to: frame)
+        var main = Effects.color(raw.transformed(by: tr).cropped(to: frame), l.color).cropped(to: frame)
+        if l.bokeh > 0.01, let mask = personMask(pb) {
+            // تصوير سينمائي: الأشخاص واضحون والخلفية ضبابية
+            let sx = raw.extent.width / mask.extent.width, sy = raw.extent.height / mask.extent.height
+            let m = mask.transformed(by: CGAffineTransform(scaleX: sx, y: sy)).transformed(by: tr)
+                .clampedToExtent().applyingGaussianBlur(sigma: 3).cropped(to: frame)
+            let blurred = main.clampedToExtent().applyingGaussianBlur(sigma: 3 + 25 * l.bokeh).cropped(to: frame)
+            main = main.applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: blurred, kCIInputMaskImageKey: m,
+            ]).cropped(to: frame)
+        }
         let bg: CIImage
         switch ins.background {
         case .black: bg = CIImage(color: .black).cropped(to: frame)
@@ -132,6 +186,16 @@ enum Effects {
     static func color(_ input: CIImage, _ c: ColorAdjust) -> CIImage {
         guard !c.isIdentity else { return input }
         var img = input
+        if c.denoise > 0 {
+            img = img.applyingFilter("CINoiseReduction", parameters: [
+                "inputNoiseLevel": 0.01 + 0.05 * c.denoise, kCIInputSharpnessKey: 0.4,
+            ])
+        }
+        if c.sharpen > 0 {
+            img = img.applyingFilter("CISharpenLuminance", parameters: [
+                kCIInputSharpnessKey: 0.2 + 1.2 * c.sharpen, kCIInputRadiusKey: 1.5,
+            ])
+        }
         if c.brightness != 0 || c.contrast != 0 || c.saturation != 0 {
             img = img.applyingFilter("CIColorControls", parameters: [
                 kCIInputBrightnessKey: c.brightness * 0.25,

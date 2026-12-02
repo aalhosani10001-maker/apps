@@ -65,6 +65,14 @@ struct Clip: Codable, Identifiable, Equatable {
     var offsetX = 0.0         // -1 … 1
     var offsetY = 0.0
     var kenBurns = false      // تقريب تدريجي (حركة) طوال المقطع
+    // الذكاء
+    var audioFile: String?    // صوت محسّن بديل عن صوت الملف
+    var originalFile: String? // الملف الأصلي قبل رفع الدقة
+    var bokeh = 0.0           // ضبابية الخلفية حول الأشخاص (٠ إيقاف … ١ قوية)
+    var track = false         // تتبع الوجه داخل الإطار
+    var trackX: [Double] = [] // مركز الوجه (٠…١) كل trackStep ثانية من بداية الملف
+    var trackY: [Double] = []
+    var trackStep = 0.25
 
     init(fileName: String, sourceDuration: Double, isPhoto: Bool = false) {
         self.fileName = fileName
@@ -81,6 +89,7 @@ struct Clip: Codable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, fileName, sourceDuration, start, end, speed, volume, fill, isPhoto, color, transition
         case rotation, flip, zoom, offsetX, offsetY, kenBurns
+        case audioFile, originalFile, bokeh, track, trackX, trackY, trackStep
     }
 
     init(from decoder: Decoder) throws {
@@ -98,7 +107,12 @@ struct Clip: Codable, Identifiable, Equatable {
         transition = c.v(.transition, Transition())
         rotation = c.v(.rotation, 0); flip = c.v(.flip, false); zoom = c.v(.zoom, 1)
         offsetX = c.v(.offsetX, 0); offsetY = c.v(.offsetY, 0); kenBurns = c.v(.kenBurns, false)
+        audioFile = c.v(.audioFile, nil as String?); originalFile = c.v(.originalFile, nil as String?)
+        bokeh = c.v(.bokeh, 0); track = c.v(.track, false)
+        trackX = c.v(.trackX, []); trackY = c.v(.trackY, []); trackStep = c.v(.trackStep, 0.25)
     }
+
+    var hasAI: Bool { audioFile != nil || originalFile != nil || bokeh > 0 || track }
 
     var hasFrameEdit: Bool { rotation % 4 != 0 || flip || abs(zoom - 1) > 0.001 || offsetX != 0 || offsetY != 0 || kenBurns }
 }

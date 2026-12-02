@@ -9,15 +9,18 @@ struct ColorAdjust: Codable, Equatable {
     var vignette = 0.0     // 0 … 1
     var filter = ""        // اسم فلتر من ColorFilter أو فارغ
     var intensity = 1.0    // قوة الفلتر 0 … 1
+    var sharpen = 0.0      // الحدّة 0 … 1
+    var denoise = 0.0      // تنقية التشويش 0 … 1
 
     init() {}
     var isIdentity: Bool { self == ColorAdjust() }
 
-    enum CodingKeys: String, CodingKey { case brightness, contrast, saturation, warmth, vignette, filter, intensity }
+    enum CodingKeys: String, CodingKey { case brightness, contrast, saturation, warmth, vignette, filter, intensity, sharpen, denoise }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         brightness = c.v(.brightness, 0); contrast = c.v(.contrast, 0); saturation = c.v(.saturation, 0)
         warmth = c.v(.warmth, 0); vignette = c.v(.vignette, 0); filter = c.v(.filter, ""); intensity = c.v(.intensity, 1)
+        sharpen = c.v(.sharpen, 0); denoise = c.v(.denoise, 0)
     }
 }
 
@@ -208,6 +211,7 @@ struct AudioItem: Codable, Identifiable, Equatable {
     var volume: Float = 1
     var fadeIn = 0.0
     var fadeOut = 0.0
+    var originalFile: String?   // قبل تحسين الصوت
 
     init(fileName: String, name: String, sourceDuration: Double) {
         self.fileName = fileName
@@ -219,12 +223,13 @@ struct AudioItem: Codable, Identifiable, Equatable {
     var duration: Double { max(0, sourceEnd - sourceStart) }
     var end: Double { start + duration }
 
-    enum CodingKeys: String, CodingKey { case id, fileName, name, sourceDuration, start, sourceStart, sourceEnd, volume, fadeIn, fadeOut }
+    enum CodingKeys: String, CodingKey { case id, fileName, name, sourceDuration, start, sourceStart, sourceEnd, volume, fadeIn, fadeOut, originalFile }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         fileName = try c.decode(String.self, forKey: .fileName)
         id = c.v(.id, UUID()); name = c.v(.name, "صوت"); sourceDuration = c.v(.sourceDuration, 0)
         start = c.v(.start, 0); sourceStart = c.v(.sourceStart, 0); sourceEnd = c.v(.sourceEnd, sourceDuration)
         volume = c.v(.volume, 1); fadeIn = c.v(.fadeIn, 0); fadeOut = c.v(.fadeOut, 0)
+        originalFile = c.v(.originalFile, nil as String?)
     }
 }

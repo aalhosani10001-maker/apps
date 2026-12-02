@@ -117,6 +117,14 @@ final class ProjectStore: ObservableObject {
         return Clip(fileName: name, sourceDuration: dur, isPhoto: isPhoto)
     }
 
+    /// نقل ملف ناتج (محسّن) إلى وسائط المشروع وإرجاع اسمه
+    func adopt(projectID: UUID, file: URL) throws -> String {
+        let name = UUID().uuidString + "." + (file.pathExtension.isEmpty ? "mov" : file.pathExtension)
+        try FileManager.default.createDirectory(at: mediaFolder(projectID), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: file, to: mediaURL(projectID, name))
+        return name
+    }
+
     /// صورة ← فيديو قصير ← مقطع
     func addPhoto(projectID: UUID, from src: URL) async throws -> Clip {
         let scoped = src.startAccessingSecurityScopedResource()

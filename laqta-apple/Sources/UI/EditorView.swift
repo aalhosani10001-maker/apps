@@ -10,7 +10,7 @@ struct EditorView: View {
     private var store: ProjectStore { m.store }
 
     enum SheetKind: Identifiable, Equatable {
-        case speed, volume, aspect, export, color, transform, voice
+        case speed, volume, aspect, export, color, transform, voice, ai
         case transition(Int), text(UUID), audio(UUID), sticker(UUID)
         var id: String {
             switch self {
@@ -21,6 +21,7 @@ struct EditorView: View {
             case .color: return "color"
             case .transform: return "transform"
             case .voice: return "voice"
+            case .ai: return "ai"
             case .sticker(let u): return "st\(u)"
             case .transition(let i): return "tr\(i)"
             case .text(let u): return "tx\(u)"
@@ -60,6 +61,7 @@ struct EditorView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .overlay { if m.busy { BusyOverlay(text: "جارٍ الإضافة…") } }
+        .overlay { AIProgressOverlay(m: m) }
         .sheet(item: $sheet) { s in
             Group {
                 switch s {
@@ -72,6 +74,7 @@ struct EditorView: View {
                 case .audio(let id): AudioSheet(m: m, id: id).presentationDetents([.height(330)])
                 case .sticker(let id): StickerSheet(m: m, id: id).presentationDetents([.height(330)])
                 case .transform: TransformSheet(m: m).presentationDetents([.height(380)])
+                case .ai: AISheet(m: m).presentationDetents([.medium, .large])
                 case .voice: VoiceSheet(m: m).presentationDetents([.height(340)]).interactiveDismissDisabled()
                 case .export: ExportView(project: m.project).environmentObject(store)
                 }
@@ -227,6 +230,13 @@ struct EditorView: View {
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
                 } else if let a = m.selectedAudio {
                     ToolButton(icon: "slider.horizontal.3", title: "الصوت") { sheet = .audio(a.id) }
+                    if a.originalFile == nil {
+                        ToolButton(icon: "wand.and.stars", title: "تحسين الصوت", tint: Theme.accent) { m.enhanceAudioItem() }
+                    } else {
+                        ToolButton(icon: "arrow.uturn.backward", title: "الصوت الأصلي") {
+                            m.updateAudio(a.id) { if let o = $0.originalFile { $0.fileName = o; $0.originalFile = nil } }
+                        }
+                    }
                     ToolButton(icon: "scissors", title: "تقسيم") { m.splitSelectedAudio() }
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedAudio() }
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
@@ -255,6 +265,7 @@ struct EditorView: View {
         let i = m.selectedIndex ?? 0
         ToolButton(icon: "scissors", title: "تقسيم") { m.split() }
             .keyboardShortcut("b", modifiers: .command)
+        ToolButton(icon: "wand.and.stars", title: "الذكاء", tint: Theme.accent) { m.pause(); sheet = .ai }
         ToolButton(icon: "camera.filters", title: "الألوان") { m.pause(); sheet = .color }
         ToolButton(icon: "crop.rotate", title: "تعديل الإطار") { m.pause(); sheet = .transform }
         ToolButton(icon: "rectangle.on.rectangle.angled", title: "الانتقال", enabled: i < m.project.clips.count - 1) {
@@ -365,6 +376,11 @@ struct EditorView: View {
             m.sel = .text(t.id)
             m.scrub(to: 1.0)
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .text(t.id) }
+        }
+        if args.contains("-demoAI") {
+            m.selectedID = m.project.clips.first?.id
+            m.scrub(to: 1.0)
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .ai }
         }
         if args.contains("-demoColor") {
             m.selectedID = m.project.clips.first?.id

@@ -74,6 +74,10 @@ struct ColorSheet: View {
                     LabeledSlider(title: "التباين", value: $c.contrast, onCommit: commit)
                     LabeledSlider(title: "التشبع", value: $c.saturation, onCommit: commit)
                     LabeledSlider(title: "الدفء", value: $c.warmth, onCommit: commit)
+                    LabeledSlider(title: "الحدّة", value: $c.sharpen, range: 0...1,
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
+                    LabeledSlider(title: "تنقية التشويش", value: $c.denoise, range: 0...1,
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     LabeledSlider(title: "تظليل الأطراف", value: $c.vignette, range: 0...1,
                                   format: { "\(Int($0 * 100))%" }, onCommit: commit)
                     HStack {

@@ -128,7 +128,13 @@ enum CompositionBuilder {
             if abs(clip.speed - 1) > 0.001 {
                 vTracks[k].scaleTimeRange(CMTimeRange(start: at, duration: src.duration), toDuration: target)
             }
-            if !clip.isPhoto, let sa = try await asset.loadTracks(withMediaType: .audio).first {
+            // الصوت المحسّن (إن وُجد) يحل محل صوت الملف بنفس التوقيت
+            var audioAsset: AVURLAsset = asset
+            if let af = clip.audioFile {
+                let u = mediaFolder.appendingPathComponent(af)
+                if FileManager.default.fileExists(atPath: u.path) { audioAsset = AVURLAsset(url: u) }
+            }
+            if !clip.isPhoto, let sa = try await audioAsset.loadTracks(withMediaType: .audio).first {
                 do {
                     try aTracks[k].insertTimeRange(src, of: sa, at: at)
                     if abs(clip.speed - 1) > 0.001 {
@@ -149,14 +155,27 @@ enum CompositionBuilder {
                     }
                 } catch { Diag.shared.log("تعذر إدراج صوت المقطع \(i): \(error)") }
             }
-            layers.append(LayerSpec(trackID: vTracks[k].trackID,
-                                    transform: ciPlacement(natural: natural, pref: pref, render: render, fill: clip.fill,
+            let fillMode = clip.fill || (clip.track && !clip.trackX.isEmpty)
+            var spec = LayerSpec(trackID: vTracks[k].trackID,
+                                    transform: ciPlacement(natural: natural, pref: pref, render: render, fill: fillMode,
                                                            rotation: clip.rotation, flip: clip.flip, zoom: clip.zoom,
                                                            offset: CGPoint(x: clip.offsetX, y: clip.offsetY)),
                                     color: clip.color,
                                     bgTransform: ciPlacement(natural: natural, pref: pref, render: render, fill: true,
                                                              rotation: clip.rotation, flip: clip.flip),
-                                    kenBurns: clip.kenBurns, start: ps[i].start, end: ps[i].end))
+                                    kenBurns: clip.kenBurns, start: ps[i].start, end: ps[i].end)
+            spec.bokeh = clip.bokeh
+            spec.flip = clip.flip
+            if clip.track, !clip.trackX.isEmpty {
+                spec.trackX = clip.trackX; spec.trackY = clip.trackY; spec.trackStep = clip.trackStep
+                spec.srcStart = clip.start; spec.speed = clip.speed
+                let o = orientedSize(natural, pref)
+                let q = ((clip.rotation % 4) + 4) % 4
+                let ow = q % 2 == 1 ? o.height : o.width, oh = q % 2 == 1 ? o.width : o.height
+                let s = max(render.width / ow, render.height / oh) * CGFloat(clip.zoom)
+                spec.contentSize = CGSize(width: ow * s, height: oh * s)
+            }
+            layers.append(spec)
         }
 
         // النصوص
