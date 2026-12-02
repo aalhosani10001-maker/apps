@@ -53,7 +53,7 @@ struct EditorView: View {
             preview
             controls
             TimelineView(m: m) { i in m.pause(); sheet = .transition(i) }
-                .frame(height: 172)
+                .frame(height: 199)
                 .background(Theme.panel)
             toolbar
         }

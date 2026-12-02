@@ -40,7 +40,8 @@ struct TimelineView: View {
     private let handleW: CGFloat = 14
     private var textTop: CGFloat { clipTop + clipH + 8 }
     private let rowH: CGFloat = 22
-    private var audioTop: CGFloat { textTop + rowH + 5 }
+    private var stickerTop: CGFloat { textTop + rowH + 5 }
+    private var audioTop: CGFloat { stickerTop + rowH + 5 }
 
     var body: some View {
         RenderCount.hit("الخط الزمني")
@@ -267,7 +268,7 @@ struct TimelineView: View {
         }
         for s in m.project.stickers {
             out.append(ItemBox(sel: .sticker(s.id),
-                               rect: CGRect(x: ox + CGFloat(s.start) * m.pps, y: textTop, width: max(6, CGFloat(s.duration) * m.pps), height: rowH),
+                               rect: CGRect(x: ox + CGFloat(s.start) * m.pps, y: stickerTop, width: max(6, CGFloat(s.duration) * m.pps), height: rowH),
                                title: "▣ ملصق", color: Color(red: 0.95, green: 0.55, blue: 0.15)))
         }
         for a in m.project.audios {
