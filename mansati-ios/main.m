@@ -98,12 +98,12 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     [BGTaskScheduler.sharedScheduler submitTaskRequest:r error:nil];
 }
 
-// عند فتح التطبيق: نفحص الجديد إذا مرّت ساعتان على آخر فحص
+// عند فتح التطبيق: نفحص الجديد إذا مرّت ٦ ساعات على آخر فحص
 - (void)applicationDidBecomeActive:(UIApplication *)app {
     [MNCloud.shared pullMerge:NO done:nil];
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     double last = [d doubleForKey:@"mn_lastcheck"];
-    if (NSDate.date.timeIntervalSince1970 - last > 2 * 3600) {
+    if (NSDate.date.timeIntervalSince1970 - last > 6 * 3600) {
         [d setDouble:NSDate.date.timeIntervalSince1970 forKey:@"mn_lastcheck"];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [MNAPI.shared checkUpdates:nil]; });
     }

@@ -208,6 +208,26 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
 @interface MNAPI (Low)
 - (void)cancelTag:(NSString *)tag;
 - (void)showEpisodes:(NSString *)jwid low:(BOOL)low done:(void (^)(NSArray<NSDictionary *> *, NSString *))done;
+// أدوات داخلية يستخدمها ملف تجميع الطلبات
+- (void)gql:(NSString *)q vars:(NSDictionary *)vars low:(BOOL)low maxAge:(double)maxAge done:(void (^)(NSDictionary *data, NSString *err))done;
+- (NSDictionary *)peekGQL:(NSString *)q vars:(NSDictionary *)vars age:(double *)age;
+- (NSDictionary *)vars;
+- (NSString *)titleFragment;
+- (NSString *)seasonsSelection;
+- (NSString *)sortFor:(MNQuery *)q;
+- (NSMutableDictionary *)filterFor:(MNQuery *)q;
+- (NSString *)badFieldIn:(NSString *)err filter:(NSDictionary *)f sort:(NSString *)sort;
+- (void)markUnsupported:(NSString *)k;
+- (NSArray *)parseDetails:(NSDictionary *)n jwid:(NSString *)jwid;   // @[عمل, مواسم] أو لا شيء
+- (NSArray *)parseShowSeasons:(NSArray *)seasons;
+@end
+
+// تجميع الطلبات (ملف Batch.m)
+@interface MNAPI (Batch)
+- (void)rows:(NSArray<MNQuery *> *)qs count:(NSInteger)count maxAge:(double)maxAge each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items, NSString *err))each;
+- (double)peekRows:(NSArray<MNQuery *> *)qs count:(NSInteger)count each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items))each;
+- (void)detailsBatch:(NSArray<NSString *> *)ids done:(void (^)(NSDictionary *got))done;
+- (void)episodesBatch:(NSArray<NSString *> *)ids done:(void (^)(NSDictionary *got))done;
 @end
 
 @interface MNCloud : NSObject

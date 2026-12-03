@@ -692,19 +692,71 @@ static double gqlCooldown = 0, gqlLast = 0;
 static int gqlBusyHits = 0, gqlNetFails = 0;
 static NSString *gqlLastErr = nil;
 static NSCache *gqlCache(void) { static NSCache *c; static dispatch_once_t o; dispatch_once(&o, ^{ c = [NSCache new]; c.countLimit = 300; }); return c; }
+static NSMutableArray *gqlSent;   // أوقات آخر الطلبات المرسلة (ميزانية الدقيقة)
 
-- (void)gql:(NSString *)q vars:(NSDictionary *)vars done:(void (^)(NSDictionary *data, NSString *err))done { [self gql:q vars:vars low:NO done:done]; }
-- (void)gql:(NSString *)q vars:(NSDictionary *)vars low:(BOOL)low done:(void (^)(NSDictionary *data, NSString *err))done {
-    NSData *body = [NSJSONSerialization dataWithJSONObject:@{@"query": q, @"variables": vars ?: @{}} options:NSJSONWritingSortedKeys error:nil];
+// حفظ الردود على الجهاز: تفتح الشاشات فوراً، ولو المصدر رفض أو النت ضعيف نعرض آخر نسخة محفوظة
+static NSString *gqlDir(void) {
+    static NSString *d; static dispatch_once_t o;
+    dispatch_once(&o, ^{
+        d = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"mngql"];
+        NSFileManager *fm = NSFileManager.defaultManager;
+        [fm createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+        for (NSString *f in [fm contentsOfDirectoryAtPath:d error:nil]) {
+            NSString *pth = [d stringByAppendingPathComponent:f];
+            NSDate *m = [fm attributesOfItemAtPath:pth error:nil].fileModificationDate;
+            if (m && -m.timeIntervalSinceNow > 14 * 86400) [fm removeItemAtPath:pth error:nil];
+        }
+    });
+    return d;
+}
+static NSData *gqlBody(NSString *q, NSDictionary *vars) { return [NSJSONSerialization dataWithJSONObject:@{@"query": q, @"variables": vars ?: @{}} options:NSJSONWritingSortedKeys error:nil]; }
+static NSString *gqlKey(NSData *body) {
     // مفتاح فريد للطلب (بصمة كاملة لمحتواه) — المفتاح القديم كان يخلط بين مسلسلات مختلفة
     uint8_t dg[CC_SHA256_DIGEST_LENGTH]; CC_SHA256(body.bytes, (CC_LONG)body.length, dg);
     NSMutableString *key = [NSMutableString string]; for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [key appendFormat:@"%02x", dg[i]];
+    return key;
+}
+static NSArray *gqlLookup(NSString *key) {   // @[وقت, بيانات] من الذاكرة ثم من الجهاز
     NSArray *hit = [gqlCache() objectForKey:key];
-    if (hit && NSDate.date.timeIntervalSince1970 - [hit[0] doubleValue] < 600) { done(hit[1], nil); return; }
-    NSMutableDictionary *item = [@{@"body": body, @"key": key, @"attempt": @0, @"low": @(low), @"done": [done copy]} mutableCopy];
+    if (hit) return hit;
+    NSData *raw = [NSData dataWithContentsOfFile:[gqlDir() stringByAppendingPathComponent:key]];
+    NSDictionary *j = raw ? [NSJSONSerialization JSONObjectWithData:raw options:0 error:nil] : nil;
+    if (![j isKindOfClass:NSDictionary.class] || ![j[@"d"] isKindOfClass:NSDictionary.class]) return nil;
+    hit = @[@([j[@"t"] doubleValue]), j[@"d"]];
+    [gqlCache() setObject:hit forKey:key];
+    return hit;
+}
+static void gqlStore(NSString *key, NSDictionary *data) {
+    double t = NSDate.date.timeIntervalSince1970;
+    [gqlCache() setObject:@[@(t), data] forKey:key];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSData *raw = [NSJSONSerialization dataWithJSONObject:@{@"t": @(t), @"d": data} options:0 error:nil];
+        [raw writeToFile:[gqlDir() stringByAppendingPathComponent:key] atomically:YES];
+    });
+}
+
+- (void)gql:(NSString *)q vars:(NSDictionary *)vars done:(void (^)(NSDictionary *data, NSString *err))done { [self gql:q vars:vars low:NO done:done]; }
+- (void)gql:(NSString *)q vars:(NSDictionary *)vars low:(BOOL)low done:(void (^)(NSDictionary *data, NSString *err))done { [self gql:q vars:vars low:low maxAge:600 done:done]; }
+- (NSDictionary *)peekGQL:(NSString *)q vars:(NSDictionary *)vars age:(double *)age {
+    NSArray *hit = gqlLookup(gqlKey(gqlBody(q, vars)));
+    if (age) *age = hit ? NSDate.date.timeIntervalSince1970 - [hit[0] doubleValue] : 1e12;
+    return hit[1];
+}
+- (void)gql:(NSString *)q vars:(NSDictionary *)vars low:(BOOL)low maxAge:(double)maxAge done:(void (^)(NSDictionary *data, NSString *err))done {
+    NSData *body = gqlBody(q, vars);
+    NSString *key = gqlKey(body);
+    NSArray *hit = gqlLookup(key);
+    if (hit && NSDate.date.timeIntervalSince1970 - [hit[0] doubleValue] < maxAge) { done(hit[1], nil); return; }
+    void (^orig)(NSDictionary *, NSString *) = [done copy];
+    void (^fin)(NSDictionary *, NSString *) = ^(NSDictionary *data, NSString *err) {
+        // المصدر رفض أو النت ضعيف: الشاشة تعرض آخر نسخة محفوظة بدل رسالة خطأ
+        if (!data && hit && !low && ![err hasPrefix:@"GQL:"]) { orig(hit[1], nil); return; }
+        orig(data, err);
+    };
+    NSMutableDictionary *item = [@{@"body": body, @"key": key, @"attempt": @0, @"low": @(low), @"done": [fin copy]} mutableCopy];
     if (self.queueTag) item[@"tag"] = self.queueTag;
     dispatch_async(gqlQ(), ^{
-        if (!gqlHi) { gqlHi = [NSMutableArray array]; gqlLo = [NSMutableArray array]; }
+        if (!gqlHi) { gqlHi = [NSMutableArray array]; gqlLo = [NSMutableArray array]; gqlSent = [NSMutableArray array]; }
         [(low ? gqlLo : gqlHi) addObject:item];
         [self gqlPump];
     });
@@ -726,6 +778,10 @@ static NSCache *gqlCache(void) { static NSCache *c; static dispatch_once_t o; di
             return;
         }
 
+        // ميزانية ثابتة: ٣٠ طلب بالدقيقة للشاشات و١٥ لتحديثات الخلفية — ما نوصل أبداً لحد الحجب
+        while (gqlSent.count && now - [gqlSent[0] doubleValue] > 60) [gqlSent removeObjectAtIndex:0];
+        NSUInteger cap = gqlHi.count ? 30 : 15;
+        if (gqlSent.count >= cap) at = MAX(at, [gqlSent[gqlSent.count - cap] doubleValue] + 60.05);
         if (at > now) {
             if (!gqlTimer) { gqlTimer = YES; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((at - now) * NSEC_PER_SEC)), gqlQ(), ^{ gqlTimer = NO; [self gqlPump]; }); }
             return;
@@ -738,7 +794,7 @@ static NSCache *gqlCache(void) { static NSCache *c; static dispatch_once_t o; di
         }
         NSMutableArray *src = gqlHi.count ? gqlHi : gqlLo;
         NSMutableDictionary *item = src.firstObject; [src removeObjectAtIndex:0];
-        gqlActive++; gqlLast = now;
+        gqlActive++; gqlLast = now; [gqlSent addObject:@(now)];
         [self gqlSend:item];
     }
 }
@@ -794,7 +850,7 @@ static NSCache *gqlCache(void) { static NSCache *c; static dispatch_once_t o; di
             [self gqlPump];
         });
         NSDictionary *data = [j[@"data"] isKindOfClass:NSDictionary.class] ? j[@"data"] : nil;
-        if (data && !err) [gqlCache() setObject:@[@(NSDate.date.timeIntervalSince1970), data] forKey:item[@"key"]];
+        if (data && !err) gqlStore(item[@"key"], data);
         void (^done)(NSDictionary *, NSString *) = item[@"done"];
         dispatch_async(dispatch_get_main_queue(), ^{ done(data, err); });
     }] resume];
@@ -805,6 +861,12 @@ static NSString *friendly(NSString *err) {
     return err;
 }
 
+- (NSString *)titleFragment { return kTitleFragment; }
+- (void)markUnsupported:(NSString *)k { [self.unsupported addObject:k]; [NSUserDefaults.standardUserDefaults setObject:self.unsupported.allObjects forKey:@"mn_unsupported"]; }
+- (NSString *)sortFor:(MNQuery *)q {
+    NSArray *sorts = @[@"POPULAR", @"TRENDING", @"IMDB_SCORE", @"RELEASE_YEAR", @"ALPHABETICAL", @"RANDOM"];
+    return [sorts containsObject:q.sort] && ![self.unsupported containsObject:[@"sort:" stringByAppendingString:q.sort]] ? q.sort : @"POPULAR";
+}
 - (NSDictionary *)vars { return @{@"country": MNStore.shared.country ?: @"AE", @"lang": @"en", @"langAr": @"ar"}; }
 
 #pragma mark المنصات
@@ -922,19 +984,23 @@ static NSString *friendly(NSString *err) {
     NSString *q = [NSString stringWithFormat:@"query D($id: ID!, $country: Country!, $lang: Language!, $langAr: Language!) {\n node(id: $id) { ...T ... on Show { seasons(sortDirection: ASC) { id totalEpisodeCount content(country: $country, language: $lang) { title ... on SeasonContent { seasonNumber } } } } }\n}\n%@", kTitleFragment];
     NSMutableDictionary *v = [self.vars mutableCopy]; v[@"id"] = jwid;
     [self gql:q vars:v done:^(NSDictionary *data, NSString *err) {
-        NSDictionary *n = [data[@"node"] isKindOfClass:NSDictionary.class] ? data[@"node"] : nil;
-        MNTitle *t = [MNTitle fromNode:n];
-        if (t && ![t.jwid isEqualToString:jwid]) t = nil;   // حماية: لا نقبل بيانات عمل ثاني
-        if (!t) { done(nil, nil, friendly(err) ?: @"تعذّر تحميل التفاصيل."); return; }
-        NSMutableArray *ss = [NSMutableArray array];
-        for (NSDictionary *s in ([n[@"seasons"] isKindOfClass:NSArray.class] ? n[@"seasons"] : @[])) {
-            if (![s isKindOfClass:NSDictionary.class] || !S(s[@"id"])) continue;
-            NSDictionary *c = [s[@"content"] isKindOfClass:NSDictionary.class] ? s[@"content"] : @{};
-            [ss addObject:@{@"id": s[@"id"], @"n": @([c[@"seasonNumber"] integerValue]), @"title": S(c[@"title"]) ?: @"", @"eps": @([s[@"totalEpisodeCount"] integerValue])}];
-        }
-        if (ss.count && !t.seasons) t.seasons = ss.count;
-        done(t, ss, nil);
+        NSArray *r = [self parseDetails:data[@"node"] jwid:jwid];   // حماية: لا نقبل بيانات عمل ثاني
+        if (!r) { done(nil, nil, friendly(err) ?: @"تعذّر تحميل التفاصيل."); return; }
+        done(r[0], r[1], nil);
     }];
+}
+- (NSArray *)parseDetails:(NSDictionary *)n jwid:(NSString *)jwid {
+    if (![n isKindOfClass:NSDictionary.class]) return nil;
+    MNTitle *t = [MNTitle fromNode:n];
+    if (!t || ![t.jwid isEqualToString:jwid]) return nil;
+    NSMutableArray *ss = [NSMutableArray array];
+    for (NSDictionary *s in ([n[@"seasons"] isKindOfClass:NSArray.class] ? n[@"seasons"] : @[])) {
+        if (![s isKindOfClass:NSDictionary.class] || !S(s[@"id"])) continue;
+        NSDictionary *c = [s[@"content"] isKindOfClass:NSDictionary.class] ? s[@"content"] : @{};
+        [ss addObject:@{@"id": s[@"id"], @"n": @([c[@"seasonNumber"] integerValue]), @"title": S(c[@"title"]) ?: @"", @"eps": @([s[@"totalEpisodeCount"] integerValue])}];
+    }
+    if (ss.count && !t.seasons) t.seasons = ss.count;
+    return @[t, ss];
 }
 
 - (void)episodes:(NSString *)seasonId done:(void (^)(NSArray<NSDictionary *> *, NSString *))done {
@@ -965,33 +1031,40 @@ static NSString *friendly(NSString *err) {
 #pragma mark حلقات المسلسل كاملة
 - (void)showEpisodes:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *, NSString *))done { [self showEpisodes:jwid low:NO done:done]; }
 - (void)showEpisodes:(NSString *)jwid low:(BOOL)low done:(void (^)(NSArray<NSDictionary *> *, NSString *))done {
-    NSString *q = @"query S($id: ID!, $country: Country!, $lang: Language!) { node(id: $id) { ... on Show { seasons(sortDirection: ASC) { id content(country: $country, language: $lang) { ... on SeasonContent { seasonNumber } } episodes(sortDirection: ASC) { id content(country: $country, language: $lang) { title originalReleaseDate runtime ... on EpisodeContent { episodeNumber seasonNumber } } } } } } }";
+    NSString *q = [NSString stringWithFormat:@"query S($id: ID!, $country: Country!, $lang: Language!) { node(id: $id) { id %@ } }", self.seasonsSelection];
     [self gql:q vars:@{@"id": jwid, @"country": MNStore.shared.country ?: @"AE", @"lang": @"en"} low:low done:^(NSDictionary *data, NSString *err) {
-        NSArray *seasons = [data[@"node"][@"seasons"] isKindOfClass:NSArray.class] ? data[@"node"][@"seasons"] : nil;
-        if (!seasons) { done(nil, friendly(err) ?: @"تعذّر تحميل الحلقات."); return; }
-        NSMutableArray *out = [NSMutableArray array];
-        for (NSDictionary *s in seasons) {
-            if (![s isKindOfClass:NSDictionary.class]) continue;
-            NSInteger sn = [s[@"content"][@"seasonNumber"] integerValue];
-            if (sn == 0) continue;   // الحلقات الخاصة لا تدخل في ترتيب المتابعة
-            for (NSDictionary *e in ([s[@"episodes"] isKindOfClass:NSArray.class] ? s[@"episodes"] : @[])) {
-                if (![e isKindOfClass:NSDictionary.class] || !S(e[@"id"])) continue;
-                NSDictionary *c = [e[@"content"] isKindOfClass:NSDictionary.class] ? e[@"content"] : @{};
-                NSMutableDictionary *m = [NSMutableDictionary dictionary];
-                m[@"id"] = e[@"id"]; m[@"s"] = @([c[@"seasonNumber"] integerValue] ?: sn); m[@"n"] = @([c[@"episodeNumber"] integerValue]);
-                m[@"season"] = S(s[@"id"]) ?: @"";
-                if (S(c[@"title"])) m[@"title"] = c[@"title"];
-                if (S(c[@"originalReleaseDate"])) m[@"date"] = c[@"originalReleaseDate"];
-                if ([c[@"runtime"] integerValue]) m[@"rt"] = @([c[@"runtime"] integerValue]);
-                [out addObject:m];
-            }
-        }
-        [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-            NSComparisonResult r = [a[@"s"] compare:b[@"s"]]; return r != NSOrderedSame ? r : [a[@"n"] compare:b[@"n"]];
-        }];
+        NSDictionary *n = [data[@"node"] isKindOfClass:NSDictionary.class] ? data[@"node"] : nil;
+        NSString *nid = S(n[@"id"]) ?: jwid;
+        NSArray *out = n && [nid isEqualToString:jwid] ? [self parseShowSeasons:n[@"seasons"]] : nil;
+        if (!out) { done(nil, friendly(err) ?: @"تعذّر تحميل الحلقات."); return; }
         [MNStore.shared setEpisodes:out of:jwid];
         done(out, nil);
     }];
+}
+- (NSString *)seasonsSelection { return @"... on Show { seasons(sortDirection: ASC) { id content(country: $country, language: $lang) { ... on SeasonContent { seasonNumber } } episodes(sortDirection: ASC) { id content(country: $country, language: $lang) { title originalReleaseDate runtime ... on EpisodeContent { episodeNumber seasonNumber } } } } }"; }
+- (NSArray *)parseShowSeasons:(NSArray *)seasons {
+    if (![seasons isKindOfClass:NSArray.class]) return nil;
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *s in seasons) {
+        if (![s isKindOfClass:NSDictionary.class]) continue;
+        NSInteger sn = [s[@"content"][@"seasonNumber"] integerValue];
+        if (sn == 0) continue;   // الحلقات الخاصة لا تدخل في ترتيب المتابعة
+        for (NSDictionary *e in ([s[@"episodes"] isKindOfClass:NSArray.class] ? s[@"episodes"] : @[])) {
+            if (![e isKindOfClass:NSDictionary.class] || !S(e[@"id"])) continue;
+            NSDictionary *c = [e[@"content"] isKindOfClass:NSDictionary.class] ? e[@"content"] : @{};
+            NSMutableDictionary *m = [NSMutableDictionary dictionary];
+            m[@"id"] = e[@"id"]; m[@"s"] = @([c[@"seasonNumber"] integerValue] ?: sn); m[@"n"] = @([c[@"episodeNumber"] integerValue]);
+            m[@"season"] = S(s[@"id"]) ?: @"";
+            if (S(c[@"title"])) m[@"title"] = c[@"title"];
+            if (S(c[@"originalReleaseDate"])) m[@"date"] = c[@"originalReleaseDate"];
+            if ([c[@"runtime"] integerValue]) m[@"rt"] = @([c[@"runtime"] integerValue]);
+            [out addObject:m];
+        }
+    }
+    [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        NSComparisonResult r = [a[@"s"] compare:b[@"s"]]; return r != NSOrderedSame ? r : [a[@"n"] compare:b[@"n"]];
+    }];
+    return out;
 }
 
 // تحديث حلقات المسلسلات في المفضلة، وجدولة التنبيهات، وتعليم الجديد
@@ -1045,20 +1118,17 @@ static NSString *friendly(NSString *err) {
     if (more) [shows removeObjectsInRange:NSMakeRange(20, shows.count - 20)];
     if (!shows.count) { [self scheduleReminders]; if (done) done(); return; }
     self.refreshing = YES;
-    __block NSInteger pending = shows.count, okCount = 0;
-    for (MNTitle *t in shows) {
-        [self showEpisodes:t.jwid low:YES done:^(NSArray *eps, NSString *err) {
-            if (eps) okCount++;
-            else { NSMutableDictionary *f = [[ud dictionaryForKey:@"mn_epsTry"] mutableCopy] ?: [NSMutableDictionary dictionary]; f[t.jwid] = @(NSDate.date.timeIntervalSince1970); [ud setObject:f forKey:@"mn_epsTry"]; }
-            if (--pending == 0) {
-                self.refreshing = NO;
-                [self scheduleReminders];
-                [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];
-                if (done) done();
-                if (more && okCount) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self refreshShows:NO done:nil]; });
-            }
-        }];
-    }
+    // كل ٥ مسلسلات في طلب واحد بدل طلب لكل مسلسل
+    [self episodesBatch:[shows valueForKey:@"jwid"] done:^(NSDictionary *got) {
+        NSMutableDictionary *f = [[ud dictionaryForKey:@"mn_epsTry"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        for (MNTitle *t in shows) if (!got[t.jwid]) f[t.jwid] = @(NSDate.date.timeIntervalSince1970);
+        [ud setObject:f forKey:@"mn_epsTry"];
+        self.refreshing = NO;
+        [self scheduleReminders];
+        [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];
+        if (done) done();
+        if (more && got.count) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self refreshShows:NO done:nil]; });
+    }];
 }
 
 - (void)scheduleReminders {
@@ -1127,9 +1197,12 @@ static NSString *friendly(NSString *err) {
     MNStore *st = MNStore.shared;
     NSArray *items = [st list:NO];
     if (!items.count) { if (done) done(0); return; }
-    __block NSInteger pending = items.count, found = 0;
+    // كل ١٥ عمل في طلب واحد، وتُعاد من المحفوظ إذا فُحصت خلال الساعتين الماضيتين
+    [self detailsBatch:[items valueForKey:@"jwid"] done:^(NSDictionary *got) {
+    __block NSInteger found = 0;
     for (MNTitle *old in items) {
-        [self details:old.jwid done:^(MNTitle *t, NSArray *seasons, NSString *err) {
+            NSArray *pair = got[old.jwid];
+            MNTitle *t = pair[0]; NSArray *seasons = pair[1];
             if (t) {
                 NSDictionary *tr = st.track[old.jwid] ?: @{};
                 NSInteger oldSeasons = [tr[@"seasons"] integerValue];
@@ -1163,7 +1236,7 @@ static NSString *friendly(NSString *err) {
                     }
                 }
             }
-            if (--pending == 0) {
+    }
                 [st save];
                 NSInteger before = [st.state[@"isNew"] count];
                 [self refreshShows:NO done:^{
@@ -1171,8 +1244,6 @@ static NSString *friendly(NSString *err) {
                     [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];
                     if (done) done(found + extra);
                 }];
-            }
-        }];
-    }
+    }];
 }
 @end

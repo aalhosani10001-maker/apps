@@ -128,7 +128,7 @@
     [self.tv setContentOffset:CGPointZero animated:NO];
 }
 - (void)goSearch { self.tabBarController.selectedIndex = 1; }
-- (void)pull:(UIRefreshControl *)rc { [self start]; [rc endRefreshing]; }
+- (void)pull:(UIRefreshControl *)rc { self.errorView.hidden = YES; [MNAPI.shared refreshShows:NO done:nil]; [self loadRowsMaxAge:0]; [rc endRefreshing]; }
 - (void)listChanged {
     [self buildRows];
     [self.tv reloadData];
@@ -223,28 +223,33 @@
     self.rows = rows;
 }
 
-- (void)loadRows {
+- (void)loadRows { [self loadRowsMaxAge:3 * 3600]; }
+// الصفوف كلها تُجلب في طلبين أو ثلاثة فقط، وتظهر فوراً من آخر نسخة محفوظة، وتتجدد كل ٣ ساعات (أو بالسحب للأسفل)
+- (void)loadRowsMaxAge:(double)maxAge {
     self.generation++;
     NSInteger gen = self.generation;
     [self.results removeAllObjects]; [self.errors removeAllObjects];
     [self buildRows];
     [self.tv reloadData];
+    NSMutableArray *qrows = [NSMutableArray array], *qs = [NSMutableArray array];
+    for (NSDictionary *r in self.rows) if (r[@"query"]) { [qrows addObject:r]; [qs addObject:r[@"query"]]; }
+    __weak typeof(self) w = self;
+    void (^apply)(NSDictionary *, NSArray *, NSString *) = ^(NSDictionary *r, NSArray *items, NSString *err) {
+        typeof(self) s = w; if (!s || gen != s.generation) return;
+        if (!items && s.results[r[@"key"]]) return;   // عندنا نسخة معروضة: نبقيها بدل رسالة خطأ
+        MNQuery *q = r[@"query"];
+        if (items && r[@"exclude"]) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"jwid != %@", r[@"exclude"]]];
+        if (items && q.matchAll && q.genres.count > 1) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { for (NSString *g in q.genres) if (![t.genres containsObject:g]) return NO; return YES; }]];
+        if (items) { s.results[r[@"key"]] = items; [s.errors removeObjectForKey:r[@"key"]]; } else s.errors[r[@"key"]] = err ?: @"تعذّر التحميل";
+        NSUInteger i = [s.rows indexOfObject:r];
+        if (i != NSNotFound) [s.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
+        BOOL allFailed = s.errors.count && !s.results.count && s.errors.count + s.results.count >= [s queryRowCount];
+        if (allFailed && ![s.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"local != nil"]].count) { s.errorLabel.text = err; s.errorView.hidden = NO; }
+    };
+    [MNAPI.shared peekRows:qs count:20 each:^(NSUInteger idx, NSArray<MNTitle *> *items) { apply(qrows[idx], items, nil); }];
     [MNAPI.shared cancelTag:@"home"];
     MNAPI.shared.queueTag = @"home";
-    for (NSDictionary *r in self.rows) {
-        MNQuery *q = r[@"query"];
-        if (!q) continue;
-        [MNAPI.shared titles:q offset:0 count:20 done:^(NSArray<MNTitle *> *items, NSString *err) {
-            if (gen != self.generation) return;
-            if (items && r[@"exclude"]) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"jwid != %@", r[@"exclude"]]];
-            if (items && q.matchAll && q.genres.count > 1) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { for (NSString *g in q.genres) if (![t.genres containsObject:g]) return NO; return YES; }]];
-            if (items) self.results[r[@"key"]] = items; else self.errors[r[@"key"]] = err ?: @"تعذّر التحميل";
-            NSUInteger i = [self.rows indexOfObject:r];
-            if (i != NSNotFound) [self.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
-            BOOL allFailed = self.errors.count && !self.results.count && self.errors.count + self.results.count >= [self queryRowCount];
-            if (allFailed && ![self.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"local != nil"]].count) { self.errorLabel.text = err; self.errorView.hidden = NO; }
-        }];
-    }
+    [MNAPI.shared rows:qs count:20 maxAge:maxAge each:^(NSUInteger idx, NSArray<MNTitle *> *items, NSString *err) { apply(qrows[idx], items, err); }];
     MNAPI.shared.queueTag = nil;
 }
 - (NSInteger)queryRowCount { NSInteger n = 0; for (NSDictionary *r in self.rows) if (r[@"query"]) n++; return n; }
