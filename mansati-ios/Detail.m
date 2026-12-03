@@ -13,7 +13,6 @@ static NSString *votesText(NSInteger v) {
     return @"";
 }
 
-static void objc_setAssociatedObjectURL(UIButton *b, NSString *url) { b.accessibilityHint = @"يفتح تطبيق المنصة"; b.layer.name = url; }
 static NSMapTable *epMap(void) { static NSMapTable *m; static dispatch_once_t o; dispatch_once(&o, ^{ m = [NSMapTable weakToStrongObjectsMapTable]; }); return m; }
 static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b]; }
 
@@ -66,7 +65,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     ]];
     self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     self.spin.color = UIColor.whiteColor;
-    if ([self.t.jwid hasPrefix:@"imdb:"]) {
+    if ([self.t.jwid hasPrefix:@"imdb:"] || !MNKindOf(self.t.jwid)) {
         // عمل من صفحة ممثل: نبحث عنه في مصدر المنصات أولاً
         self.resolving = YES;
         [self render];
@@ -98,13 +97,15 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         }
         [self loadCast];
         [self loadSimilar];
+        // الرابط المباشر لكل منصة وتاريخ المغادرة والترجمة العربية
+        if (t) [MNWatch enrich:self.t done:^(BOOL changed) { if (changed) [self render]; }];
     }];
 }
 
 - (void)loadCast {
-    if (self.castLoading || self.cast || !self.t.imdbId) return;
+    if (self.castLoading || self.cast || !MNKindOf(self.t.jwid)) return;
     self.castLoading = YES;
-    [MNExtra cast:self.t.imdbId done:^(NSArray *people) { self.cast = people ?: @[]; if (people.count) [self render]; }];
+    [MNAPI.shared cast:self.t.jwid done:^(NSArray *people) { self.cast = people ?: @[]; if (people.count) [self render]; }];
 }
 - (void)loadSimilar {
     if (self.similarLoading || !self.t.genres.count) return;
@@ -348,13 +349,13 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         [go.trailingAnchor constraintEqualToAnchor:b.trailingAnchor constant:-14], [go.centerYAnchor constraintEqualToAnchor:b.centerYAnchor],
         [go.widthAnchor constraintEqualToConstant:big ? 30 : 20], [go.heightAnchor constraintEqualToConstant:big ? 30 : 20]]];
     b.accessibilityLabel = [NSString stringWithFormat:@"%@، %@", l1.text, l2.text];
-    objc_setAssociatedObjectURL(b, o.url);
+    b.layer.name = [NSString stringWithFormat:@"%@|%@", o.pkg, o.type];
     [b addTarget:self action:@selector(openOffer:) forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
 - (void)openOffer:(UIButton *)b {
     [[UIImpactFeedbackGenerator new] impactOccurred];
-    MNOpenURL(b.layer.name);
+    for (MNOffer *o in self.t.offers) if ([[NSString stringWithFormat:@"%@|%@", o.pkg, o.type] isEqualToString:b.layer.name]) { [MNWatch open:self.t offer:o]; return; }
 }
 
 - (UIButton *)actionButton:(NSString *)t icon:(NSString *)icon on:(BOOL)on sel:(SEL)sel {
@@ -500,7 +501,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     [self presentViewController:a animated:YES completion:nil];
 }
 - (void)playTrailer {
-    [MNExtra trailer:self.t done:^(NSString *url) { MNOpenURL(url); }];
+    [MNAPI.shared trailer:self.t done:^(NSString *url) { MNOpenURL(url); }];
 }
 
 #pragma mark القصة

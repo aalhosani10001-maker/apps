@@ -1,17 +1,28 @@
 # منصّاتي — mansati-ios
-iPhone catalog for Netflix/OSN+/Prime/Apple TV… (UAE) over JustWatch GraphQL. Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Latest: 2.1 (build 20).
+iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.0 (build 21) — official sources.
+
+## Sources (3.0)
+- TMDB (official, free key in TMDB.m `TMDB_KEY`): browse/discover, search (Arabic+English), providers per country, details, seasons/episodes, cast, trailers, person credits, /find by IMDb id.
+- IMDb official daily dataset title.ratings.tsv.gz (personal use) → Ratings.m packs to sorted uint64 file (id<<32 | votes<<8 | rating*10), mmap + binary search. MNTitle.imdb/votes getters read it live. Refresh daily on Wi-Fi.
+- JustWatch GraphQL only in Watch.m: one request when a detail page opens / "watch" tapped → direct app links, leaving dates, Arabic subs/dub. Fallback: platform search URL / TMDB watch page.
+
+## IDs
+- Titles: "m:<tmdb>" / "s:<tmdb>"; seasons "s:<id>:<n>"; episodes "s:<id>:<s>:<e>". Old JustWatch ids (no ":") migrated by Migrate.m via IMDb id → /find (fallback search title+year); full pre-migration copy in Documents/mansati-before-3.0.json; unmatched retried after 1 day.
+- Platforms: TMDB provider_id strings.
 
 ## Files
-- main.m — app delegate, tabs, background refresh, update check on open (every 6h), crash reporter.
-- Core.m — MNTitle/MNQuery/MNStore (state, list, episodes, backup) + MNAPI: gql queue (3 parallel, budget 30/min screens, 15/min background, 429 cooldown), disk cache Caches/mngql (SHA-256 key, stale fallback for screen requests), titles/details/showEpisodes, refreshShows, checkUpdates, reminders.
-- Batch.m — request batching with GraphQL aliases: rows (6 home rows per request, split in halves on GQL error), peekRows (instant from disk), detailsBatch (15/request), episodesBatch (5 shows/request).
-- Home.m — home rows; loadRowsMaxAge: shows saved rows instantly, refetches if older than 3h; pull = force.
-- Discover.m, Detail.m, List.m, Extra.m, Views.m, Cloud.m (Google sign-in/Firestore, waiting for Firebase file).
+- main.m — app delegate, tabs, BG refresh, ratings refresh, update check every 6h (skipped while migration pending).
+- Core.m — helpers, MNTitle/MNOffer/MNQuery, MNStore (state, list, episodes, backup/restore → triggers migration).
+- Net.m — MNNet: queue (8 parallel, ≤30 req/s), 10s timeout, disk cache Caches/mnnet (sha256 of url+body), stale fallback on any failure, in-flight de-dup.
+- TMDB.m — MNAPI: packages, feeds (titles:offset:count with local filters imdb/age/search-platforms; 6 rounds max), enrich (details+external_ids+providers+cert, 24h), details, episodes, showEpisodes (append season/1..20), refreshShows, checkUpdates, reminders, cast/trailer/person/findIMDb; imdb id map persisted (Application Support/imdb/map.plist).
+- Ratings.m, Watch.m, Migrate.m — see above.
+- Home.m (rows via titles feed; pull = forceFresh), Discover.m (search direct, no translation), Detail.m (offers open via MNWatch), Extra.m (actor page via TMDB), Views.m, List.m (settings footer shows rating update time), Cloud.m (Google sign-in, waiting for Firebase file).
 
 ## Decisions
-- Root fix for 429 (2.1): JustWatch blocked his IP because each open fired ~20 home requests + details for every list title + episode refresh per show. Now ~3 home requests (cached 3h), checkUpdates 1 request / 15 titles every 6h, episodes 1 request / 5 shows.
+- 2.1 batching/disk cache was not enough (JustWatch blocks home IP) → 3.0 moves all traffic to official sources (user approved 2026-12-03).
 - No UIContextMenu (RTL mirrored) — long-press action sheet. Strip NSNull. Western digits only.
 
 ## Open
-- 2.1 built locally (cloud build minutes ran out this month). Verify 2.1 on device (can't reach JustWatch from build machine). If JustWatch rejects aliased batches → they auto-split; if still blocked, move episodes to a second source.
-- Widget not done (needs Swift). Firebase settings file pending.
+- Needs TMDB key from user before build is functional. Not tested against live TMDB/IMDb from build machine (network blocked).
+- TV age filter applied locally from content ratings (unknown rating → excluded when age filter set).
+- Widget not done (needs Swift).

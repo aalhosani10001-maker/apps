@@ -192,7 +192,7 @@ void MNTitleActions(MNTitle *t, UIViewController *from, UIView *source) {
     if (next && (nd == NSNotFound || nd <= 0))
         [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"✓ شاهدت الحلقة %@ من الموسم %@", next[@"n"], next[@"s"]] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [st setEpisode:next[@"id"] seen:YES show:t]; }]];
     for (MNOffer *o in t.myOffers)
-        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"▶︎ شاهد على %@", MNPlatformName(o.name)] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { MNOpenURL(o.url); }]];
+        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"▶︎ شاهد على %@", MNPlatformName(o.name)] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [MNWatch open:t offer:o]; }]];
     if (![t.jwid hasPrefix:@"imdb:"]) {
         BOOL in = [st inList:t.jwid];
         [a addAction:[UIAlertAction actionWithTitle:in ? @"إزالة من قائمتي" : @"أضف لقائمتي" style:in ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [st toggleList:t]; }]];
@@ -392,6 +392,8 @@ UIViewController *MNRTL(UIViewController *child) {
     [self.view addSubview:self.retry];
     if (!self.staticItems) [self reload:self.query]; else [self showEmptyIfNeeded:nil];
     [NSNotificationCenter.defaultCenter addObserver:self.cv selector:@selector(reloadData) name:MNListChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self.cv selector:@selector(reloadData) name:MNRatingsReady object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self.cv selector:@selector(reloadData) name:MNTitlesEnriched object:nil];
     __weak typeof(self) ws = self;
     MNAttachLongPress(self.cv, ^NSArray *{ return ws.list; }, ^UIViewController *{ return ws; });
 }
@@ -438,7 +440,7 @@ UIViewController *MNRTL(UIViewController *child) {
         [self.spin stopAnimating];
         if (!items) { self.more = NO; [self showEmptyIfNeeded:err]; if (self.onCount) self.onCount(self.list.count, NO); return; }
         self.offset += page;
-        self.more = items.count >= page && self.offset < 1960;
+        self.more = (items.count >= page || [MNAPI.shared hasMore:self.query]) && self.offset < 1960 && items.count > 0;
         NSMutableArray *add = [NSMutableArray array];
         for (MNTitle *t in items) {
             if ([self.seen containsObject:t.jwid]) continue;

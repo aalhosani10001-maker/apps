@@ -10,6 +10,8 @@
 #define MNCloudChanged @"MNCloudChanged"
 #define MNPlatformsChanged @"MNPlatformsChanged"
 #define MNViewChanged @"MNViewChanged"   // تغيّر اختيار النوع أو المنصات من الشريط العلوي
+#define MNTitlesEnriched @"MNTitlesEnriched"   // اكتملت منصات وتقييمات أعمال معروضة
+#define MNRatingsReady @"MNRatingsReady"   // وصل ملف تقييمات آي إم دي بي أو تحدّث
 
 UIFont *MNFont(CGFloat size, UIFontWeight w);
 id MNStripNulls(id j);   // يحذف القيم الفارغة من البيانات حتى لا ينهار التطبيق عند قراءتها
@@ -46,6 +48,9 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @property (nonatomic, readonly) BOOL isShow;
 @property (nonatomic, copy) NSString *note, *badge;   // للعرض فقط: سطر تحت الاسم وشارة على الملصق
 @property (nonatomic) BOOL badgeSoon;                 // شارة عدّ تنازلي (لون مختلف)
+@property (nonatomic) double pop, vote;               // شعبية العمل وتقييمه في القاعدة (احتياط قبل وصول ملف آي إم دي بي)
+@property (nonatomic) BOOL full;                      // اكتملت بياناته (المنصات ورقم آي إم دي بي)
+@property (nonatomic, strong) NSArray<NSString *> *origin;   // بلد الإنتاج
 - (NSArray<MNOffer *> *)myOffers;      // اشتراكات المستخدم أولاً
 - (NSArray<MNOffer *> *)otherOffers;   // إيجار وشراء ومنصات أخرى
 - (NSDictionary *)dict;
@@ -65,15 +70,24 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 
 @interface MNAPI : NSObject
 + (instancetype)shared;
-@property (nonatomic, copy) NSString *queueTag;   // يوسم الطلبات الجديدة حتى نقدر نلغيها
 @property (nonatomic, strong, readonly) NSArray<NSDictionary *> *allPackages; // منصات الدولة
 - (void)loadPackages:(void (^)(NSString *err))done;
+- (NSArray *)defaultPlatforms;
 - (void)titles:(MNQuery *)q offset:(NSInteger)offset count:(NSInteger)count done:(void (^)(NSArray<MNTitle *> *items, NSString *err))done;
+- (BOOL)hasMore:(MNQuery *)q;
+- (void)forceFresh;                                  // السحب للتحديث: تجاوز المحفوظ مؤقتاً
+- (void)enrich:(NSArray<MNTitle *> *)items low:(BOOL)low done:(void (^)(void))done;
 - (void)details:(NSString *)jwid done:(void (^)(MNTitle *t, NSArray<NSDictionary *> *seasons, NSString *err))done;
 - (void)episodes:(NSString *)seasonId done:(void (^)(NSArray<NSDictionary *> *eps, NSString *err))done;
 - (void)checkUpdates:(void (^)(NSInteger found))done;
 - (void)showEpisodes:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *eps, NSString *err))done;
+- (void)showEpisodes:(NSString *)jwid low:(BOOL)low done:(void (^)(NSArray<NSDictionary *> *eps, NSString *err))done;
 - (void)refreshShows:(BOOL)force done:(void (^)(void))done;
+- (void)cast:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *people))done;          // {id, name, photo, role}
+- (void)trailer:(MNTitle *)t done:(void (^)(NSString *url))done;
+- (void)findIMDb:(NSString *)tt kind:(NSString *)kind done:(void (^)(MNTitle *t))done;
+- (void)person:(NSString *)pid done:(void (^)(NSArray<MNTitle *> *titles, NSString *err))done;
+- (void)findPerson:(NSString *)name done:(void (^)(NSString *pid, NSString *photo))done;
 @end
 
 @interface MNStore : NSObject
@@ -124,6 +138,11 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 - (BOOL)hasNew:(NSString *)jwid;
 - (void)clearNew:(NSString *)jwid;
 - (void)save;
+- (void)markNew:(NSString *)jwid text:(NSString *)txt;
+- (NSMutableDictionary *)epsCache;
+- (void)cachePackages:(NSArray *)pk;
+- (void)remember:(MNTitle *)t;
+- (void)updateStored:(MNTitle *)t;
 @end
 
 @interface MNGridVC : UIViewController
@@ -171,7 +190,8 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @end
 // مصادر إضافية: الممثلين وأعمالهم والإعلان
 @interface MNExtra : NSObject
-+ (void)cast:(NSString *)imdbId done:(void (^)(NSArray<NSDictionary *> *people))done;          // {id, name, photo, role}
++ (void)findPerson:(NSString *)name done:(void (^)(NSString *nm, NSString *photo))done;
++ (void)cast:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *people))done;          // {id, name, photo, role}
 + (void)filmography:(NSString *)nm done:(void (^)(NSArray<NSDictionary *> *titles, NSString *err))done;   // {imdb, title, year, rating, votes, poster, show}
 + (void)trailer:(MNTitle *)t done:(void (^)(NSString *url))done;
 + (void)openIMDbTitle:(NSDictionary *)item from:(UIViewController *)vc;
@@ -205,35 +225,6 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
 @end
 
 // الحساب والمزامنة السحابية
-@interface MNAPI (Low)
-- (void)cancelTag:(NSString *)tag;
-- (void)showEpisodes:(NSString *)jwid low:(BOOL)low done:(void (^)(NSArray<NSDictionary *> *, NSString *))done;
-// أدوات داخلية يستخدمها ملف تجميع الطلبات
-- (void)gql:(NSString *)q vars:(NSDictionary *)vars low:(BOOL)low maxAge:(double)maxAge done:(void (^)(NSDictionary *data, NSString *err))done;
-- (NSDictionary *)peekGQL:(NSString *)q vars:(NSDictionary *)vars age:(double *)age;
-- (NSDictionary *)vars;
-- (NSString *)titleFragment;
-- (NSString *)seasonsSelection;
-- (NSString *)sortFor:(MNQuery *)q;
-- (NSMutableDictionary *)filterFor:(MNQuery *)q;
-- (NSString *)badFieldIn:(NSString *)err filter:(NSDictionary *)f sort:(NSString *)sort;
-- (void)markUnsupported:(NSString *)k;
-- (NSArray *)parseDetails:(NSDictionary *)n jwid:(NSString *)jwid;   // @[عمل, مواسم] أو لا شيء
-- (NSArray *)parseShowSeasons:(NSArray *)seasons;
-@end
-
-// تجميع الطلبات (ملف Batch.m)
-@interface MNTitle (Node)
-+ (instancetype)fromNode:(NSDictionary *)n;
-@end
-
-@interface MNAPI (Batch)
-- (void)rows:(NSArray<MNQuery *> *)qs count:(NSInteger)count maxAge:(double)maxAge each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items, NSString *err))each;
-- (double)peekRows:(NSArray<MNQuery *> *)qs count:(NSInteger)count each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items))each;
-- (void)detailsBatch:(NSArray<NSString *> *)ids done:(void (^)(NSDictionary *got))done;
-- (void)episodesBatch:(NSArray<NSString *> *)ids done:(void (^)(NSDictionary *got))done;
-@end
-
 @interface MNCloud : NSObject
 + (instancetype)shared;
 @property (nonatomic, readonly) BOOL available, signedIn;
@@ -245,4 +236,38 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
 - (void)localChanged;
 - (void)pullMerge:(BOOL)merge done:(void (^)(NSString *err))done;
 - (void)syncNow:(void (^)(NSString *err))done;
+@end
+
+
+// طبقة الاتصال الموحّدة (Net.m)
+@interface MNNet : NSObject
++ (instancetype)shared;
+- (void)get:(NSString *)url maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done;
+- (void)request:(NSString *)url body:(NSData *)body headers:(NSDictionary *)headers maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done;
+- (id)peek:(NSString *)url age:(double *)age;
+@end
+// القاعدة الرسمية (TMDB.m)
+NSString *MNTMDBURL(NSString *path, NSDictionary *params);
+NSString *MNKindOf(NSString *jwid);     // movie أو tv أو لا شيء للأرقام القديمة
+NSString *MNTMDBId(NSString *jwid);
+MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind);
+@interface MNTitle (Fill)
+- (void)absorb:(MNTitle *)x;
+@end
+// تقييمات آي إم دي بي الرسمية (Ratings.m)
+@interface MNRatings : NSObject
++ (BOOL)ready;
++ (NSDate *)updated;
++ (double)rating:(NSString *)tt votes:(NSInteger *)votes;
++ (void)refreshIfNeeded;
+@end
+// فتح العمل في تطبيق المنصة (Watch.m)
+@interface MNWatch : NSObject
++ (void)enrich:(MNTitle *)t done:(void (^)(BOOL changed))done;
++ (void)open:(MNTitle *)t offer:(MNOffer *)o;
+@end
+// نقل القائمة للمصدر الجديد (Migrate.m)
+@interface MNMigrate : NSObject
++ (BOOL)needed;
++ (void)runIfNeeded:(void (^)(BOOL changed))done;
 @end

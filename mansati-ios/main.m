@@ -78,6 +78,7 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
         });
     }];
     [self schedule];
+    [MNRatings refreshIfNeeded];   // تقييمات آي إم دي بي الرسمية
     NSSetUncaughtExceptionHandler(&crashHandler);
     NSString *crash = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_crash"];
     if (crash) {
@@ -101,11 +102,12 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
 // عند فتح التطبيق: نفحص الجديد إذا مرّت ٦ ساعات على آخر فحص
 - (void)applicationDidBecomeActive:(UIApplication *)app {
     [MNCloud.shared pullMerge:NO done:nil];
+    [MNRatings refreshIfNeeded];
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     double last = [d doubleForKey:@"mn_lastcheck"];
     if (NSDate.date.timeIntervalSince1970 - last > 6 * 3600) {
         [d setDouble:NSDate.date.timeIntervalSince1970 forKey:@"mn_lastcheck"];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [MNAPI.shared checkUpdates:nil]; });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (![MNMigrate needed]) [MNAPI.shared checkUpdates:nil]; });
     }
     app.applicationIconBadgeNumber = 0;
 }

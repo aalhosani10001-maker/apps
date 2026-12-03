@@ -221,16 +221,8 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     if ([t isEqualToString:self.query.search ?: @""]) return;
     [self.debounce invalidate];
     self.debounce = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:NO block:^(NSTimer *x) {
-        BOOL arabic = [t rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0x0600, 0x100)]].location != NSNotFound;
-        if (!arabic) { self.query.search = t.length ? t : nil; self.countLabel.text = nil; [self.grid reload:self.query]; return; }
-        // اسم عربي: نترجمه للإنجليزي ونبحث به
-        self.countLabel.text = @"جارٍ البحث…";
-        MNTranslateTo(t, @"en", ^(NSString *en) {
-            if (![[self.sc.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:t]) return;
-            self.query.search = en.length ? en : t;
-            [self.grid reload:self.query];
-            if (en.length) self.countLabel.text = [NSString stringWithFormat:@"بحثنا عن: %@", en];
-        });
+        // القاعدة الرسمية تبحث بالاسم العربي والإنجليزي مباشرة
+        self.query.search = t.length ? t : nil; self.countLabel.text = nil; [self.grid reload:self.query];
     }];
 }
 - (void)searchBarSearchButtonClicked:(UISearchBar *)sb { [sb resignFirstResponder]; }

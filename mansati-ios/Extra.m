@@ -1,142 +1,48 @@
 #import "MN.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-#pragma mark - مصادر إضافية
-
-static NSURLSession *xs(void) {
-    static NSURLSession *s; static dispatch_once_t o;
-    dispatch_once(&o, ^{ NSURLSessionConfiguration *c = NSURLSessionConfiguration.defaultSessionConfiguration; c.timeoutIntervalForRequest = 25; s = [NSURLSession sessionWithConfiguration:c]; });
-    return s;
-}
-static NSString *SS(id v) { return [v isKindOfClass:NSString.class] && [v length] ? v : nil; }
-// صور آي إم دي بي بحجم مناسب
-static NSString *imdbImg(NSString *u, int w) {
-    if (!u.length) return nil;
-    NSRange r = [u rangeOfString:@"._V1_" options:NSBackwardsSearch];
-    if (r.location == NSNotFound) return u;
-    return [[u substringToIndex:r.location] stringByAppendingFormat:@"._V1_QL80_UX%d_.jpg", w];
-}
-
-static void imdbGQL(NSString *q, void (^done)(NSDictionary *data)) {
-    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://caching.graphql.imdb.com/"]];
-    r.HTTPMethod = @"POST";
-    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:@"imdb-web-next" forHTTPHeaderField:@"x-imdb-client-name"];
-    [r setValue:@"en-US" forHTTPHeaderField:@"x-imdb-user-language"];
-    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"query": q} options:0 error:nil];
-    [[xs() dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *res, NSError *e) {
-        NSDictionary *j = d ? MNStripNulls([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]) : nil;
-        NSDictionary *data = [j isKindOfClass:NSDictionary.class] && [j[@"data"] isKindOfClass:NSDictionary.class] ? j[@"data"] : nil;
-        dispatch_async(dispatch_get_main_queue(), ^{ done(data); });
-    }] resume];
-}
-static void getJSON(NSString *url, void (^done)(id j)) {
-    NSURL *u = [NSURL URLWithString:url];
-    if (!u) { done(nil); return; }
-    [[xs() dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
-        id j = d ? MNStripNulls([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]) : nil;
-        dispatch_async(dispatch_get_main_queue(), ^{ done(j); });
-    }] resume];
-}
+#pragma mark - مصادر إضافية (كلها من القاعدة الرسمية)
 
 @implementation MNExtra
-+ (void)cast:(NSString *)imdbId done:(void (^)(NSArray<NSDictionary *> *))done {
-    if (!imdbId.length) { done(@[]); return; }
-    NSString *q = [NSString stringWithFormat:@"{ title(id: \"%@\") { credits(first: 30, filter: {categories: [\"actor\", \"actress\"]}) { edges { node { name { id nameText { text } primaryImage { url } } ... on Cast { characters { name } } } } } } }", imdbId];
-    imdbGQL(q, ^(NSDictionary *data) {
-        NSArray *edges = [data[@"title"][@"credits"][@"edges"] isKindOfClass:NSArray.class] ? data[@"title"][@"credits"][@"edges"] : nil;
++ (void)cast:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *))done { [MNAPI.shared cast:jwid done:done]; }
++ (void)findPerson:(NSString *)name done:(void (^)(NSString *nm, NSString *photo))done { [MNAPI.shared findPerson:name done:done]; }
+// أعمال الممثل بتقييمات آي إم دي بي
++ (void)filmography:(NSString *)pid done:(void (^)(NSArray<NSDictionary *> *, NSString *))done {
+    [MNAPI.shared person:pid done:^(NSArray<MNTitle *> *titles, NSString *err) {
+        if (!titles) { done(nil, err); return; }
         NSMutableArray *out = [NSMutableArray array];
-        for (NSDictionary *e in edges) {
-            NSDictionary *n = [e isKindOfClass:NSDictionary.class] ? e[@"node"] : nil;
-            NSDictionary *nm = [n[@"name"] isKindOfClass:NSDictionary.class] ? n[@"name"] : nil;
-            if (!SS(nm[@"id"])) continue;
-            NSMutableDictionary *p = [NSMutableDictionary dictionary];
-            p[@"id"] = nm[@"id"]; p[@"name"] = SS(nm[@"nameText"][@"text"]) ?: @"";
-            if (SS(nm[@"primaryImage"][@"url"])) p[@"photo"] = imdbImg(nm[@"primaryImage"][@"url"], 240);
-            NSArray *ch = [n[@"characters"] isKindOfClass:NSArray.class] ? n[@"characters"] : @[];
-            if ([ch.firstObject isKindOfClass:NSDictionary.class] && SS(ch.firstObject[@"name"])) p[@"role"] = ch.firstObject[@"name"];
-            [out addObject:p];
-        }
-        if (out.count) { done(out); return; }
-        // بديل: أسماء الممثلين من مصدر ثانٍ
-        getJSON([NSString stringWithFormat:@"https://v3-cinemeta.strem.io/meta/movie/%@.json", imdbId], ^(id j) {
-            NSArray *cast = [j[@"meta"][@"cast"] isKindOfClass:NSArray.class] ? j[@"meta"][@"cast"] : nil;
-            void (^fin)(NSArray *) = ^(NSArray *names) {
-                NSMutableArray *o = [NSMutableArray array];
-                for (NSString *n in names) if ([n isKindOfClass:NSString.class]) [o addObject:@{@"name": n}];
-                done(o);
-            };
-            if (cast.count) { fin(cast); return; }
-            getJSON([NSString stringWithFormat:@"https://v3-cinemeta.strem.io/meta/series/%@.json", imdbId], ^(id j2) {
-                fin([j2[@"meta"][@"cast"] isKindOfClass:NSArray.class] ? j2[@"meta"][@"cast"] : @[]);
-            });
-        });
-    });
-}
-
-// معرّف الممثل وصورته من اسمه
-+ (void)findPerson:(NSString *)name done:(void (^)(NSString *nm, NSString *photo))done {
-    NSString *clean = [[name.lowercaseString componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet] componentsJoinedByString:@"_"];
-    NSString *first = clean.length ? [clean substringToIndex:1] : @"a";
-    getJSON([NSString stringWithFormat:@"https://v3.sg.media-imdb.com/suggestion/%@/%@.json", first, [clean stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]], ^(id j) {
-        for (NSDictionary *d in ([j[@"d"] isKindOfClass:NSArray.class] ? j[@"d"] : @[])) {
-            if ([d isKindOfClass:NSDictionary.class] && [SS(d[@"id"]) hasPrefix:@"nm"]) { done(d[@"id"], imdbImg(SS(d[@"i"][@"imageUrl"]), 300)); return; }
-        }
-        done(nil, nil);
-    });
-}
-
-+ (void)filmography:(NSString *)nm done:(void (^)(NSArray<NSDictionary *> *, NSString *))done {
-    NSString *q = [NSString stringWithFormat:@"{ name(id: \"%@\") { credits(first: 250, filter: {categories: [\"actor\", \"actress\"]}) { edges { node { title { id titleText { text } releaseYear { year } ratingsSummary { aggregateRating voteCount } primaryImage { url } titleType { id } } } } } } }", nm];
-    imdbGQL(q, ^(NSDictionary *data) {
-        NSArray *edges = [data[@"name"][@"credits"][@"edges"] isKindOfClass:NSArray.class] ? data[@"name"][@"credits"][@"edges"] : nil;
-        if (!edges) { done(nil, @"تعذّر تحميل أعمال الممثل الآن."); return; }
-        NSMutableArray *out = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set];
-        NSSet *ok = [NSSet setWithArray:@[@"movie", @"tvSeries", @"tvMiniSeries", @"tvMovie"]];
-        for (NSDictionary *e in edges) {
-            NSDictionary *t = [e isKindOfClass:NSDictionary.class] && [e[@"node"] isKindOfClass:NSDictionary.class] ? e[@"node"][@"title"] : nil;
-            if (![t isKindOfClass:NSDictionary.class] || !SS(t[@"id"]) || [seen containsObject:t[@"id"]]) continue;
-            NSString *type = SS(t[@"titleType"][@"id"]);
-            if (type && ![ok containsObject:type]) continue;
-            [seen addObject:t[@"id"]];
+        for (MNTitle *t in titles) {
             NSMutableDictionary *m = [NSMutableDictionary dictionary];
-            m[@"imdb"] = t[@"id"]; m[@"title"] = SS(t[@"titleText"][@"text"]) ?: @"";
-            m[@"year"] = @([t[@"releaseYear"][@"year"] integerValue]);
-            NSDictionary *rs = [t[@"ratingsSummary"] isKindOfClass:NSDictionary.class] ? t[@"ratingsSummary"] : @{};
-            m[@"rating"] = @([rs[@"aggregateRating"] doubleValue]); m[@"votes"] = @([rs[@"voteCount"] integerValue]);
-            if (SS(t[@"primaryImage"][@"url"])) m[@"poster"] = imdbImg(t[@"primaryImage"][@"url"], 400);
-            m[@"show"] = @([type hasPrefix:@"tvS"] || [type isEqualToString:@"tvMiniSeries"]);
+            m[@"tmdb"] = t.jwid; m[@"title"] = t.title ?: @""; m[@"year"] = @(t.year);
+            m[@"rating"] = @(t.imdb); m[@"votes"] = @(t.votes); m[@"show"] = @(t.isShow);
+            if (t.poster) m[@"poster"] = t.poster;
+            if (t.imdbId) m[@"imdb"] = t.imdbId;
             [out addObject:m];
         }
         done(out, nil);
-    });
-}
-
-+ (void)trailer:(MNTitle *)t done:(void (^)(NSString *))done {
-    NSString *search = [NSString stringWithFormat:@"https://www.youtube.com/results?search_query=%@", [[NSString stringWithFormat:@"%@ %ld official trailer", t.title, (long)t.year] stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet]];
-    if (!t.imdbId) { done(search); return; }
-    getJSON([NSString stringWithFormat:@"https://v3-cinemeta.strem.io/meta/%@/%@.json", t.isShow ? @"series" : @"movie", t.imdbId], ^(id j) {
-        NSArray *tr = [j[@"meta"][@"trailers"] isKindOfClass:NSArray.class] ? j[@"meta"][@"trailers"] : @[];
-        for (NSDictionary *x in tr) if ([x isKindOfClass:NSDictionary.class] && SS(x[@"source"])) { done([@"https://www.youtube.com/watch?v=" stringByAppendingString:x[@"source"]]); return; }
-        done(search);
-    });
-}
-
-// عمل من آي إم دي بي ← نفس العمل في مصدر المنصات
-+ (void)resolve:(MNTitle *)t done:(void (^)(MNTitle *found))done {
-    MNQuery *q = [MNQuery new];
-    q.search = t.title; q.allPlatforms = YES; q.type = t.isShow ? 2 : 1;
-    [MNAPI.shared titles:q offset:0 count:12 done:^(NSArray<MNTitle *> *items, NSString *err) {
-        MNTitle *hit = nil;
-        NSString *want = [t.jwid hasPrefix:@"imdb:"] ? [t.jwid substringFromIndex:5] : t.imdbId;
-        for (MNTitle *x in items) if (want && [x.imdbId isEqualToString:want]) { hit = x; break; }
-        if (!hit) for (MNTitle *x in items) if (t.year && labs(x.year - t.year) <= 1 && [x.title.lowercaseString isEqualToString:t.title.lowercaseString]) { hit = x; break; }
-        done(hit);
     }];
+}
++ (void)trailer:(MNTitle *)t done:(void (^)(NSString *))done { [MNAPI.shared trailer:t done:done]; }
+// عمل برقم آي إم دي بي أو برقم قديم ← نفس العمل في القاعدة الرسمية
++ (void)resolve:(MNTitle *)t done:(void (^)(MNTitle *found))done {
+    NSString *want = [t.jwid hasPrefix:@"imdb:"] ? [t.jwid substringFromIndex:5] : t.imdbId;
+    void (^bySearch)(void) = ^{
+        MNQuery *q = [MNQuery new];
+        q.search = t.title; q.allPlatforms = YES; q.type = t.isShow ? 2 : 1;
+        [MNAPI.shared titles:q offset:0 count:12 done:^(NSArray<MNTitle *> *items, NSString *err) {
+            MNTitle *hit = nil;
+            for (MNTitle *x in items) if (want && [x.imdbId isEqualToString:want]) { hit = x; break; }
+            if (!hit) for (MNTitle *x in items) if ((!t.year || labs(x.year - t.year) <= 1) && [x.title.lowercaseString isEqualToString:t.title.lowercaseString]) { hit = x; break; }
+            done(hit);
+        }];
+    };
+    if (want) [MNAPI.shared findIMDb:want kind:t.isShow ? @"tv" : @"movie" done:^(MNTitle *x) { if (x) done(x); else bySearch(); }];
+    else bySearch();
 }
 + (void)openIMDbTitle:(NSDictionary *)item from:(UIViewController *)vc {
     MNTitle *t = [MNTitle new];
-    t.jwid = [@"imdb:" stringByAppendingString:item[@"imdb"]]; t.imdbId = item[@"imdb"]; t.title = item[@"title"]; t.year = [item[@"year"] integerValue];
+    t.jwid = item[@"tmdb"] ?: [@"imdb:" stringByAppendingString:item[@"imdb"] ?: @""];
+    t.imdbId = item[@"imdb"]; t.title = item[@"title"]; t.year = [item[@"year"] integerValue];
     t.kind = [item[@"show"] boolValue] ? @"SHOW" : @"MOVIE"; t.poster = item[@"poster"]; t.imdb = [item[@"rating"] doubleValue];
     [vc.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:t] animated:YES];
 }
@@ -234,7 +140,7 @@ static void getJSON(NSString *url, void (^done)(id j)) {
     NSMutableArray *items = [NSMutableArray array];
     for (NSDictionary *d in f) {
         MNTitle *t = [MNTitle new];
-        t.jwid = [@"imdb:" stringByAppendingString:d[@"imdb"]]; t.imdbId = d[@"imdb"]; t.title = d[@"title"]; t.year = [d[@"year"] integerValue];
+        t.jwid = d[@"tmdb"]; t.imdbId = d[@"imdb"]; t.title = d[@"title"]; t.year = [d[@"year"] integerValue];
         t.kind = [d[@"show"] boolValue] ? @"SHOW" : @"MOVIE"; t.poster = d[@"poster"]; t.imdb = [d[@"rating"] doubleValue]; t.votes = [d[@"votes"] integerValue];
         if (t.year > [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date] || !t.year) t.note = t.year ? [NSString stringWithFormat:@"%ld · قادم", (long)t.year] : @"قادم";
         [items addObject:t];
@@ -244,7 +150,7 @@ static void getJSON(NSString *url, void (^done)(id j)) {
     [self.grid setItems:items];
 }
 - (void)openIMDb {
-    MNOpenURL(self.nm ? [NSString stringWithFormat:@"https://www.imdb.com/name/%@/", self.nm] : [@"https://www.imdb.com/find/?q=" stringByAppendingString:[self.name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet]]);
+    MNOpenURL([@"https://www.imdb.com/find/?s=nm&q=" stringByAppendingString:[self.name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet]]);
 }
 @end
 

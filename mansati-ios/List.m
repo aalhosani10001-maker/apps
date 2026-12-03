@@ -98,6 +98,7 @@
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"c"];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reloadPk) name:MNPlatformsChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:MNCloudChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:MNRatingsReady object:nil];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"ترتيب" style:UIBarButtonItemStylePlain target:self action:@selector(toggleEdit)];
     [self reloadPk];
     if (!MNAPI.shared.allPackages.count) [MNAPI.shared loadPackages:^(NSString *e) { [self reloadPk]; }];
@@ -132,6 +133,12 @@
         NSDate *d = MNStore.shared.lastBackup;
         NSString *last = d ? [NSString stringWithFormat:@"آخر نسخة: %@.", [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle]] : @"";
         return [NSString stringWithFormat:@"اختر مجلداً في آي كلاود درايف أو «ملفاتي»، فيحفظ التطبيق نسخة من مفضّلتك وكل ما شاهدته تلقائياً بعد كل تغيير. وإذا حذفت التطبيق أو ثبّت نسخة جديدة، استرجعها من «استرجاع من نسخة». %@", last];
+    }
+    if (s == 4) {
+        NSDateFormatter *f = [NSDateFormatter new];
+        f.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
+        NSDate *r = MNRatings.ready ? MNRatings.updated : nil;
+        return [NSString stringWithFormat:@"البيانات من قاعدة بيانات الأفلام الرسمية، والتقييمات من ملف آي إم دي بي الرسمي الذي يتحدّث يومياً. %@", r ? [NSString stringWithFormat:@"آخر تحديث للتقييمات: %@.", [f stringFromDate:r]] : @"جاري تحميل التقييمات لأول مرة…"];
     }
     return nil;
 }

@@ -107,6 +107,8 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(start) name:MNPlatformsChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewChanged) name:MNViewChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listChanged) name:MNListChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(loadRows) name:MNRatingsReady object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(enriched) name:MNTitlesEnriched object:nil];
     [self start];
 }
 - (void)viewDidLayoutSubviews {
@@ -128,7 +130,7 @@
     [self.tv setContentOffset:CGPointZero animated:NO];
 }
 - (void)goSearch { self.tabBarController.selectedIndex = 1; }
-- (void)pull:(UIRefreshControl *)rc { self.errorView.hidden = YES; [MNAPI.shared refreshShows:NO done:nil]; [self loadRowsMaxAge:0]; [rc endRefreshing]; }
+- (void)pull:(UIRefreshControl *)rc { self.errorView.hidden = YES; [MNAPI.shared forceFresh]; [MNAPI.shared refreshShows:NO done:nil]; [self loadRows]; [rc endRefreshing]; }
 - (void)listChanged {
     [self buildRows];
     [self.tv reloadData];
@@ -136,6 +138,16 @@
 
 - (void)start {
     self.errorView.hidden = YES;
+    // أول تشغيل بعد التحديث: ننقل قائمتك للمصدر الرسمي قبل تحميل الصفوف
+    if ([MNMigrate needed]) {
+        [self.spin startAnimating];
+        [MNMigrate runIfNeeded:^(BOOL changed) {
+            [self.spin stopAnimating];
+            if (changed || ![MNMigrate needed]) { [self start]; return; }
+            self.errorLabel.text = @"تعذّر الاتصال بالمصدر لتحديث قائمتك. تأكد من الإنترنت ثم اضغط «إعادة المحاولة»."; self.errorView.hidden = NO;
+        }];
+        return;
+    }
     [MNAPI.shared refreshShows:NO done:nil];
     if (!MNAPI.shared.allPackages.count) {
         [self.spin startAnimating];
@@ -223,35 +235,29 @@
     self.rows = rows;
 }
 
-- (void)loadRows { [self loadRowsMaxAge:3 * 3600]; }
-// الصفوف كلها تُجلب في طلبين أو ثلاثة فقط، وتظهر فوراً من آخر نسخة محفوظة، وتتجدد كل ٣ ساعات (أو بالسحب للأسفل)
-- (void)loadRowsMaxAge:(double)maxAge {
+- (void)loadRows {
     self.generation++;
     NSInteger gen = self.generation;
     [self.results removeAllObjects]; [self.errors removeAllObjects];
     [self buildRows];
     [self.tv reloadData];
-    NSMutableArray *qrows = [NSMutableArray array], *qs = [NSMutableArray array];
-    for (NSDictionary *r in self.rows) if (r[@"query"]) { [qrows addObject:r]; [qs addObject:r[@"query"]]; }
     __weak typeof(self) w = self;
-    void (^apply)(NSDictionary *, NSArray *, NSString *) = ^(NSDictionary *r, NSArray *items, NSString *err) {
-        typeof(self) s = w; if (!s || gen != s.generation) return;
-        if (!items && s.results[r[@"key"]]) return;   // عندنا نسخة معروضة: نبقيها بدل رسالة خطأ
+    // كل صف يظهر فوراً من المحفوظ، ويتحدث من المصدر الرسمي عند الحاجة
+    for (NSDictionary *r in self.rows) {
         MNQuery *q = r[@"query"];
-        if (items && r[@"exclude"]) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"jwid != %@", r[@"exclude"]]];
-        if (items && q.matchAll && q.genres.count > 1) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { for (NSString *g in q.genres) if (![t.genres containsObject:g]) return NO; return YES; }]];
-        if (items) { s.results[r[@"key"]] = items; [s.errors removeObjectForKey:r[@"key"]]; } else s.errors[r[@"key"]] = err ?: @"تعذّر التحميل";
-        NSUInteger i = [s.rows indexOfObject:r];
-        if (i != NSNotFound) [s.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
-        BOOL allFailed = s.errors.count && !s.results.count && s.errors.count + s.results.count >= [s queryRowCount];
-        if (allFailed && ![s.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"local != nil"]].count) { s.errorLabel.text = err; s.errorView.hidden = NO; }
-    };
-    [MNAPI.shared peekRows:qs count:20 each:^(NSUInteger idx, NSArray<MNTitle *> *items) { apply(qrows[idx], items, nil); }];
-    [MNAPI.shared cancelTag:@"home"];
-    MNAPI.shared.queueTag = @"home";
-    [MNAPI.shared rows:qs count:20 maxAge:maxAge each:^(NSUInteger idx, NSArray<MNTitle *> *items, NSString *err) { apply(qrows[idx], items, err); }];
-    MNAPI.shared.queueTag = nil;
+        if (!q) continue;
+        [MNAPI.shared titles:q offset:0 count:20 done:^(NSArray<MNTitle *> *items, NSString *err) {
+            typeof(self) s = w; if (!s || gen != s.generation) return;
+            if (items && r[@"exclude"]) items = [items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"jwid != %@", r[@"exclude"]]];
+            if (items) s.results[r[@"key"]] = items; else s.errors[r[@"key"]] = err ?: @"تعذّر التحميل";
+            NSUInteger i = [s.rows indexOfObject:r];
+            if (i != NSNotFound) [s.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
+            BOOL allFailed = s.errors.count && !s.results.count && s.errors.count + s.results.count >= [s queryRowCount];
+            if (allFailed && ![s.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"local != nil"]].count) { s.errorLabel.text = err; s.errorView.hidden = NO; }
+        }];
+    }
 }
+- (void)enriched { for (UITableViewCell *c in self.tv.visibleCells) if ([c isKindOfClass:MNRowCell.class]) [((MNRowCell *)c).cv reloadData]; }
 - (NSInteger)queryRowCount { NSInteger n = 0; for (NSDictionary *r in self.rows) if (r[@"query"]) n++; return n; }
 
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.rows.count; }
