@@ -6,7 +6,7 @@ SHOTS="$ROOT/dist/shots"; mkdir -p "$SHOTS"
 LOG="$ROOT/dist/$APP-shots.log"
 xcodebuild -project Laqta.xcodeproj -scheme Laqta-iOS -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-  CODE_SIGNING_ALLOWED=NO build > "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | head; exit 1; }
+  CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O build > "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | head; exit 1; }
 UDID=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=json.load(sys.stdin)['devices']
@@ -39,6 +39,12 @@ shot 6-color -demoColor
 shot 6b-frame -demoFrame
 shot 6c-textsheet -demoTextSheet
 shot 6d-ai -demoAI
+shot 6e-music -demoMusic
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoMusic -demoMusicRun; sleep 25
+xcrun simctl io "$UDID" screenshot "$SHOTS/6f-music-done.png"; xcrun simctl terminate "$UDID" $BID
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoMusicRender
+for i in $(seq 1 60); do [ -f "$DATA/Documents/music-done.txt" ] && break; sleep 5; done
+cp "$DATA/Documents/"music-* "$SHOTS/" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

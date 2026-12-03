@@ -10,7 +10,7 @@ struct EditorView: View {
     private var store: ProjectStore { m.store }
 
     enum SheetKind: Identifiable, Equatable {
-        case speed, volume, aspect, export, color, transform, voice, ai
+        case speed, volume, aspect, export, color, transform, voice, ai, music
         case transition(Int), text(UUID), audio(UUID), sticker(UUID)
         var id: String {
             switch self {
@@ -22,6 +22,7 @@ struct EditorView: View {
             case .transform: return "transform"
             case .voice: return "voice"
             case .ai: return "ai"
+            case .music: return "music"
             case .sticker(let u): return "st\(u)"
             case .transition(let i): return "tr\(i)"
             case .text(let u): return "tx\(u)"
@@ -75,6 +76,7 @@ struct EditorView: View {
                 case .sticker(let id): StickerSheet(m: m, id: id).presentationDetents([.height(330)])
                 case .transform: TransformSheet(m: m).presentationDetents([.height(380)])
                 case .ai: AISheet(m: m).presentationDetents([.medium, .large])
+                case .music: MusicSheet(m: m).presentationDetents([.height(440), .large])
                 case .voice: VoiceSheet(m: m).presentationDetents([.height(340)]).interactiveDismissDisabled()
                 case .export: ExportView(project: m.project).environmentObject(store)
                 }
@@ -103,6 +105,7 @@ struct EditorView: View {
             Button("إلغاء", role: .cancel) {}
         }
         .confirmationDialog("إضافة موسيقى أو صوت", isPresented: $showMusicChoice) {
+            Button("ألّف موسيقى جديدة (مجاناً)") { m.pause(); sheet = .music }
             Button("ملف صوتي من الملفات") { importMode = .audio; showFiles = true }
             Button("صوت فيديو من الصور") { importMode = .audio; showPicker = true }
             Button("إلغاء", role: .cancel) {}
@@ -387,6 +390,10 @@ struct EditorView: View {
             m.scrub(to: 1.0)
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .color }
         }
+        if args.contains("-demoMusic") {
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .music }
+        }
+        if args.contains("-demoMusicRender") { MusicDemo.renderAll() }
         if args.contains("-demoExport") {
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .export }
         }
