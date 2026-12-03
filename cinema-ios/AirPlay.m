@@ -52,16 +52,31 @@ static int cnWritePacket(void *opaque, const uint8_t *buf, int size) {
     if (!d.length) return YES;
     if (!self.initDone) {
         const uint8_t *b = d.bytes; NSUInteger off = 0, cut = NSNotFound;
+        NSMutableString *boxes = [NSMutableString string];
         while (off + 8 <= d.length) {
             uint32_t sz = (uint32_t)b[off] << 24 | (uint32_t)b[off + 1] << 16 | (uint32_t)b[off + 2] << 8 | b[off + 3];
+            [boxes appendFormat:@"%.4s(%u) ", (const char *)(b + off + 4), sz];
             if (!memcmp(b + off + 4, "moof", 4) || !memcmp(b + off + 4, "styp", 4)) { cut = off; break; }
             if (sz < 8) break;
             off += sz;
         }
-        if (cut == NSNotFound || cut == 0) { [self fail:L(@"تعذّر تجهيز بداية البث.")]; return NO; }
-        [[d subdataWithRange:NSMakeRange(0, cut)] writeToFile:[self.dir stringByAppendingPathComponent:@"init.mp4"] atomically:YES];
-        d = [d subdataWithRange:NSMakeRange(cut, d.length - cut)];
-        self.initDone = YES;
+        CNLog(@"first flush %lu bytes: %@", (unsigned long)d.length, boxes);
+        if (cut == 0) { [self fail:L(@"تعذّر تجهيز بداية البث.")]; return NO; }
+        if (cut == NSNotFound) {
+            // مع تأخير جزء التعريف: أول قفل يكتب التعريف فقط، والعينات تُكتب في القفل التالي
+            [d writeToFile:[self.dir stringByAppendingPathComponent:@"init.mp4"] atomically:YES];
+            self.initDone = YES;
+            CNLog(@"init %lu bytes, flushing first fragment", (unsigned long)d.length);
+            if (av_write_frame(oc, NULL) < 0) { [self fail:L(@"توقف تجهيز البث بسبب خطأ في الملف.")]; return NO; }
+            avio_flush(oc->pb);
+            d = [out copy];
+            out.length = 0;
+            if (!d.length) { [self fail:L(@"تعذّر تجهيز بداية البث.")]; return NO; }
+        } else {
+            [[d subdataWithRange:NSMakeRange(0, cut)] writeToFile:[self.dir stringByAppendingPathComponent:@"init.mp4"] atomically:YES];
+            d = [d subdataWithRange:NSMakeRange(cut, d.length - cut)];
+            self.initDone = YES;
+        }
     }
     NSString *name = [NSString stringWithFormat:@"s%lu.m4s", (unsigned long)self.segs.count];
     [d writeToFile:[self.dir stringByAppendingPathComponent:name] atomically:YES];
