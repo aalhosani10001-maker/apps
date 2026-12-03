@@ -4,21 +4,21 @@ import VideoToolbox
 /// رفع دقة الفيديو بالذكاء الاصطناعي المدمج في أبل (يحتاج نظام 26 أو أحدث)
 enum VideoEnhancer {
     static var isSupported: Bool {
-        #if compiler(>=6.2)
+        #if compiler(>=6.2) && !targetEnvironment(simulator)
         if #available(iOS 26, macOS 26, *) { return VTSuperResolutionScalerConfiguration.isSupported }
         #endif
         return false
     }
 
     static func upscale(_ src: URL, progress: @escaping (Double) -> Void) async throws -> URL {
-        #if compiler(>=6.2)
+        #if compiler(>=6.2) && !targetEnvironment(simulator)
         if #available(iOS 26, macOS 26, *) { return try await SuperRes.run(src, progress) }
         #endif
         throw NSError(domain: "laqta", code: 50, userInfo: [NSLocalizedDescriptionKey: "رفع الدقة يحتاج نظام 26 أو أحدث"])
     }
 }
 
-#if compiler(>=6.2)
+#if compiler(>=6.2) && !targetEnvironment(simulator)
 @available(iOS 26, macOS 26, *)
 private enum SuperRes {
     static func fail(_ s: String) -> NSError { NSError(domain: "laqta", code: 51, userInfo: [NSLocalizedDescriptionKey: s]) }
