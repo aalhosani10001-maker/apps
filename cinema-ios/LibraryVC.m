@@ -1,12 +1,6 @@
 #import "CN.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-@interface CNPosterCell : UICollectionViewCell
-@property (nonatomic, strong) UIImageView *img;
-@property (nonatomic, strong) UILabel *title, *sub, *fallback;
-@property (nonatomic, strong) UIProgressView *bar;
-@property (nonatomic, copy) NSString *posterPath;
-@end
 
 @implementation CNPosterCell
 - (instancetype)initWithFrame:(CGRect)f {
@@ -51,6 +45,7 @@
 }
 - (void)setItem:(CNItem *)it {
     NSDictionary *m = it.meta;
+    self.img.contentMode = UIViewContentModeScaleAspectFill;
     self.title.text = it.displayTitle;
     self.sub.text = it.subtitleLine.length ? it.subtitleLine : CNSize(it.size);
     double d = it.duration, p = it.resume;
@@ -68,11 +63,34 @@
         }];
     }
 }
+// فيديو خاص: اسم الملف وصورة من داخل الفيديو، بدون أي معلومات من الإنترنت
+- (void)setPrivateItem:(CNItem *)it {
+    self.title.text = it.name.stringByDeletingPathExtension;
+    self.sub.text = CNSize(it.size);
+    double d = it.duration, p = it.resume;
+    self.bar.hidden = !(d > 0 && p > 5);
+    self.bar.progress = d > 0 ? p / d : 0;
+    self.img.image = nil; self.img.contentMode = UIViewContentModeScaleAspectFill;
+    self.fallback.text = @"🎬"; self.fallback.hidden = NO;
+    NSString *k = it.key; self.posterPath = k;
+    CNThumb(it, ^(UIImage *img) {
+        if (![self.posterPath isEqualToString:k] || !img) return;
+        self.img.image = img; self.fallback.hidden = YES;
+    });
+}
+- (void)setTitle:(NSString *)t sub:(NSString *)sub symbol:(NSString *)symbol {
+    self.title.text = t; self.sub.text = sub;
+    self.bar.hidden = YES; self.fallback.hidden = YES; self.posterPath = nil;
+    self.img.contentMode = UIViewContentModeCenter;
+    self.img.tintColor = CNAccent;
+    self.img.image = [UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:44 weight:UIImageSymbolWeightRegular]];
+}
 @end
 
 @interface CNLibraryVC () <UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDelegateFlowLayout, UIDocumentPickerDelegate, UISearchResultsUpdating>
 @property (nonatomic, strong) UICollectionView *cv;
-@property (nonatomic, strong) NSArray<CNItem *> *shown;
+@property (nonatomic, strong) NSArray *shown;      // أفلام، أو مسلسلات [{title, items}]، أو مجلدات
+@property (nonatomic, strong) UISegmentedControl *seg;
 @property (nonatomic, strong) UILabel *empty;
 @property (nonatomic, strong) UISearchController *search;
 @property (nonatomic) BOOL copyImport;
@@ -94,8 +112,18 @@
     [self.cv registerClass:CNPosterCell.class forCellWithReuseIdentifier:@"c"];
     self.cv.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.cv];
+    self.seg = [[UISegmentedControl alloc] initWithItems:@[L(@"أفلام"), L(@"مسلسلات"), L(@"فيديوهاتي")]];
+    self.seg.selectedSegmentIndex = MIN(2, MAX(0, [[CNStore.shared setting:@"tab"] integerValue]));
+    self.seg.selectedSegmentTintColor = CNAccent;
+    [self.seg setTitleTextAttributes:@{NSForegroundColorAttributeName: UIColor.whiteColor} forState:UIControlStateSelected];
+    [self.seg addTarget:self action:@selector(tabChanged) forControlEvents:UIControlEventValueChanged];
+    self.seg.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.seg];
     [NSLayoutConstraint activateConstraints:@[
-        [self.cv.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.seg.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:6],
+        [self.seg.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:16],
+        [self.seg.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
+        [self.cv.topAnchor constraintEqualToAnchor:self.seg.bottomAnchor constant:8],
         [self.cv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [self.cv.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:16],
         [self.cv.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
@@ -135,15 +163,34 @@
 
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self refresh]; }
 
+- (void)tabChanged { [CNStore.shared setSetting:[NSString stringWithFormat:@"%ld", (long)self.seg.selectedSegmentIndex] key:@"tab"]; [self refresh]; }
+
+- (BOOL)isEpisode:(CNItem *)i { NSDictionary *m = i.meta; return m[@"season"] != nil || [m[@"type"] isEqualToString:@"tv"]; }
+
 - (void)refresh {
     NSString *q = self.search.searchBar.text.lowercaseString;
+    NSInteger tab = self.seg.selectedSegmentIndex;
     NSMutableArray *a = [NSMutableArray array];
+    NSMutableDictionary *shows = [NSMutableDictionary dictionary];
+    NSMutableArray *showOrder = [NSMutableArray array];
+    NSUInteger libCount = 0;
     for (CNItem *i in CNStore.shared.items) {
+        if ([CNStore.shared folderOf:i]) continue;   // الفيديوهات الخاصة لا تظهر في المكتبة ولا في البحث
+        libCount++;
         if (q.length && ![i.displayTitle.lowercaseString containsString:q] && ![i.name.lowercaseString containsString:q] && ![[i.meta[@"original"] lowercaseString] containsString:q]) continue;
-        [a addObject:i];
+        BOOL ep = [self isEpisode:i];
+        if (tab == 0 && !ep) [a addObject:i];
+        if (tab == 1 && ep) {
+            NSString *k = i.meta[@"imdb"] ?: i.meta[@"title"] ?: i.name;
+            if (!shows[k]) { shows[k] = [NSMutableArray array]; [showOrder addObject:k]; }
+            [shows[k] addObject:i];
+        }
     }
+    if (tab == 1) for (NSString *k in showOrder) [a addObject:@{@"title": [[shows[k] firstObject] meta][@"title"] ?: k, @"items": shows[k]}];
+    if (tab == 2) { [a addObjectsFromArray:CNStore.shared.folders]; [a addObject:@{@"new": @YES}]; }
     self.shown = a;
-    self.empty.hidden = CNStore.shared.items.count > 0;
+    self.empty.hidden = tab == 2 || a.count > 0;
+    self.empty.text = libCount == 0 ? L(@"لا توجد أفلام بعد.\\n\\nاضغط ＋ لإضافة أفلام من تطبيق الملفات،\\nأو انسخ أفلامك إلى مجلد «سينما» في تطبيق الملفات،\\nأو شارك أي فيلم من تطبيق آخر واختر «سينما».") : (tab == 1 ? L(@"لا توجد مسلسلات.\\nالحلقات تظهر هنا تلقائياً عندما يتعرف التطبيق عليها.") : L(@"لا توجد نتائج."));
     [self.cv reloadData];
 }
 
@@ -151,7 +198,7 @@
 
 - (void)pull:(UIRefreshControl *)rc {
     [CNStore.shared reload];
-    for (CNItem *i in CNStore.shared.items) if (!i.meta) [CNMeta.shared identify:i force:YES completion:nil];
+    for (CNItem *i in CNStore.shared.items) if (!i.meta && ![CNStore.shared folderOf:i]) [CNMeta.shared identify:i force:YES completion:nil];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [rc endRefreshing]; });
 }
 
@@ -172,26 +219,120 @@
 - (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)s { return self.shown.count; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {
     CNPosterCell *c = [cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip];
-    [c setItem:self.shown[ip.item]];
+    id x = self.shown[ip.item];
+    if ([x isKindOfClass:CNItem.class]) { [c setItem:x]; return c; }
+    NSDictionary *d = x;
+    if (d[@"items"]) {   // مسلسل: ملصق أول حلقة، والاسم، وعدد الحلقات
+        [c setItem:[d[@"items"] firstObject]];
+        c.title.text = d[@"title"];
+        c.sub.text = [NSString stringWithFormat:L(@"%ld حلقات"), (long)[d[@"items"] count]];
+        c.bar.hidden = YES;
+    } else if (d[@"new"]) {
+        [c setTitle:L(@"مجلد جديد") sub:L(@"للفيديوهات الخاصة") symbol:@"folder.badge.plus"];
+    } else {
+        NSUInteger n = [CNStore.shared itemsInFolder:d[@"id"]].count;
+        BOOL locked = [d[@"locked"] boolValue];
+        [c setTitle:d[@"name"] sub:[NSString stringWithFormat:L(@"%lu فيديو"), (unsigned long)n] symbol:locked ? @"lock.fill" : @"folder.fill"];
+    }
     return c;
 }
+
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip {
-    [self.navigationController pushViewController:[[CNDetailVC alloc] initWithItem:self.shown[ip.item]] animated:YES];
+    id x = self.shown[ip.item];
+    if ([x isKindOfClass:CNItem.class]) { [self.navigationController pushViewController:[[CNDetailVC alloc] initWithItem:x] animated:YES]; return; }
+    NSDictionary *d = x;
+    if (d[@"items"]) { [self.navigationController pushViewController:[[CNShowVC alloc] initWithTitle:d[@"title"] items:d[@"items"]] animated:YES]; return; }
+    if (d[@"new"]) { [self newFolderThen:nil]; return; }
+    [self openFolder:d[@"id"]];
+}
+
+- (void)openFolder:(NSString *)fid {
+    NSDictionary *f = [CNStore.shared folderWithID:fid];
+    if (!f) return;
+    if (![f[@"locked"] boolValue]) { [self.navigationController pushViewController:[[CNFolderVC alloc] initWithFolder:fid] animated:YES]; return; }
+    CNUnlock([NSString stringWithFormat:L(@"فتح المجلد «%@»"), f[@"name"]], ^(BOOL ok, NSString *err) {
+        if (ok) [self.navigationController pushViewController:[[CNFolderVC alloc] initWithFolder:fid] animated:YES];
+        else if (err) [self presentViewController:CNAlert(L(@"المجلد مقفل"), err) animated:YES completion:nil];
+    });
+}
+
+- (void)newFolderThen:(void (^)(NSString *fid))done {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"مجلد جديد") message:L(@"الفيديوهات داخل المجلدات خاصة: لا تظهر في المكتبة ولا في تطبيق الملفات، ويمكن قفل المجلد بالوجه أو رمز الجهاز.") preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.placeholder = L(@"اسم المجلد"); }];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إنشاء") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        NSString *fid = [CNStore.shared addFolder:a.textFields.firstObject.text];
+        [self refresh];
+        if (done) done(fid);
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)folderOptions:(NSDictionary *)f {
+    NSString *fid = f[@"id"];
+    BOOL locked = [f[@"locked"] boolValue];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:f[@"name"] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:locked ? L(@"إلغاء القفل") : L(@"قفل بالوجه أو رمز الجهاز") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        CNUnlock(locked ? L(@"إلغاء قفل المجلد") : L(@"قفل المجلد"), ^(BOOL ok, NSString *err) {
+            if (ok) [CNStore.shared updateFolder:fid name:nil locked:@(!locked)];
+            else if (err) [self presentViewController:CNAlert(nil, err) animated:YES completion:nil];
+        });
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إعادة التسمية") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        UIAlertController *r = [UIAlertController alertControllerWithTitle:L(@"إعادة التسمية") message:nil preferredStyle:UIAlertControllerStyleAlert];
+        [r addTextFieldWithConfigurationHandler:^(UITextField *t) { t.text = f[@"name"]; }];
+        [r addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+        [r addAction:[UIAlertAction actionWithTitle:L(@"حفظ") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [CNStore.shared updateFolder:fid name:r.textFields.firstObject.text locked:nil]; }]];
+        [self presentViewController:r animated:YES completion:nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"حذف المجلد (ترجع الفيديوهات للمكتبة)") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
+        void (^go)(void) = ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared removeFolder:fid]; }); };
+        if (!locked) { go(); return; }
+        CNUnlock(L(@"حذف المجلد"), ^(BOOL ok, NSString *err) { if (ok) go(); });
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.sourceView = self.view;
+    a.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+// نقل فيلم أو حلقة إلى مجلد خاص
+- (void)moveToFolder:(CNItem *)it {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"نقل إلى مجلد خاص") message:it.displayTitle preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSDictionary *f in CNStore.shared.folders) {
+        [a addAction:[UIAlertAction actionWithTitle:f[@"name"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:f[@"id"]]; });
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:L(@"مجلد جديد…") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [self newFolderThen:^(NSString *fid) { dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:fid]; }); }];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.sourceView = self.view;
+    a.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (UIContextMenuConfiguration *)collectionView:(UICollectionView *)cv contextMenuConfigurationForItemAtIndexPath:(NSIndexPath *)ip point:(CGPoint)p {
-    CNItem *it = self.shown[ip.item];
+    id x = self.shown[ip.item];
+    if (![x isKindOfClass:CNItem.class]) {
+        NSDictionary *d = x;
+        if (d[@"id"]) dispatch_async(dispatch_get_main_queue(), ^{ [self folderOptions:d]; });
+        return nil;
+    }
+    CNItem *it = x;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) {
         UIAction *play = [UIAction actionWithTitle:L(@"تشغيل") image:[UIImage systemImageNamed:@"play.fill"] identifier:nil handler:^(UIAction *_) {
             CNPlayerVC *pv = [[CNPlayerVC alloc] initWithItem:it fromStart:NO];
             pv.modalPresentationStyle = UIModalPresentationFullScreen;
             [self presentViewController:pv animated:YES completion:nil];
         }];
+        UIAction *move = [UIAction actionWithTitle:L(@"نقل إلى مجلد خاص") image:[UIImage systemImageNamed:@"lock.rectangle.stack"] identifier:nil handler:^(UIAction *_) { [self moveToFolder:it]; }];
         UIAction *del = [UIAction actionWithTitle:L(@"حذف من المكتبة") image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *_) {
-            [CNStore.shared removeItem:it deleteFile:it.path != nil];
+            [CNStore.shared removeItem:it deleteFile:it.path != nil || it.vault != nil];
         }];
         del.attributes = UIMenuElementAttributesDestructive;
-        return [UIMenu menuWithChildren:@[play, del]];
+        return [UIMenu menuWithChildren:@[play, move, del]];
     }];
 }
 

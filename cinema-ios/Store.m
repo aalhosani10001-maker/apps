@@ -12,6 +12,7 @@ static NSArray *videoExts(void) {
 - (NSURL *)openURL {
     if (self.remoteURL) return [NSURL URLWithString:self.remoteURL];
     if (self.path) return [NSURL fileURLWithPath:[CNDocs() stringByAppendingPathComponent:self.path]];
+    if (self.vault) return [NSURL fileURLWithPath:[CNVault() stringByAppendingPathComponent:self.vault]];
     if (self.bookmark) {
         BOOL stale = NO;
         NSURL *u = [NSURL URLByResolvingBookmarkData:self.bookmark options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:nil];
@@ -48,6 +49,7 @@ static NSArray *videoExts(void) {
 @property (nonatomic, strong) NSMutableDictionary *state;    // key -> dict
 @property (nonatomic, strong) NSMutableArray *externals;     // [{key,name,bookmark,added}] أو روابط
 @property (nonatomic, strong) NSMutableDictionary *settings;
+@property (nonatomic, strong) NSMutableArray *folderList;
 @end
 
 @implementation CNStore
@@ -63,6 +65,8 @@ static NSArray *videoExts(void) {
         for (NSString *k in d[@"state"]) self.state[k] = [d[@"state"][k] mutableCopy];
         self.externals = [d[@"externals"] mutableCopy] ?: [NSMutableArray array];
         self.settings = [d[@"settings"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        self.folderList = [NSMutableArray array];
+        for (NSDictionary *f in d[@"folders"]) [self.folderList addObject:[f mutableCopy]];
         self.items = @[];
     }
     return self;
@@ -70,7 +74,7 @@ static NSArray *videoExts(void) {
 
 - (void)save {
     @synchronized (self) {
-        NSDictionary *d = @{@"state": self.state, @"externals": self.externals, @"settings": self.settings};
+        NSDictionary *d = @{@"state": self.state, @"externals": self.externals, @"settings": self.settings, @"folders": self.folderList};
         [d writeToFile:self.statePath atomically:YES];
     }
 }
@@ -107,7 +111,7 @@ static NSArray *videoExts(void) {
     }
     for (NSDictionary *e in self.externals) {
         CNItem *i = [CNItem new];
-        i.key = e[@"key"]; i.name = e[@"name"]; i.bookmark = e[@"bookmark"]; i.remoteURL = e[@"url"];
+        i.key = e[@"key"]; i.name = e[@"name"]; i.bookmark = e[@"bookmark"]; i.remoteURL = e[@"url"]; i.vault = e[@"vault"];
         i.added = e[@"added"]; i.size = [e[@"size"] doubleValue];
         [out addObject:i];
     }
@@ -120,22 +124,34 @@ static NSArray *videoExts(void) {
     [CNMeta.shared identifyAll];
 }
 
-- (void)importURLs:(NSArray<NSURL *> *)urls copy:(BOOL)copy {
+- (void)importURLs:(NSArray<NSURL *> *)urls copy:(BOOL)copy { [self importURLs:urls copy:copy folder:nil]; }
+
+- (void)importURLs:(NSArray<NSURL *> *)urls copy:(BOOL)copy folder:(NSString *)fid {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         for (NSURL *u in urls) {
             BOOL scoped = [u startAccessingSecurityScopedResource];
             NSString *ext = u.pathExtension.lowercaseString;
             BOOL isSub = [@[@"srt", @"ass", @"ssa", @"vtt", @"sub"] containsObject:ext];
             if (copy || isSub || [u.path hasPrefix:CNDocs()]) {
-                if (![u.path hasPrefix:CNDocs()] || [u.path containsString:@"/Inbox/"]) {
-                    NSString *dest = [CNDocs() stringByAppendingPathComponent:u.lastPathComponent];
+                if (![u.path hasPrefix:CNDocs()] || [u.path containsString:@"/Inbox/"] || (fid && !isSub)) {
+                    // داخل مجلد خاص: الملف يذهب إلى الخزنة المخفية عن تطبيق الملفات
+                    NSString *base = (fid && !isSub) ? CNVault() : CNDocs();
+                    NSString *dest = [base stringByAppendingPathComponent:u.lastPathComponent];
                     int n = 2;
-                    while ([NSFileManager.defaultManager fileExistsAtPath:dest]) dest = [CNDocs() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %d.%@", u.lastPathComponent.stringByDeletingPathExtension, n++, ext]];
+                    while ([NSFileManager.defaultManager fileExistsAtPath:dest]) dest = [base stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %d.%@", u.lastPathComponent.stringByDeletingPathExtension, n++, ext]];
                     NSError *e = nil;
                     BOOL temp = [u.path containsString:@"/Inbox/"] || [u.path containsString:@"/tmp/"] || [u.path containsString:@"-Inbox/"];
                     if (temp) [NSFileManager.defaultManager moveItemAtURL:u toURL:[NSURL fileURLWithPath:dest] error:&e];
                     else [NSFileManager.defaultManager copyItemAtURL:u toURL:[NSURL fileURLWithPath:dest] error:&e];
                     CNLog(@"import %@ %@ -> %@", temp ? @"move" : @"copy", u.lastPathComponent, e ? e.localizedDescription : @"ok");
+                    if (!e && fid && !isSub) {
+                        NSString *vn = dest.lastPathComponent, *key = [@"vault:" stringByAppendingString:vn];
+                        NSNumber *sz = [[NSFileManager.defaultManager attributesOfItemAtPath:dest error:nil] objectForKey:NSFileSize] ?: @0;
+                        @synchronized (self) {
+                            [self.externals addObject:@{@"key": key, @"name": vn, @"vault": vn, @"added": NSDate.date, @"size": sz}];
+                            self.state[key] = [NSMutableDictionary dictionaryWithObject:fid forKey:@"folder"];
+                        }
+                    }
                 }
             } else {
                 NSError *be = nil;
@@ -144,7 +160,9 @@ static NSArray *videoExts(void) {
                 if (bm) {
                     NSNumber *sz = nil; [u getResourceValue:&sz forKey:NSURLFileSizeKey error:nil];
                     @synchronized (self) {
-                        [self.externals addObject:@{@"key": [@"bm:" stringByAppendingString:NSUUID.UUID.UUIDString], @"name": u.lastPathComponent, @"bookmark": bm, @"added": NSDate.date, @"size": sz ?: @0}];
+                        NSString *key = [@"bm:" stringByAppendingString:NSUUID.UUID.UUIDString];
+                        [self.externals addObject:@{@"key": key, @"name": u.lastPathComponent, @"bookmark": bm, @"added": NSDate.date, @"size": sz ?: @0}];
+                        if (fid) self.state[key] = [NSMutableDictionary dictionaryWithObject:fid forKey:@"folder"];
                     }
                 }
             }
@@ -166,6 +184,7 @@ static NSArray *videoExts(void) {
 
 - (void)removeItem:(CNItem *)item deleteFile:(BOOL)del {
     if (item.path && del) [NSFileManager.defaultManager removeItemAtPath:[CNDocs() stringByAppendingPathComponent:item.path] error:nil];
+    if (item.vault && del) [NSFileManager.defaultManager removeItemAtPath:[CNVault() stringByAppendingPathComponent:item.vault] error:nil];
     @synchronized (self) {
         NSMutableArray *keep = [NSMutableArray array];
         for (NSDictionary *e in self.externals) if (![e[@"key"] isEqualToString:item.key]) [keep addObject:e];
@@ -199,4 +218,109 @@ static NSArray *videoExts(void) {
     return out;
 }
 
+
+#pragma mark - المجلدات الخاصة
+
+- (NSArray<NSDictionary *> *)folders { @synchronized (self) { return [self.folderList copy]; } }
+
+- (NSString *)addFolder:(NSString *)name {
+    NSString *fid = NSUUID.UUID.UUIDString;
+    @synchronized (self) { [self.folderList addObject:[@{@"id": fid, @"name": name.length ? name : L(@"مجلد جديد"), @"locked": @NO} mutableCopy]]; }
+    [self save];
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:CNLibraryChanged object:nil]; });
+    return fid;
+}
+
+- (NSDictionary *)folderWithID:(NSString *)fid {
+    @synchronized (self) { for (NSDictionary *f in self.folderList) if ([f[@"id"] isEqualToString:fid]) return [f copy]; }
+    return nil;
+}
+
+- (void)updateFolder:(NSString *)fid name:(NSString *)name locked:(NSNumber *)locked {
+    @synchronized (self) {
+        for (NSMutableDictionary *f in self.folderList) if ([f[@"id"] isEqualToString:fid]) {
+            if (name.length) f[@"name"] = name;
+            if (locked) f[@"locked"] = locked;
+        }
+    }
+    [self save];
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:CNLibraryChanged object:nil]; });
+}
+
+- (void)removeFolder:(NSString *)fid {
+    for (CNItem *i in [self itemsInFolder:fid]) [self moveItem:i toFolder:nil];
+    @synchronized (self) {
+        NSMutableArray *keep = [NSMutableArray array];
+        for (NSDictionary *f in self.folderList) if (![f[@"id"] isEqualToString:fid]) [keep addObject:f];
+        self.folderList = keep;
+    }
+    [self save];
+    [self reload];
+}
+
+- (NSString *)folderOf:(CNItem *)item {
+    NSString *fid = [self stateFor:item][@"folder"];
+    return fid && [self folderWithID:fid] ? fid : nil;
+}
+
+- (NSArray<CNItem *> *)itemsInFolder:(NSString *)fid {
+    NSMutableArray *a = [NSMutableArray array];
+    for (CNItem *i in self.items) if ([[self folderOf:i] isEqualToString:fid]) [a addObject:i];
+    return a;
+}
+
+static NSString *CNUniquePath(NSString *dir, NSString *name) {
+    NSString *dest = [dir stringByAppendingPathComponent:name];
+    int n = 2;
+    while ([NSFileManager.defaultManager fileExistsAtPath:dest]) dest = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %d.%@", name.stringByDeletingPathExtension, n++, name.pathExtension]];
+    return dest;
+}
+
+// ينقل حالة الفيلم (التقدم، المعلومات، الترجمات) من مفتاح قديم إلى جديد
+- (void)migrateKey:(NSString *)old to:(NSString *)new {
+    @synchronized (self) {
+        if (self.state[old]) { self.state[new] = self.state[old]; [self.state removeObjectForKey:old]; }
+    }
+    NSString *subs = [CNSupport() stringByAppendingPathComponent:@"subs"];
+    [NSFileManager.defaultManager moveItemAtPath:[subs stringByAppendingPathComponent:CNMD5(old)] toPath:[subs stringByAppendingPathComponent:CNMD5(new)] error:nil];
+}
+
+- (void)moveItem:(CNItem *)item toFolder:(NSString *)fid {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSError *e = nil;
+    if (fid && item.path) {
+        // من مكتبة الملفات إلى الخزنة المخفية
+        NSString *dest = CNUniquePath(CNVault(), item.path.lastPathComponent);
+        if (![fm moveItemAtPath:[CNDocs() stringByAppendingPathComponent:item.path] toPath:dest error:&e]) { CNLog(@"vault move failed: %@", e.localizedDescription); return; }
+        NSString *vn = dest.lastPathComponent, *key = [@"vault:" stringByAppendingString:vn];
+        [self migrateKey:item.key to:key];
+        @synchronized (self) { [self.externals addObject:@{@"key": key, @"name": vn, @"vault": vn, @"added": item.added ?: NSDate.date, @"size": @(item.size)}]; }
+        [self stateForKey:key][@"folder"] = fid;
+    } else if (!fid && item.vault) {
+        // من الخزنة إلى مكتبة الملفات
+        NSString *dest = CNUniquePath(CNDocs(), item.vault);
+        if (![fm moveItemAtPath:[CNVault() stringByAppendingPathComponent:item.vault] toPath:dest error:&e]) { CNLog(@"unvault move failed: %@", e.localizedDescription); return; }
+        NSString *key = [@"doc:" stringByAppendingString:dest.lastPathComponent];
+        @synchronized (self) {
+            NSMutableArray *keep = [NSMutableArray array];
+            for (NSDictionary *x in self.externals) if (![x[@"key"] isEqualToString:item.key]) [keep addObject:x];
+            self.externals = keep;
+        }
+        [self migrateKey:item.key to:key];
+        [[self stateForKey:key] removeObjectForKey:@"folder"];
+    } else {
+        NSMutableDictionary *st = [self stateFor:item];
+        @synchronized (self) { if (fid) st[@"folder"] = fid; else [st removeObjectForKey:@"folder"]; }
+    }
+    [self save];
+    [self reload];
+}
+
+- (NSMutableDictionary *)stateForKey:(NSString *)key {
+    @synchronized (self) {
+        NSMutableDictionary *s = self.state[key];
+        if (!s) { s = [NSMutableDictionary dictionary]; self.state[key] = s; }
+        return s;
+    }
+}
 @end

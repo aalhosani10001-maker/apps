@@ -7,8 +7,8 @@
 <key>CFBundleName</key><string>Cinema</string>
 <key>CFBundleDisplayName</key><string>سينما</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3.4</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>1.4.0</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>CFBundleLocalizations</key><array><string>ar</string><string>en</string></array>
 <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array></dict></dict>
 <key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array></dict></dict>
@@ -24,6 +24,7 @@
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>UISupportsDocumentBrowser</key><false/>
+<key>NSFaceIDUsageDescription</key><string>لفتح المجلدات الخاصة المقفلة.</string>
 <key>NSLocalNetworkUsageDescription</key><string>يحتاج التطبيق الشبكة المحلية لبث الأفلام إلى أبل تي في والتلفزيون.</string>
 <key>UIBackgroundModes</key><array><string>audio</string></array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>

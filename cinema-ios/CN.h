@@ -26,6 +26,7 @@ UIViewController *CNDiagController(void);
 @property (nonatomic, copy) NSString *path;     // مسار داخل مجلد التطبيق، أو فارغ للروابط والإشارات
 @property (nonatomic, copy) NSString *remoteURL; // رابط بث
 @property (nonatomic, strong) NSData *bookmark; // ملف خارج التطبيق
+@property (nonatomic, copy) NSString *vault;    // ملف خاص مخفي عن تطبيق الملفات (داخل الخزنة)
 @property (nonatomic) double size;
 @property (nonatomic, strong) NSDate *added;
 - (NSURL *)openURL;          // يفتح الوصول للملف (للملفات الخارجية)
@@ -50,6 +51,16 @@ UIViewController *CNDiagController(void);
 - (NSString *)subsDirFor:(CNItem *)item;
 - (NSArray<NSString *> *)subtitlesFor:(CNItem *)item;
 - (NSString *)setting:(NSString *)k;
+// المجلدات الخاصة: [{id, name, locked}]
+@property (nonatomic, strong, readonly) NSArray<NSDictionary *> *folders;
+- (NSString *)addFolder:(NSString *)name;
+- (void)updateFolder:(NSString *)fid name:(NSString *)name locked:(NSNumber *)locked;
+- (void)removeFolder:(NSString *)fid;
+- (NSDictionary *)folderWithID:(NSString *)fid;
+- (NSString *)folderOf:(CNItem *)item;
+- (NSArray<CNItem *> *)itemsInFolder:(NSString *)fid;
+- (void)moveItem:(CNItem *)item toFolder:(NSString *)fid;   // nil = يرجع للمكتبة
+- (void)importURLs:(NSArray<NSURL *> *)urls copy:(BOOL)copy folder:(NSString *)fid;
 - (void)setSetting:(NSString *)v key:(NSString *)k;
 @end
 
@@ -109,3 +120,26 @@ UIViewController *CNDiagController(void);
 - (void)stop;    // يرجع للجوال من نفس النقطة
 - (void)cancel;  // يوقف بدون رجوع (عند إغلاق المشغّل)
 @end
+
+// خانة الملصق في الشبكات (مكتبة، مجلدات)
+@interface CNPosterCell : UICollectionViewCell
+@property (nonatomic, strong) UIImageView *img;
+@property (nonatomic, strong) UILabel *title, *sub, *fallback;
+@property (nonatomic, strong) UIProgressView *bar;
+@property (nonatomic, copy) NSString *posterPath;
+- (void)setItem:(CNItem *)it;
+- (void)setPrivateItem:(CNItem *)it;
+- (void)setTitle:(NSString *)t sub:(NSString *)sub symbol:(NSString *)symbol;
+@end
+
+@interface CNFolderVC : UIViewController
+- (instancetype)initWithFolder:(NSString *)fid;
+@end
+
+@interface CNShowVC : UITableViewController
+- (instancetype)initWithTitle:(NSString *)title items:(NSArray<CNItem *> *)items;
+@end
+
+void CNUnlock(NSString *reason, void (^done)(BOOL ok, NSString *err));
+void CNThumb(CNItem *item, void (^done)(UIImage *img));
+NSString *CNVault(void);

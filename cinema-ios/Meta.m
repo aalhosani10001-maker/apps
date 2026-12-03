@@ -189,6 +189,7 @@ static NSString *enc(NSString *s) { return [s stringByAddingPercentEncodingWithA
 
 - (void)identifyAll {
     for (CNItem *i in CNStore.shared.items) {
+        if ([CNStore.shared folderOf:i]) continue; // الفيديوهات الخاصة لا تُرسل أسماؤها للإنترنت
         NSDate *tried = [CNStore.shared stateFor:i][@"metaTried"];
         if ((i.meta && i.meta[@"imdb"]) || (tried && -tried.timeIntervalSinceNow < 3600)) continue;
         [self identify:i force:YES completion:nil];
