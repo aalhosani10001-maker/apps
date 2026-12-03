@@ -223,6 +223,10 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
 @end
 
 // تجميع الطلبات (ملف Batch.m)
+@interface MNTitle (Node)
++ (instancetype)fromNode:(NSDictionary *)n;
+@end
+
 @interface MNAPI (Batch)
 - (void)rows:(NSArray<MNQuery *> *)qs count:(NSInteger)count maxAge:(double)maxAge each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items, NSString *err))each;
 - (double)peekRows:(NSArray<MNQuery *> *)qs count:(NSInteger)count each:(void (^)(NSUInteger idx, NSArray<MNTitle *> *items))each;

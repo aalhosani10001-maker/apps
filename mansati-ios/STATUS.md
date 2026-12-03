@@ -13,5 +13,5 @@ iPhone catalog for Netflix/OSN+/Prime/Apple TV… (UAE) over JustWatch GraphQL. 
 - No UIContextMenu (RTL mirrored) — long-press action sheet. Strip NSNull. Western digits only.
 
 ## Open
-- Verify 2.1 on device (can't reach JustWatch from build machine). If JustWatch rejects aliased batches → they auto-split; if still blocked, move episodes to a second source.
+- 2.1 built locally (cloud build minutes ran out this month). Verify 2.1 on device (can't reach JustWatch from build machine). If JustWatch rejects aliased batches → they auto-split; if still blocked, move episodes to a second source.
 - Widget not done (needs Swift). Firebase settings file pending.
