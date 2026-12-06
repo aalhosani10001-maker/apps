@@ -23,6 +23,7 @@ AID=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" -q '.artifacts[0].id // e
 rm -rf "$OUT"; mkdir -p "$OUT"
 if [ -n "$AID" ]; then
   gh api "repos/$REPO/actions/artifacts/$AID/zip" > "$OUT/r.zip" && (cd "$OUT" && unzip -oq r.zip && rm r.zip)
+  if [ -f "$OUT/out.7z" ]; then (cd "$OUT" && 7z x -y -p"$(cat ~/.browser_key)" out.7z > /dev/null && rm out.7z); fi
   ls "$OUT"; cat "$OUT/log.txt"
 else
   JOB=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '.jobs[0].id')

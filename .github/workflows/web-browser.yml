@@ -56,9 +56,21 @@ jobs:
           path: state.json
           key: session-${{ github.event.inputs.session }}-${{ github.run_id }}
 
+      - name: Encrypt result
+        if: always()
+        env:
+          KEY: ${{ secrets.BROWSER_KEY }}
+        run: |
+          mkdir -p sealed
+          if [ -n "$KEY" ]; then
+            (cd out && 7z a -p"$KEY" -mhe=on ../sealed/out.7z . > /dev/null)
+          else
+            cp -r out/. sealed/
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: result
-          path: out
+          path: sealed
           retention-days: 3
