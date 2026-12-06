@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Almarai"; src: url("Almarai-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Almarai"; src: url("Almarai-ExtraBold.ttf"); font-weight: 800; }
+@page { size: A4; margin: 0; }
+:root { --p:#31006F; --p2:#5D348C; --p3:#A184BB; --l1:#F1EDF5; --l2:#E4DBEC; --g:#656263; --t:#3B9C9E; --pk:#d6246e; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Almarai", sans-serif; color: #1d1626; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 16mm 15mm 14mm; position: relative; overflow: hidden; page-break-after: always; background: #fff; }
+.page:last-child { page-break-after: auto; }
+.top { position: absolute; top: 0; right: 0; left: 0; height: 9mm; background: var(--p); color: #fff; font-size: 8.5pt; display: flex; align-items: center; justify-content: space-between; padding: 0 15mm; }
+.top b { font-weight: 800; }
+.foot { position: absolute; bottom: 7mm; right: 15mm; left: 15mm; display: flex; justify-content: space-between; font-size: 8pt; color: var(--g); border-top: 1px solid var(--l2); padding-top: 2.5mm; }
+h1 { font-weight: 800; color: var(--p); font-size: 21pt; margin: 4mm 0 2mm; }
+h1::before { content: ""; display: inline-block; width: 5px; height: 20pt; background: var(--t); margin-left: 3mm; vertical-align: -3pt; border-radius: 3px; }
+.lead { color: var(--g); font-size: 10.5pt; line-height: 1.8; margin-bottom: 6mm; }
+h3 { font-weight: 800; color: var(--p); font-size: 12pt; margin-bottom: 2mm; }
+p, li { font-size: 10pt; line-height: 1.85; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+.card { background: var(--l1); border-radius: 4mm; padding: 5mm; }
+.card.w { background: #fff; border: 1px solid var(--l2); }
+.card ul { padding-right: 4.5mm; }
+.card li { margin-bottom: 1mm; }
+.stat { background: var(--p); color: #fff; border-radius: 4mm; padding: 5mm 4mm; text-align: center; }
+.stat .n { font-weight: 800; font-size: 25pt; line-height: 1.2; }
+.stat .t { font-size: 9pt; opacity: .9; margin-top: 1mm; line-height: 1.5; }
+.stat.alt { background: var(--t); }
+.tag { display: inline-block; background: var(--t); color: #fff; font-weight: 800; border-radius: 20px; padding: 1.5mm 5mm; font-size: 10pt; }
+.ico { width: 9mm; height: 9mm; border-radius: 2.5mm; background: var(--p); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11pt; margin-bottom: 2.5mm; }
+.ico.t { background: var(--t); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 9.5pt; border-radius: 3mm; overflow: hidden; border: 1px solid var(--l2); }
+th { background: var(--p); color: #fff; font-weight: 800; padding: 3mm 2.5mm; text-align: center; }
+th:first-child, td:first-child { text-align: right; }
+td { padding: 2.6mm; border-top: 1px solid var(--l2); text-align: center; line-height: 1.5; }
+tr:nth-child(even) td { background: #faf8fc; }
+td.us { background: #e9f5f5 !important; font-weight: 800; color: #1f6e70; }
+.yes { color: var(--t); font-weight: 800; }
+.no { color: var(--pk); font-weight: 800; }
+.phone { border: 2.2mm solid #1b1430; border-radius: 6mm; overflow: hidden; background: #000; box-shadow: 0 3mm 8mm rgba(49,0,111,.18); }
+.phone img { display: block; width: 100%; }
+.cap { text-align: center; font-size: 9pt; color: var(--p); font-weight: 800; margin-top: 2.5mm; }
+.cap span { display: block; font-weight: 400; color: var(--g); font-size: 8.5pt; margin-top: .8mm; line-height: 1.5; }
+.note { font-size: 8.5pt; color: var(--g); line-height: 1.7; margin-top: 3mm; }
+.flow { display: flex; align-items: stretch; gap: 2mm; margin: 3mm 0 6mm; }
+.flow .s { flex: 1; background: var(--l1); border-radius: 3.5mm; padding: 4mm 3mm; text-align: center; position: relative; }
+.flow .s .k { width: 8mm; height: 8mm; border-radius: 50%; background: var(--p); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0 auto 2mm; font-size: 10pt; }
+.flow .s b { display: block; color: var(--p); font-size: 10pt; margin-bottom: 1mm; }
+.flow .s span { font-size: 8.5pt; color: var(--g); line-height: 1.55; display: block; }
+.flow .ar { align-self: center; color: var(--p3); font-weight: 800; font-size: 14pt; }
+.tl { border-right: 2px solid var(--p3); margin-right: 3mm; padding-right: 6mm; }
+.tl .i { position: relative; margin-bottom: 3.6mm; }
+.tl .i::before { content: ""; position: absolute; right: -8.3mm; top: 1.2mm; width: 3.6mm; height: 3.6mm; border-radius: 50%; background: var(--t); border: 2px solid #fff; }
+.tl .v { font-weight: 800; color: var(--p); font-size: 10.5pt; }
+.tl .d { font-size: 8.5pt; color: var(--g); margin-right: 2mm; }
+.tl p { font-size: 9.3pt; line-height: 1.7; }
+/* الغلاف */
+.cover { background: linear-gradient(155deg, #31006F 0%, #4b1785 55%, #5D348C 100%); color: #fff; padding: 0; }
+.cover .inner { padding: 22mm 18mm 0; position: relative; z-index: 2; }
+.cover .badge { display: inline-block; border: 1px solid rgba(255,255,255,.5); border-radius: 30px; padding: 2mm 6mm; font-size: 11pt; }
+.cover .badge b { color: #7fe3e0; }
+.cover h2 { font-weight: 800; font-size: 54pt; line-height: 1.15; margin-top: 10mm; }
+.cover .sub { font-size: 15pt; line-height: 1.7; opacity: .95; margin-top: 3mm; max-width: 130mm; }
+.cover .chips { margin-top: 7mm; display: flex; gap: 3mm; flex-wrap: wrap; }
+.cover .chips span { background: rgba(255,255,255,.12); border-radius: 20px; padding: 2mm 4.5mm; font-size: 10pt; }
+.cover .icon { position: absolute; top: 20mm; left: 18mm; width: 34mm; height: 34mm; border-radius: 8mm; box-shadow: 0 4mm 10mm rgba(0,0,0,.35); }
+.cover .phones { position: absolute; bottom: 30mm; left: 0; right: 0; display: flex; justify-content: center; gap: 7mm; z-index: 1; }
+.cover .phones .phone { width: 52mm; border-color: #120a22; box-shadow: 0 6mm 16mm rgba(0,0,0,.4); }
+.cover .phones .phone.mid { width: 58mm; margin-top: -10mm; }
+.cover .cfoot { position: absolute; bottom: 0; left: 0; right: 0; height: 22mm; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: space-between; padding: 0 18mm; font-size: 10pt; z-index: 3; }
+.circle { position: absolute; border-radius: 50%; background: rgba(255,255,255,.05); }
+.quote { background: var(--p); color: #fff; border-radius: 4mm; padding: 6mm 7mm; font-size: 12pt; line-height: 1.9; font-weight: 800; }
+.quote small { display: block; font-weight: 400; font-size: 9.5pt; opacity: .85; margin-top: 2mm; }
+.bar { display: flex; align-items: center; gap: 3mm; margin-bottom: 3.5mm; }
+.bar .lbl { width: 46mm; font-size: 9.5pt; font-weight: 800; color: #2a2135; }
+.bar .lbl small { display: block; font-weight: 400; color: var(--g); font-size: 8pt; }
+.bar .track { flex: 1; background: var(--l1); border-radius: 2mm; height: 9mm; position: relative; }
+.bar .fill { height: 100%; border-radius: 2mm; background: var(--p2); display: flex; align-items: center; justify-content: flex-start; padding: 0 3mm; color: #fff; font-weight: 800; font-size: 9.5pt; }
+.bar .fill.z { background: var(--t); width: 14mm; }
+.ask { display: flex; gap: 4mm; align-items: flex-start; background: var(--l1); border-radius: 4mm; padding: 5mm; margin-bottom: 4mm; }
+.ask .k { flex: none; width: 10mm; height: 10mm; border-radius: 3mm; background: var(--p); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 13pt; }
+.ask b { color: var(--p); font-size: 11pt; display: block; margin-bottom: 1mm; }
+</style>
+</head>
+<body>
+
+<!-- 1 الغلاف -->
+<section class="page cover">
+  <div class="circle" style="width:150mm;height:150mm;top:-50mm;left:-60mm"></div>
+  <div class="circle" style="width:110mm;height:110mm;bottom:40mm;right:-50mm"></div>
+  <img class="icon" src="img/icon.png">
+  <div class="inner">
+    <div class="badge">مبادرات الاتصال المؤسسي · <b>المبادرة رقم 2</b></div>
+    <h2>لقطة</h2>
+    <div class="sub">تطبيق مونتاج خاص بمركز الإنتاج، بنيناه من الصفر ليكون أسهل من كاب كات، ويخدم الجميع ومنهم زملاؤنا من ذوي الإعاقة السمعية.</div>
+    <div class="chips"><span>آيفون + ماك</span><span>بلا اشتراكات</span><span>ذكاء اصطناعي على الجهاز</span><span>ملك لنا ونطوّره</span></div>
+  </div>
+  <div class="phones">
+    <div class="phone"><img src="img/music.jpg"></div>
+    <div class="phone mid"><img src="img/editor.jpg"></div>
+    <div class="phone"><img src="img/ai.jpg"></div>
+  </div>
+  <div class="cfoot"><span>قسم الاتصال المؤسسي · مركز الإنتاج</span><span>ديسمبر 2026 · الإصدار 1.4</span></div>
+</section>
+
+<!-- 2 الملخص التنفيذي -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>الملخص التنفيذي</span></div>
+  <h1>الملخص التنفيذي</h1>
+  <p class="lead">بعد مبادرة «راصد» لتحليل حسابات التواصل الاجتماعي، تأتي المبادرة الثانية «لقطة»: محرر فيديو بنيناه داخلياً بالكامل للآيفون والماك. الهدف أن يكون المونتاج في متناول أي موظف في مركز الإنتاج من أول يوم، مهما كانت خبرته، وأن يناسب زملاءنا من ذوي الإعاقة السمعية، بلا اشتراكات سنوية ولا ميزات مقفلة خلف الدفع.</p>
+  <div class="grid4" style="margin-bottom:7mm">
+    <div class="stat"><div class="n">0</div><div class="t">درهم اشتراك<br>سنوي</div></div>
+    <div class="stat alt"><div class="n">2</div><div class="t">جهازان بشيفرة واحدة<br>آيفون وماك</div></div>
+    <div class="stat"><div class="n">2160</div><div class="t">أعلى دقة تصدير<br>(فور كي)</div></div>
+    <div class="stat alt"><div class="n">100%</div><div class="t">معالجة على الجهاز<br>بلا رفع للخارج</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>التحدي</h3>
+      <ul>
+        <li>اشتراكات سنوية غالية لكل مستخدم في تطبيقات المونتاج الخارجية.</li>
+        <li>ميزات أساسية مقفلة (الجودة العالية، المؤثرات، إزالة العلامة المائية) إلا بالدفع.</li>
+        <li>واجهات مزدحمة تُربك الموظف الجديد وتطيل التدريب.</li>
+        <li>تطبيقات تعتمد على السمع في ضبط الصوت والموسيقى، فتصعب على ذوي الإعاقة السمعية.</li>
+        <li>لا نملك قرار التطوير: لا نستطيع إضافة ما نحتاجه أو حذف ما لا نحتاجه.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>الحل: «لقطة»</h3>
+      <ul>
+        <li>تطبيق خاص بنا: الشيفرة ملكنا، نعدّله ونحسّنه متى شئنا.</li>
+        <li>واجهة عربية بسيطة: أدوات أقل، كل أداة بأيقونة واسم واضح.</li>
+        <li>ذكاء اصطناعي يعمل على الجهاز نفسه: تحسين الصوت والصورة، خلفية سينمائية، تتبع الوجه، وتأليف موسيقى.</li>
+        <li>ضبط تلقائي لمستوى الصوت والموسيقى، فلا يحتاج المستخدم أن يسمع ليحكم.</li>
+        <li>حفظ تلقائي مع كل تعديل، وتصدير حتى دقة 2160.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="quote" style="margin-top:7mm">«أي موظف جديد في المونتاج يفتح التطبيق، ويصدّر أول فيديو احترافي في دقائق، بلا اشتراك وبلا حاجة لأن يسمع ليضبط الصوت.»<small>رؤية المبادرة</small></div>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>2</span></div>
+</section>
+
+<!-- 3 المقارنة والتكلفة -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>المقارنة والتكلفة</span></div>
+  <h1>لماذا تطبيق خاص بنا؟</h1>
+  <p class="lead">قارنّا «لقطة» بأشهر خيارين يستخدمهما صنّاع المحتوى اليوم. الفرق الأكبر ليس في السعر فقط، بل في أننا نملك التطبيق ونصممه على مقاس فريقنا.</p>
+  <table>
+    <tr><th>المعيار</th><th>كاب كات برو</th><th>استوديو أبل للمبدعين<br><small style="font-weight:400">(يشمل فاينل كت برو)</small></th><th>لقطة</th></tr>
+    <tr><td>التكلفة السنوية لكل مستخدم</td><td>179.99 دولار<br>≈ 661 درهم</td><td>129 دولار<br>≈ 474 درهم</td><td class="us">0 درهم</td></tr>
+    <tr><td>يعمل على الآيفون</td><td class="yes">نعم</td><td class="no">لا (ماك وآيباد)</td><td class="us">نعم</td></tr>
+    <tr><td>يعمل على الماك</td><td class="yes">نعم</td><td class="yes">نعم</td><td class="us">نعم</td></tr>
+    <tr><td>نملك الشيفرة ونعدّلها</td><td class="no">لا</td><td class="no">لا</td><td class="us">نعم</td></tr>
+    <tr><td>مصمم لاحتياجات فريقنا وذوي الإعاقة السمعية</td><td class="no">لا</td><td class="no">لا</td><td class="us">نعم</td></tr>
+    <tr><td>تأليف موسيقى بطول الفيديو مجاناً</td><td class="no">لا</td><td class="no">لا</td><td class="us">نعم، على الجهاز</td></tr>
+    <tr><td>سهولة الاستخدام للمبتدئ</td><td>متوسطة: أدوات كثيرة</td><td>تحتاج تدريباً احترافياً</td><td class="us">عالية: أدوات أساسية فقط</td></tr>
+  </table>
+  <h3 style="margin-top:8mm">مثال توضيحي: تكلفة فريق من 10 مستخدمين</h3>
+  <div class="card w" style="padding:6mm 5mm 3mm">
+    <div class="bar"><div class="lbl">كاب كات برو<small>10 × 661 درهم سنوياً</small></div><div class="track"><div class="fill" style="width:100%">6,610 درهم كل سنة</div></div></div>
+    <div class="bar"><div class="lbl">استوديو أبل للمبدعين<small>10 × 474 درهم سنوياً</small></div><div class="track"><div class="fill" style="width:72%;background:#A184BB">4,740 درهم كل سنة</div></div></div>
+    <div class="bar"><div class="lbl">لقطة<small>تطبيق داخلي</small></div><div class="track"><div class="fill z">0</div></div></div>
+  </div>
+  <div class="grid3" style="margin-top:6mm">
+    <div class="stat"><div class="n">19,830</div><div class="t">درهم توفير خلال 3 سنوات<br>مقارنة بكاب كات برو (10 مستخدمين)</div></div>
+    <div class="stat alt"><div class="n">2.1</div><div class="t">ميجابايت حجم التطبيق<br>على الآيفون</div></div>
+    <div class="stat"><div class="n">0</div><div class="t">ميزات مقفلة<br>أو علامة مائية</div></div>
+  </div>
+  <p class="note">الأسعار حسب المعلن على موقعي كاب كات وأبل لعام 2026، والتحويل بسعر 3.6725 درهم للدولار تقريباً. أسعار كاب كات تختلف حسب الدولة والعروض. عدد المستخدمين (10) مثال للتوضيح فقط.</p>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>3</span></div>
+</section>
+
+<!-- 4 إمكانية الوصول -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>تصميم للجميع</span></div>
+  <h1>مصمم للجميع، وأولهم ذوو الإعاقة السمعية</h1>
+  <p class="lead">في مركز الإنتاج زملاء من ذوي الإعاقة السمعية. لذلك بنينا «لقطة» بحيث لا يعتمد أي قرار في المونتاج على السمع، وبحيث يتعلمه الموظف الجديد بالنظر فقط.</p>
+  <div class="grid2">
+    <div class="card"><div class="ico">1</div><h3>كل شيء مرئي</h3><p>كل أداة بأيقونة واسم عربي، والصوت والموسيقى يظهران كصفوف ملوّنة على الخط الزمني، فيعرف المستخدم مكان كل عنصر دون أن يسمعه.</p></div>
+    <div class="card"><div class="ico t">2</div><h3>ضبط الصوت تلقائياً</h3><p>«تحسين الصوت» يعزل الكلام عن الضجيج ويرفعه لمستوى واضح ثابت، والموسيقى المؤلَّفة تخرج بمستوى مضبوط بلا تشويه. لا حاجة لأذن خبيرة.</p></div>
+    <div class="card"><div class="ico t">3</div><h3>موسيقى بالوصف لا بالسماع</h3><p>بدل البحث والاستماع في مكتبات طويلة: يكتب المستخدم «موسيقى ملهمة» أو يختار النوع والطاقة، ويؤلف التطبيق مقطوعة بطول الفيديو تنتهي مع آخر لقطة.</p></div>
+    <div class="card"><div class="ico">4</div><h3>إشارات واضحة بالنظر</h3><p>شريط تقدم مرئي لكل مهمة طويلة، وعلامة «محفوظ» بعد كل تعديل، ونسبة مئوية أثناء التصدير. لا تنبيهات صوتية يفوتها أحد.</p></div>
+    <div class="card"><div class="ico">5</div><h3>لا خوف من الخطأ</h3><p>حفظ تلقائي مع كل تعديل وعند إغلاق التطبيق، وأزرار تراجع وإعادة، فيجرّب الموظف الجديد بحرية دون أن يضيع عمله.</p></div>
+    <div class="card"><div class="ico t">6</div><h3>أدوات أقل، تعلّم أسرع</h3><p>اخترنا الأساسيات التي يحتاجها مركز الإنتاج فعلاً، وأخفينا التعقيد. ثلاث خطوات فقط لأول فيديو.</p></div>
+  </div>
+  <h3 style="margin-top:7mm">أول فيديو في 3 خطوات</h3>
+  <div class="flow">
+    <div class="s"><div class="k">1</div><b>أضف المقاطع</b><span>من الصور أو الملفات، أو اسحبها على الماك</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">2</div><b>عدّل بلمسة</b><span>قص، نص عربي، انتقال، ألوان، موسيقى</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">3</div><b>صدّر</b><span>اختر الجودة والمقاس، ويُحفظ في الصور</span></div>
+  </div>
+  <p class="note">قادم لخدمة ذوي الإعاقة السمعية أكثر: ترجمة عربية تلقائية للكلام تظهر نصاً على الفيديو (ضمن خطة التطوير).</p>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>4</span></div>
+</section>
+
+<!-- 5 كيف بنيناه -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>كيف بنيناه</span></div>
+  <h1>كيف بنيناه من الصفر</h1>
+  <p class="lead">لم نشترِ قالباً جاهزاً ولم نستأجر شركة. بنى فريق الاتصال المؤسسي التطبيق بمساعدة الذكاء الاصطناعي، وبناؤه واختباره يتمّان تلقائياً على خوادم سحابية، دون أن نحتاج جهاز ماك للتطوير.</p>
+  <div class="flow">
+    <div class="s"><div class="k">1</div><b>الفكرة</b><span>احتياج مركز الإنتاج وزملائنا</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">2</div><b>التصميم</b><span>واجهة عربية بسيطة بهوية واضحة</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">3</div><b>البرمجة</b><span>بلغة أبل الحديثة وبمساعدة الذكاء الاصطناعي</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">4</div><b>البناء السحابي</b><span>خوادم ماك تبني التطبيق تلقائياً</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">5</div><b>الاختبار</b><span>محاكي آيفون يصوّر الشاشات ويجرّب التصدير</span></div>
+    <div class="ar">←</div>
+    <div class="s"><div class="k">6</div><b>التسليم</b><span>ملف تثبيت للآيفون ونسخة للماك</span></div>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>رحلة الإصدارات</h3>
+      <div class="tl">
+        <div class="i"><span class="v">الإصدار <bdi>1.0</bdi></span><span class="d">· 2 ديسمبر</span><p>الأساسيات: استيراد، قص وتقسيم، سرعة، صوت، مقاسات، تصدير بكل الجودات.</p></div>
+        <div class="i"><span class="v">الإصدار <bdi>1.1</bdi></span><span class="d">· 3 ديسمبر</span><p>9 انتقالات، ألوان وفلاتر، نصوص عربية، موسيقى، الصور كمقاطع.</p></div>
+        <div class="i"><span class="v">الإصدار <bdi>1.2</bdi></span><span class="d">· 3 ديسمبر</span><p>تعديل الإطار، خلفية ضبابية أو ملونة، ملصقات وشعارات، تعليق صوتي، 6 خطوط عربية، حفظ تلقائي.</p></div>
+        <div class="i"><span class="v">الإصدار <bdi>1.3</bdi></span><span class="d">· 3 ديسمبر</span><p>«الجودة الذكية»: تحسين الصوت، رفع الدقة، خلفية سينمائية، تتبع الوجه.</p></div>
+        <div class="i"><span class="v">الإصدار <bdi>1.4</bdi></span><span class="d">· 3 ديسمبر</span><p>«مؤلف لقطة»: موسيقى مجانية بطول الفيديو من وصف قصير.</p></div>
+      </div>
+    </div>
+    <div>
+      <h3>بالأرقام</h3>
+      <div class="grid2" style="gap:3.5mm">
+        <div class="stat"><div class="n">6</div><div class="t">إصدارات خلال يومين</div></div>
+        <div class="stat alt"><div class="n">33</div><div class="t">ملف برمجي</div></div>
+        <div class="stat alt"><div class="n">6,000+</div><div class="t">سطر برمجي</div></div>
+        <div class="stat"><div class="n">1</div><div class="t">شيفرة واحدة<br>للآيفون والماك</div></div>
+      </div>
+      <div class="card" style="margin-top:4mm">
+        <h3>لماذا يهم هذا؟</h3>
+        <p>لأن أي تحسين يطلبه الزملاء يمكن تنفيذه وتسليمه في يوم واحد، وكل إصدار يُختبر آلياً قبل وصوله إلينا.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>5</span></div>
+</section>
+
+<!-- 6 الميزات -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>الميزات</span></div>
+  <h1>ماذا يقدّم «لقطة»؟</h1>
+  <p class="lead">كل ما يحتاجه مركز الإنتاج في المونتاج اليومي للريلز والستوري وفيديوهات الفعاليات، في مكان واحد.</p>
+  <div class="grid2">
+    <div class="card"><h3>المونتاج الأساسي</h3><ul>
+      <li>قص المقاطع وتقسيمها وترتيبها على خط زمني واضح</li>
+      <li>تغيير السرعة ومستوى الصوت لكل مقطع</li>
+      <li>المقاسات: عمودي 9:16، أفقي 16:9، مربع، وغيرها</li>
+      <li>تدوير وقلب وتكبير وتحريك الإطار، وحركة تكبير بطيئة للصور</li>
+      <li>خلفية ضبابية أو ملونة عند اختلاف المقاس</li>
+      <li>تراجع وإعادة، وحفظ تلقائي مع كل تعديل</li></ul></div>
+    <div class="card"><h3>الإبداع</h3><ul>
+      <li>9 انتقالات بين المقاطع (تلاشي، انزلاق، تكبير، ضبابية…)</li>
+      <li>تعديل الألوان و10 فلاتر جاهزة تُطبَّق على مقطع أو على الكل</li>
+      <li>نصوص عربية بستة خطوط، وأنماط وحركات دخول</li>
+      <li>ملصقات وشعارات بخلفية شفافة</li>
+      <li>موسيقى من الملفات أو صوت من فيديو، مع تلاشي البداية والنهاية</li>
+      <li>تسجيل تعليق صوتي مباشرة على الفيديو</li></ul></div>
+    <div class="card"><h3>الذكاء الاصطناعي على الجهاز</h3><ul>
+      <li>تحسين الصوت: عزل الكلام عن الضجيج والهواء والمكيف</li>
+      <li>رفع دقة الفيديو الضعيف واستعادة تفاصيله</li>
+      <li>خلفية سينمائية لأي فيديو: الشخص واضح والخلفية ضبابية بدرجة تختارها</li>
+      <li>تتبع الوجه عند تحويل الأفقي إلى عمودي</li>
+      <li>الحدّة وتنقية التشويش</li>
+      <li>«مؤلف لقطة»: 10 أنواع موسيقى بطول الفيديو كاملاً</li></ul></div>
+    <div class="card"><h3>الإخراج</h3><ul>
+      <li>دقات التصدير: 480، 720، 1080، 1440، 2160</li>
+      <li>الإطارات في الثانية: 24، 25، 30، 50، 60</li>
+      <li>ترميز متوافق مع الكل أو أصغر حجماً</li>
+      <li>الحجم المتوقع يظهر قبل التصدير</li>
+      <li>الحفظ مباشرة في الصور</li>
+      <li>على الماك: سحب الملفات وإفلاتها مباشرة</li></ul></div>
+  </div>
+  <p class="note">كل المعالجة تتم على الجهاز نفسه، فلا تُرفع مقاطع العمل إلى أي خادم خارجي.</p>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>6</span></div>
+</section>
+
+<!-- 7 صور من التطبيق -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>من داخل التطبيق</span></div>
+  <h1>من داخل التطبيق</h1>
+  <p class="lead">لقطات حقيقية من التطبيق على محاكي آيفون، بفيديو تجريبي ملوّن.</p>
+  <div class="grid4" style="gap:5mm">
+    <div><div class="phone"><img src="img/home.jpg"></div><div class="cap">الرئيسية<span>مشروع جديد أو فتح مشروع سابق</span></div></div>
+    <div><div class="phone"><img src="img/editor.jpg"></div><div class="cap">المحرر<span>معاينة وخط زمني بصفوف ملوّنة</span></div></div>
+    <div><div class="phone"><img src="img/textsheet.jpg"></div><div class="cap">النص العربي<span>خطوط وألوان وأنماط وحركة</span></div></div>
+    <div><div class="phone"><img src="img/color.jpg"></div><div class="cap">الألوان والفلاتر<span>معاينة مباشرة لكل فلتر</span></div></div>
+  </div>
+  <div class="grid4" style="gap:5mm;margin-top:6mm">
+    <div><div class="phone"><img src="img/frame.jpg"></div><div class="cap">تعديل الإطار<span>تدوير، قلب، تكبير، تحريك</span></div></div>
+    <div><div class="phone"><img src="img/transition.jpg"></div><div class="cap">الانتقالات<span>بين أي مقطعين</span></div></div>
+    <div><div class="phone"><img src="img/export.jpg"></div><div class="cap">التصدير<span>الجودة والحجم المتوقع</span></div></div>
+    <div><div class="phone"><img src="img/exporting.jpg"></div><div class="cap">أثناء التصدير<span>نسبة تقدم واضحة</span></div></div>
+  </div>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>7</span></div>
+</section>
+
+<!-- 8 الذكاء والموسيقى -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>الذكاء الاصطناعي</span></div>
+  <h1>ذكاء اصطناعي مجاني على الجهاز</h1>
+  <p class="lead">ميزات تُباع عادة ضمن الاشتراكات المدفوعة، تعمل في «لقطة» على الآيفون أو الماك نفسه، بلا إنترنت وبلا تكلفة لكل استخدام.</p>
+  <div style="display:grid;grid-template-columns:48mm 1fr;gap:8mm;align-items:start">
+    <div><div class="phone"><img src="img/ai.jpg"></div><div class="cap">نافذة «الذكاء»</div></div>
+    <div>
+      <div class="card" style="margin-bottom:4mm"><h3>تحسين الصوت</h3><p>يعزل الكلام في المقابلات عن ضجيج المكان، ويضبط مستواه تلقائياً. مع زر للعودة للصوت الأصلي في أي وقت.</p></div>
+      <div class="card" style="margin-bottom:4mm"><h3>خلفية سينمائية وتتبع الوجه</h3><p>يُبقي الأشخاص واضحين ويُضبّب الخلفية بدرجة يحددها المستخدم، ويُبقي الوجه في منتصف الإطار عند تحويل الفيديو الأفقي إلى عمودي للريلز.</p></div>
+      <div class="card"><h3>رفع الدقة والحدّة</h3><p>يضاعف دقة المقاطع الضعيفة ويعيد تفاصيلها (على الأجهزة بنظام 26 أو أحدث)، مع الحدّة وتنقية التشويش للصور.</p></div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 48mm;gap:8mm;align-items:start;margin-top:8mm">
+    <div>
+      <span class="tag">جديد في 1.4</span>
+      <h3 style="margin-top:3mm;font-size:14pt">«مؤلف لقطة»: موسيقى بطول الفيديو</h3>
+      <p>يكتب المستخدم وصفاً مثل «موسيقى ملهمة لفيديو إنساني» أو «عربية لعيد الاتحاد»، أو يختار من 10 أنواع (ملهمة، هادئة، سينمائية، مرحة، إعلانية، عربية، دافئة، مؤثرة، أطفال، حماسية)، ويحدد الطاقة بين هادئة وقوية.</p>
+      <p>يؤلف التطبيق مقطوعة جديدة كاملة بطول الفيديو حتى 10 دقائق: مقدمة، تصاعد، ذروة، استراحة، ثم خاتمة تنتهي مع آخر لقطة بالضبط. ومع «نسخة أخرى» يحصل على لحن مختلف من نفس النوع.</p>
+      <div class="grid3" style="margin-top:4mm">
+        <div class="stat"><div class="n">10</div><div class="t">أنواع موسيقى</div></div>
+        <div class="stat alt"><div class="n">26</div><div class="t">ثانية لتأليف 3 دقائق (في الاختبار)</div></div>
+        <div class="stat"><div class="n">0</div><div class="t">رسوم حقوق أو تحميل</div></div>
+      </div>
+    </div>
+    <div><div class="phone"><img src="img/music.jpg"></div><div class="cap">نافذة «مؤلف لقطة»</div></div>
+  </div>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>8</span></div>
+</section>
+
+<!-- 9 الأمان والقيمة وخطة التطوير -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>القيمة وخطة التطوير</span></div>
+  <h1>القيمة للمؤسسة</h1>
+  <div class="grid3">
+    <div class="card"><div class="ico">0</div><h3>توفير مستمر</h3><p>لا اشتراكات سنوية لكل موظف، ولا ميزات مقفلة، ولا علامة مائية.</p></div>
+    <div class="card"><div class="ico t">✓</div><h3>خصوصية العمل</h3><p>المقاطع والمشاريع تبقى على أجهزتنا، ولا تُرفع لأي خدمة خارجية.</p></div>
+    <div class="card"><div class="ico">+</div><h3>شمول وتمكين</h3><p>أداة مصممة لتمكين زملائنا من ذوي الإعاقة السمعية، تجسيداً لرسالة المدينة.</p></div>
+  </div>
+  <h1 style="margin-top:9mm">خطة التطوير المقترحة</h1>
+  <table>
+    <tr><th>المرحلة</th><th>الميزات</th><th>الفائدة</th></tr>
+    <tr><td><b>1.5</b></td><td style="text-align:right">ترجمة عربية تلقائية للكلام على الفيديو، وإزالة فترات الصمت، والتحرير بالنص</td><td style="text-align:right">مهمة جداً لذوي الإعاقة السمعية، وتوفر ساعات من الكتابة اليدوية</td></tr>
+    <tr><td><b>1.6</b></td><td style="text-align:right">قوالب هوية المدينة الجاهزة: الألوان والخطوط والشعارات لكل إدارة</td><td style="text-align:right">فيديوهات مطابقة للهوية من أول مرة</td></tr>
+    <tr><td><b>1.7</b></td><td style="text-align:right">مساعد مونتاج: اقتراح أفضل اللقطات والعناوين، ومطابقة القص مع إيقاع الموسيقى</td><td style="text-align:right">سرعة أكبر في إنتاج الريلز اليومية</td></tr>
+    <tr><td><b>1.8</b></td><td style="text-align:right">مزامنة المشاريع بين الآيفون والماك، والمشاركة السريعة من التطبيقات الأخرى</td><td style="text-align:right">التصوير على الجوال والإكمال على الماك</td></tr>
+    <tr><td><b>1.9</b></td><td style="text-align:right">تعديل التركيز في فيديوهات الوضع السينمائي من الآيفون</td><td style="text-align:right">تحكم احترافي بعمق المشهد</td></tr>
+  </table>
+  <p class="note">الخطة مرنة: ترتيب المراحل يتغير حسب ملاحظات زملاء مركز الإنتاج بعد التجربة.</p>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>9</span></div>
+</section>
+
+<!-- 10 المطلوب -->
+<section class="page">
+  <div class="top"><span><b>لقطة</b> · المبادرة رقم 2</span><span>الخطوات القادمة</span></div>
+  <h1>المطلوب للانطلاق</h1>
+  <p class="lead">التطبيق جاهز للتجربة الآن على الآيفون والماك. نقترح الخطوات التالية لتعميمه على فريق مركز الإنتاج:</p>
+  <div class="ask"><div class="k">1</div><div><b>اعتماد المبادرة</b><p>اعتماد «لقطة» أداةً رسمية للمونتاج اليومي في مركز الإنتاج، إلى جانب الأدوات الاحترافية للمشاريع الكبيرة.</p></div></div>
+  <div class="ask"><div class="k">2</div><div><b>فترة تجربة لمدة أسبوعين</b><p>تجربة التطبيق مع موظفي المركز، ومنهم الزملاء من ذوي الإعاقة السمعية والموظفون الجدد، وجمع الملاحظات في نموذج واحد لتنفيذها في الإصدار التالي.</p></div></div>
+  <div class="ask"><div class="k">3</div><div><b>حساب مطوّر أبل باسم المؤسسة</b><p>لتثبيت التطبيق رسمياً على أجهزة الفريق وتحديثه بسهولة، بدل التثبيت اليدوي الحالي. التكلفة المعلنة 99 دولاراً سنوياً (≈ 364 درهم) للمؤسسة كلها، لا لكل مستخدم.</p></div></div>
+  <div class="ask"><div class="k">4</div><div><b>ورشة تعريفية قصيرة</b><p>جلسة عملية مدتها ساعة، مدعومة بشرح مرئي مكتوب يناسب ذوي الإعاقة السمعية.</p></div></div>
+  <div class="quote" style="margin-top:8mm">من «راصد» إلى «لقطة»: مبادرات داخلية تبني أدواتنا بأيدينا، وتوفّر التكاليف، وتجعل العمل أسهل للجميع.<small>قسم الاتصال المؤسسي · مدينة الشارقة للخدمات الإنسانية</small></div>
+  <div class="foot"><span>مبادرة لقطة · قسم الاتصال المؤسسي</span><span>10</span></div>
+</section>
+
+</body>
+</html>
