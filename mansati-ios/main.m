@@ -32,7 +32,9 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     vc.title = title;
     MNNav *n = [[MNNav alloc] initWithRootViewController:vc];
     n.navigationBar.prefersLargeTitles = YES;
-    n.tabBarItem = [[UITabBarItem alloc] initWithTitle:title image:[UIImage systemImageNamed:icon] selectedImage:[UIImage systemImageNamed:iconOn]];
+    // أيقونات بخط أرفع
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightRegular];
+    n.tabBarItem = [[UITabBarItem alloc] initWithTitle:title image:[UIImage systemImageNamed:icon withConfiguration:cfg] selectedImage:[UIImage systemImageNamed:iconOn withConfiguration:cfg]];
     return n;
 }
 
@@ -44,14 +46,19 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     UINavigationBarAppearance *nb = [UINavigationBarAppearance new];
     [nb configureWithOpaqueBackground];
     nb.backgroundColor = MNBg; nb.shadowColor = UIColor.clearColor;
-    nb.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: MNFont(17, UIFontWeightBold)};
-    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: MNFont(32, UIFontWeightHeavy)};
+    nb.titleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(17, UIFontWeightBold)};
+    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(32, UIFontWeightHeavy)};
     UINavigationBar.appearance.standardAppearance = nb;
     UINavigationBar.appearance.scrollEdgeAppearance = nb;
     UINavigationBar.appearance.compactAppearance = nb;
     UITabBarAppearance *tb = [UITabBarAppearance new];
     [tb configureWithOpaqueBackground];
-    tb.backgroundColor = [UIColor colorWithRed:0.07 green:0.075 blue:0.095 alpha:1];
+    tb.backgroundColor = [UIColor colorWithRed:0.059 green:0.071 blue:0.094 alpha:1];
+    tb.shadowColor = [UIColor colorWithWhite:1 alpha:0.06];
+    for (UITabBarItemAppearance *ia in @[tb.stackedLayoutAppearance, tb.inlineLayoutAppearance, tb.compactInlineLayoutAppearance]) {
+        ia.normal.iconColor = MNDim; ia.normal.titleTextAttributes = @{NSForegroundColorAttributeName: MNDim, NSFontAttributeName: MNFont(10, UIFontWeightMedium)};
+        ia.selected.iconColor = MNAccent; ia.selected.titleTextAttributes = @{NSForegroundColorAttributeName: MNAccent, NSFontAttributeName: MNFont(10, UIFontWeightSemibold)};
+    }
     UITabBar.appearance.standardAppearance = tb;
     if (@available(iOS 15.0, *)) UITabBar.appearance.scrollEdgeAppearance = tb;
 

@@ -205,7 +205,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     if (t.imdb > 0) {
         UIButton *imdb = [UIButton buttonWithType:UIButtonTypeCustom];
         NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@" IMDb " attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy], NSForegroundColorAttributeName: UIColor.blackColor, NSBackgroundColorAttributeName: MNGold}];
-        [s appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"  %.1f", t.imdb] attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:20 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.whiteColor}]];
+        [s appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"  %.1f", t.imdb] attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:20 weight:UIFontWeightBold], NSForegroundColorAttributeName: MNText}]];
         [s appendAttributedString:[[NSAttributedString alloc] initWithString:@" / 10" attributes:@{NSFontAttributeName: MNFont(13, UIFontWeightRegular), NSForegroundColorAttributeName: MNDim}]];
         [imdb setAttributedTitle:s forState:UIControlStateNormal];
         imdb.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
@@ -282,8 +282,9 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         for (NSDictionary *s in self.seasons) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
             b.titleLabel.numberOfLines = 2; b.titleLabel.textAlignment = NSTextAlignmentCenter;
-            NSMutableAttributedString *a = [[NSMutableAttributedString alloc] initWithString:[NSString stringWithFormat:@"الموسم %@", s[@"n"]] attributes:@{NSFontAttributeName: MNFont(15, UIFontWeightBold), NSForegroundColorAttributeName: UIColor.whiteColor}];
-            if ([s[@"eps"] integerValue]) [a appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\n" stringByAppendingString:MNCount([s[@"eps"] integerValue], @"episode")] attributes:@{NSFontAttributeName: MNFont(11, UIFontWeightRegular), NSForegroundColorAttributeName: MNDim}]];
+            BOOL cur = [s[@"id"] isEqualToString:self.openSeason];
+            NSMutableAttributedString *a = [[NSMutableAttributedString alloc] initWithString:[NSString stringWithFormat:@"الموسم %@", s[@"n"]] attributes:@{NSFontAttributeName: MNFont(15, UIFontWeightBold), NSForegroundColorAttributeName: cur ? MNOnAccent : MNText}];
+            if ([s[@"eps"] integerValue]) [a appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\n" stringByAppendingString:MNCount([s[@"eps"] integerValue], @"episode")] attributes:@{NSFontAttributeName: MNFont(11, UIFontWeightRegular), NSForegroundColorAttributeName: cur ? MNOnAccent : MNDim}]];
             [b setAttributedTitle:a forState:UIControlStateNormal];
             b.backgroundColor = [s[@"id"] isEqualToString:self.openSeason] ? MNAccent : MNCard2;
             b.layer.cornerRadius = 12; b.contentEdgeInsets = UIEdgeInsetsMake(4, 16, 4, 16);
@@ -422,7 +423,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         if (p[@"photo"]) MNImage(iv, p[@"photo"], 68);
         else { iv.image = [UIImage systemImageNamed:@"person.fill"]; iv.tintColor = MNDim; iv.contentMode = UIViewContentModeCenter; }
         [b addSubview:iv];
-        UILabel *n = [[UILabel alloc] initWithFrame:CGRectMake(0, 72, 78, 32)]; n.text = p[@"name"]; n.font = MNFont(12, UIFontWeightSemibold); n.textColor = UIColor.whiteColor; n.numberOfLines = 2; n.textAlignment = NSTextAlignmentCenter;
+        UILabel *n = [[UILabel alloc] initWithFrame:CGRectMake(0, 72, 78, 32)]; n.text = p[@"name"]; n.font = MNFont(12, UIFontWeightSemibold); n.textColor = MNText; n.numberOfLines = 2; n.textAlignment = NSTextAlignmentCenter;
         [b addSubview:n];
         if (p[@"role"]) { UILabel *r = [[UILabel alloc] initWithFrame:CGRectMake(0, 104, 78, 16)]; r.text = p[@"role"]; r.font = MNFont(10, UIFontWeightRegular); r.textColor = MNDim; r.textAlignment = NSTextAlignmentCenter; [b addSubview:r]; }
         b.accessibilityLabel = p[@"role"] ? [NSString stringWithFormat:@"%@ بدور %@", p[@"name"], p[@"role"]] : p[@"name"];
@@ -565,7 +566,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
         [b setTitle:@" شاهدتها" forState:UIControlStateNormal];
         [b setImage:[UIImage systemImageNamed:@"checkmark.circle.fill"] forState:UIControlStateNormal];
-        b.titleLabel.font = MNFont(14, UIFontWeightBold); b.tintColor = UIColor.whiteColor; b.backgroundColor = MNAccent; b.layer.cornerRadius = 10;
+        b.titleLabel.font = MNFont(14, UIFontWeightBold); b.tintColor = MNOnAccent; [b setTitleColor:MNOnAccent forState:UIControlStateNormal]; b.backgroundColor = MNAccent; b.layer.cornerRadius = 10;
         b.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12); b.translatesAutoresizingMaskIntoConstraints = NO;
         b.accessibilityIdentifier = next[@"id"];
         [b addTarget:self action:@selector(markNext:) forControlEvents:UIControlEventTouchUpInside];

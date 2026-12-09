@@ -68,7 +68,7 @@
 - (UISegmentedControl *)seg:(NSArray *)items {
     UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:items];
     s.selectedSegmentIndex = 0; s.selectedSegmentTintColor = MNAccent;
-    [s setTitleTextAttributes:@{NSFontAttributeName: MNFont(13, UIFontWeightSemibold), NSForegroundColorAttributeName: UIColor.whiteColor} forState:UIControlStateNormal];
+    [s setTitleTextAttributes:@{NSFontAttributeName: MNFont(13, UIFontWeightSemibold), NSForegroundColorAttributeName: MNText} forState:UIControlStateNormal];
     [s addTarget:self action:@selector(apply) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:s];
     return s;
@@ -79,7 +79,7 @@
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.face = [UIImageView new]; self.face.layer.cornerRadius = 40; self.face.clipsToBounds = YES; self.face.contentMode = UIViewContentModeScaleAspectFill; self.face.backgroundColor = MNCard2;
     [self.view addSubview:self.face];
-    self.nameLabel = [UILabel new]; self.nameLabel.font = MNFont(22, UIFontWeightHeavy); self.nameLabel.textColor = UIColor.whiteColor; self.nameLabel.text = self.name; self.nameLabel.numberOfLines = 2;
+    self.nameLabel = [UILabel new]; self.nameLabel.font = MNFont(22, UIFontWeightHeavy); self.nameLabel.textColor = MNText; self.nameLabel.text = self.name; self.nameLabel.numberOfLines = 2;
     [self.view addSubview:self.nameLabel];
     self.countLabel = [UILabel new]; self.countLabel.font = MNFont(13, UIFontWeightRegular); self.countLabel.textColor = MNDim;
     [self.view addSubview:self.countLabel];
@@ -197,12 +197,12 @@
     note.text = @"الوقت محسوب من الحلقات التي علّمتها والأفلام التي علّمتها كمشاهَدة.";
     [st addArrangedSubview:note];
 }
-- (UILabel *)header:(NSString *)t { UILabel *l = [UILabel new]; l.text = t; l.font = MNFont(19, UIFontWeightBold); l.textColor = UIColor.whiteColor; return l; }
+- (UILabel *)header:(NSString *)t { UILabel *l = [UILabel new]; l.text = t; l.font = MNFont(19, UIFontWeightBold); l.textColor = MNText; return l; }
 - (UIView *)row:(NSArray<NSArray *> *)cells {
     UIStackView *h = [UIStackView new]; h.spacing = 10; h.distribution = UIStackViewDistributionFillEqually;
     for (NSArray *c in cells) {
         UIView *b = [UIView new]; b.backgroundColor = MNCard; b.layer.cornerRadius = 14;
-        UILabel *v = [UILabel new]; v.text = c[0]; v.font = MNFont(22, UIFontWeightHeavy); v.textColor = UIColor.whiteColor; v.textAlignment = NSTextAlignmentCenter; v.adjustsFontSizeToFitWidth = YES; v.minimumScaleFactor = 0.6;
+        UILabel *v = [UILabel new]; v.text = c[0]; v.font = MNFont(22, UIFontWeightHeavy); v.textColor = MNText; v.textAlignment = NSTextAlignmentCenter; v.adjustsFontSizeToFitWidth = YES; v.minimumScaleFactor = 0.6;
         UILabel *k = [UILabel new]; k.text = c[1]; k.font = MNFont(12, UIFontWeightMedium); k.textColor = MNDim; k.textAlignment = NSTextAlignmentCenter;
         v.translatesAutoresizingMaskIntoConstraints = NO; k.translatesAutoresizingMaskIntoConstraints = NO;
         [b addSubview:v]; [b addSubview:k];
@@ -214,7 +214,7 @@
 }
 - (UIView *)bar:(NSString *)name value:(double)v {
     UIView *row = [UIView new];
-    UILabel *l = [UILabel new]; l.text = name; l.font = MNFont(14, UIFontWeightSemibold); l.textColor = UIColor.whiteColor; l.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *l = [UILabel new]; l.text = name; l.font = MNFont(14, UIFontWeightSemibold); l.textColor = MNText; l.translatesAutoresizingMaskIntoConstraints = NO;
     UIView *track = [UIView new]; track.backgroundColor = MNCard2; track.layer.cornerRadius = 5; track.translatesAutoresizingMaskIntoConstraints = NO;
     UIView *fill = [UIView new]; fill.backgroundColor = MNAccent; fill.layer.cornerRadius = 5; fill.translatesAutoresizingMaskIntoConstraints = NO;
     [row addSubview:l]; [row addSubview:track]; [track addSubview:fill];
@@ -282,12 +282,12 @@ static NSInteger firstNumber(NSString *s) {
     self.title = @"استيراد سجل نتفليكس";
     self.view.backgroundColor = MNBg;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"إيقاف" style:UIBarButtonItemStylePlain target:self action:@selector(stop)];
-    self.status = [UILabel new]; self.status.font = MNFont(18, UIFontWeightBold); self.status.textColor = UIColor.whiteColor; self.status.numberOfLines = 0; self.status.textAlignment = NSTextAlignmentCenter;
+    self.status = [UILabel new]; self.status.font = MNFont(18, UIFontWeightBold); self.status.textColor = MNText; self.status.numberOfLines = 0; self.status.textAlignment = NSTextAlignmentCenter;
     self.detail = [UILabel new]; self.detail.font = MNFont(14, UIFontWeightRegular); self.detail.textColor = MNDim; self.detail.numberOfLines = 0; self.detail.textAlignment = NSTextAlignmentCenter;
     self.bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault]; self.bar.progressTintColor = MNAccent;
     self.doneBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.doneBtn setTitle:@"تم" forState:UIControlStateNormal]; self.doneBtn.titleLabel.font = MNFont(17, UIFontWeightBold);
-    self.doneBtn.backgroundColor = MNAccent; [self.doneBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; self.doneBtn.layer.cornerRadius = 14; self.doneBtn.hidden = YES;
+    self.doneBtn.backgroundColor = MNAccent; [self.doneBtn setTitleColor:MNOnAccent forState:UIControlStateNormal]; self.doneBtn.layer.cornerRadius = 14; self.doneBtn.hidden = YES;
     [self.doneBtn addTarget:self action:@selector(stop) forControlEvents:UIControlEventTouchUpInside];
     for (UIView *v in @[self.status, self.detail, self.bar, self.doneBtn]) [self.view addSubview:v];
     [self prepare];

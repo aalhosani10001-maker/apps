@@ -17,39 +17,39 @@
     if ((self = [super initWithFrame:f])) {
         _poster = [UIImageView new];
         _poster.contentMode = UIViewContentModeScaleAspectFill; _poster.clipsToBounds = YES;
-        _poster.layer.cornerRadius = 10; _poster.backgroundColor = MNCard2;
-        _poster.layer.borderWidth = 0.5; _poster.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.08].CGColor;
+        _poster.layer.cornerRadius = 12; _poster.backgroundColor = MNCard2;
+        _poster.layer.borderWidth = 0.5; _poster.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.06].CGColor;
         [self.contentView addSubview:_poster];
         _placeholder = [UILabel new];
         _placeholder.font = MNFont(13, UIFontWeightSemibold); _placeholder.textColor = MNDim;
         _placeholder.numberOfLines = 4; _placeholder.textAlignment = NSTextAlignmentCenter;
         [_poster addSubview:_placeholder];
         _score = [UILabel new];
-        _score.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightBold];
-        _score.textColor = UIColor.blackColor; _score.backgroundColor = MNGold;
-        _score.textAlignment = NSTextAlignmentCenter; _score.layer.cornerRadius = 5; _score.clipsToBounds = YES;
+        _score.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
+        _score.textColor = MNGold; _score.backgroundColor = [UIColor colorWithRed:0.059 green:0.071 blue:0.090 alpha:0.88];
+        _score.textAlignment = NSTextAlignmentCenter; _score.layer.cornerRadius = 6; _score.clipsToBounds = YES;
         [self.contentView addSubview:_score];
         _badgeNew = [UILabel new];
-        _badgeNew.text = @"جديد"; _badgeNew.font = MNFont(11, UIFontWeightBold); _badgeNew.textColor = UIColor.whiteColor;
+        _badgeNew.text = @"جديد"; _badgeNew.font = MNFont(10, UIFontWeightBold); _badgeNew.textColor = MNOnAccent;
         _badgeNew.backgroundColor = MNAccent; _badgeNew.textAlignment = NSTextAlignmentCenter; _badgeNew.layer.cornerRadius = 5; _badgeNew.clipsToBounds = YES;
         [self.contentView addSubview:_badgeNew];
         _icons = [UIStackView new]; _icons.spacing = 3; _icons.axis = UILayoutConstraintAxisHorizontal;
         [self.contentView addSubview:_icons];
         // علامات: في مفضّلتي، وشاهدته، وشريط تقدّم المسلسل
         _favMark = [self markWithIcon:@"bookmark.fill" color:MNAccent];
-        _seenMark = [self markWithIcon:@"checkmark" color:[UIColor colorWithRed:0.18 green:0.75 blue:0.42 alpha:1]];
+        _seenMark = [self markWithIcon:@"checkmark" color:[UIColor colorWithRed:0.30 green:0.72 blue:0.48 alpha:1]];
         _progTrack = [UIView new]; _progTrack.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55]; _progTrack.layer.cornerRadius = 2; _progTrack.clipsToBounds = YES;
         _progFill = [UIView new]; _progFill.backgroundColor = MNAccent;
         [_progTrack addSubview:_progFill];
         [self.contentView addSubview:_progTrack];
         // عدد الحلقات المتبقية للمسلسلات التي بدأتها
         _remain = [UILabel new];
-        _remain.font = MNFont(11, UIFontWeightHeavy); _remain.textColor = UIColor.whiteColor;
+        _remain.font = MNFont(11, UIFontWeightHeavy); _remain.textColor = MNText;
  _remain.textAlignment = NSTextAlignmentCenter;
         _remain.layer.cornerRadius = 8; _remain.clipsToBounds = YES;
         [self.contentView addSubview:_remain];
         _name = [UILabel new];
-        _name.font = MNFont(13, UIFontWeightSemibold); _name.textColor = UIColor.whiteColor; _name.numberOfLines = 1;
+        _name.font = MNFont(12, UIFontWeightSemibold); _name.textColor = MNText; _name.numberOfLines = 1;
         _name.textAlignment = NSTextAlignmentCenter;
         [self.contentView addSubview:_name];
         _sub = [UILabel new];
@@ -59,9 +59,9 @@
     return self;
 }
 - (UIImageView *)markWithIcon:(NSString *)icon color:(UIColor *)c {
-    UIImageView *m = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightHeavy]]];
-    m.contentMode = UIViewContentModeCenter; m.tintColor = UIColor.whiteColor; m.backgroundColor = c;
-    m.layer.cornerRadius = 11; m.clipsToBounds = YES; m.layer.borderWidth = 1.5; m.layer.borderColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
+    UIImageView *m = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:9 weight:UIImageSymbolWeightBold]]];
+    m.contentMode = UIViewContentModeCenter; m.tintColor = MNOnAccent; m.backgroundColor = c;
+    m.layer.cornerRadius = 9; m.clipsToBounds = YES; m.layer.borderWidth = 1; m.layer.borderColor = [UIColor colorWithWhite:0 alpha:0.3].CGColor;
     [self.contentView addSubview:m];
     return m;
 }
@@ -69,26 +69,26 @@
     [super layoutSubviews];
     CGFloat w = self.contentView.bounds.size.width, ph = round(w * 1.5);
     // العلامات أسفل يسار الملصق (شعارات المنصات أسفل اليمين)
-    CGFloat mx = 6;
-    for (UIView *m in @[self.seenMark, self.favMark]) { if (m.hidden) continue; m.frame = CGRectMake(mx, ph - 28, 22, 22); mx += 26; }
+    // العلامات صغيرة أعلى يمين الملصق، والتقييم أسفل يساره، وشعارات المنصات أسفل يمينه
+    CGFloat mx = w - 6 - 18;
+    for (UIView *m in @[self.seenMark, self.favMark]) { if (m.hidden) continue; m.frame = CGRectMake(mx, 6, 18, 18); mx -= 22; }
     self.progTrack.frame = CGRectMake(6, ph - 4 - 2, w - 12, 4);
     if (!self.remain.hidden) {
         [self.remain sizeToFit];
         CGFloat rw = MIN(w - 12, MAX(40, self.remain.bounds.size.width + 14));
-        BOOL marks = !self.seenMark.hidden || !self.favMark.hidden;
-        self.remain.frame = CGRectMake(6, ph - (marks ? 28 + 23 : 28), rw, 19);
+        self.remain.frame = CGRectMake(6, ph - (self.score.hidden ? 28 : 28 + 22), rw, 18);
     }
     self.progFill.frame = CGRectMake(0, 0, (w - 12) * self.progress, 4);
     self.poster.frame = CGRectMake(0, 0, w, ph);
     self.placeholder.frame = CGRectInset(self.poster.bounds, 8, 8);
     [self.score sizeToFit];
     CGFloat sw = self.score.bounds.size.width + 10;
-    self.score.frame = CGRectMake(w - sw - 5, 5, sw, 18);
+    self.score.frame = CGRectMake(6, ph - 26, sw, 18);
     [self.badgeNew sizeToFit];
-    self.badgeNew.frame = CGRectMake(5, 5, self.badgeNew.bounds.size.width + 10, 18);
+    self.badgeNew.frame = CGRectMake(6, 6, self.badgeNew.bounds.size.width + 10, 17);
     CGSize is = [self.icons systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
-    self.icons.frame = CGRectMake(w - is.width - 5, ph - 25, is.width, 20);
-    self.name.frame = CGRectMake(0, ph + 5, w, 18);
+    self.icons.frame = CGRectMake(w - is.width - 6, ph - 24, is.width, 18);
+    self.name.frame = CGRectMake(0, ph + 6, w, 17);
     self.sub.frame = CGRectMake(0, ph + 23, w, 15);
 }
 - (void)show:(MNTitle *)t {
@@ -151,9 +151,9 @@
     NSArray *mine = t.myOffers;
     for (MNOffer *o in [mine subarrayWithRange:NSMakeRange(0, MIN(3, mine.count))]) {
         UIImageView *iv = [UIImageView new];
-        iv.layer.cornerRadius = 5; iv.clipsToBounds = YES; iv.layer.borderWidth = 1; iv.layer.borderColor = [UIColor colorWithWhite:0 alpha:0.5].CGColor;
-        [iv.widthAnchor constraintEqualToConstant:20].active = YES; [iv.heightAnchor constraintEqualToConstant:20].active = YES;
-        MNImage(iv, o.icon ?: [MNStore.shared packageInfo:o.pkg][@"icon"], 20);
+        iv.layer.cornerRadius = 4; iv.clipsToBounds = YES; iv.layer.borderWidth = 0.5; iv.layer.borderColor = [UIColor colorWithWhite:0 alpha:0.4].CGColor;
+        [iv.widthAnchor constraintEqualToConstant:17].active = YES; [iv.heightAnchor constraintEqualToConstant:17].active = YES;
+        MNImage(iv, o.icon ?: [MNStore.shared packageInfo:o.pkg][@"icon"], 17);
         [self.icons addArrangedSubview:iv];
     }
     [self setNeedsLayout];
@@ -174,7 +174,7 @@
 UICollectionViewFlowLayout *MNRowLayout(void) {
     UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
     l.scrollDirection = UICollectionViewScrollDirectionHorizontal;
-    l.itemSize = CGSizeMake(118, 118 * 1.5 + 40);
+    l.itemSize = CGSizeMake(106, 106 * 1.5 + 40);
     l.minimumLineSpacing = 10;
     l.sectionInset = UIEdgeInsetsMake(0, 16, 0, 16);
     return l;
@@ -297,7 +297,7 @@ UIViewController *MNRTL(UIViewController *child) {
         BOOL on = [self.selected containsObject:key], ex = [self.excluded containsObject:key];
         b.backgroundColor = on ? MNAccent : ex ? [UIColor colorWithRed:0.35 green:0.1 blue:0.12 alpha:1] : MNCard2;
         NSString *t = self.options[b.tag][1];
-        NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:ex ? [@"بدون " stringByAppendingString:t] : t attributes:@{NSFontAttributeName: MNFont(14, UIFontWeightSemibold), NSForegroundColorAttributeName: on || ex ? UIColor.whiteColor : [UIColor colorWithWhite:1 alpha:0.85]}];
+        NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:ex ? [@"بدون " stringByAppendingString:t] : t attributes:@{NSFontAttributeName: MNFont(14, UIFontWeightSemibold), NSForegroundColorAttributeName: on ? MNOnAccent : ex ? UIColor.whiteColor : MNText}];
         [b setAttributedTitle:as forState:UIControlStateNormal];
         b.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
     }
@@ -367,7 +367,7 @@ UIViewController *MNRTL(UIViewController *child) {
     [super viewDidLoad];
     self.view.backgroundColor = MNBg;
     UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
-    l.minimumLineSpacing = 18; l.minimumInteritemSpacing = 10;
+    l.minimumLineSpacing = 20; l.minimumInteritemSpacing = 12;
     l.sectionInset = UIEdgeInsetsMake(12, 16, 30, 16);
     self.cv = [[UICollectionView alloc] initWithFrame:self.view.bounds collectionViewLayout:l];
     self.cv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -386,7 +386,7 @@ UIViewController *MNRTL(UIViewController *child) {
     self.retry = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.retry setTitle:@"إعادة المحاولة" forState:UIControlStateNormal];
     self.retry.titleLabel.font = MNFont(16, UIFontWeightBold);
-    self.retry.backgroundColor = MNAccent; [self.retry setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    self.retry.backgroundColor = MNAccent; [self.retry setTitleColor:MNOnAccent forState:UIControlStateNormal];
     self.retry.layer.cornerRadius = 12; self.retry.hidden = YES;
     [self.retry addTarget:self action:@selector(again) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.retry];
@@ -476,7 +476,7 @@ UIViewController *MNRTL(UIViewController *child) {
 - (CGSize)collectionView:(UICollectionView *)cv layout:(UICollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)ip {
     CGFloat w = cv.bounds.size.width - 32;
     NSInteger cols = MAX(3, (NSInteger)floor((w + 10) / 150));
-    CGFloat iw = floor((w - (cols - 1) * 10) / cols);
+    CGFloat iw = floor((w - (cols - 1) * 12) / cols);
     return CGSizeMake(iw, round(iw * 1.5) + 40);
 }
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip {
@@ -573,8 +573,8 @@ UIViewController *MNRTL(UIViewController *child) {
     NSArray *sel = MNStore.shared.viewPlatforms;
     for (UIButton *b in self.typeButtons) {
         BOOL on = b.tag == type;
-        [b setTitleColor:on ? UIColor.whiteColor : MNDim forState:UIControlStateNormal];
-        b.tintColor = on ? UIColor.whiteColor : MNDim;
+        [b setTitleColor:on ? MNOnAccent : MNDim forState:UIControlStateNormal];
+        b.tintColor = on ? MNOnAccent : MNDim;
         b.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
     }
     [self styleButton:self.allBtn on:sel.count == 0 dim:NO];
@@ -586,7 +586,7 @@ UIViewController *MNRTL(UIViewController *child) {
     iv.layer.borderColor = on ? MNAccent.CGColor : UIColor.clearColor.CGColor;
     iv.alpha = !on && dim ? 0.4 : 1;
     if (b == self.allBtn) iv.backgroundColor = on ? MNAccent : MNCard2;
-    l.textColor = on ? UIColor.whiteColor : MNDim;
+    l.textColor = on ? MNText : MNDim;
     check.hidden = !on || b == self.allBtn;
     b.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
 }

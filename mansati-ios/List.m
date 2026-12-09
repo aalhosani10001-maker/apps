@@ -153,7 +153,7 @@
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
-    c.backgroundColor = MNCard; c.textLabel.textColor = UIColor.whiteColor; c.textLabel.font = MNFont(16, UIFontWeightMedium);
+    c.backgroundColor = MNCard; c.textLabel.textColor = MNText; c.textLabel.font = MNFont(16, UIFontWeightMedium);
     c.detailTextLabel.textColor = MNDim;
     c.tintColor = MNAccent;
     if (ip.section == 3) {
@@ -168,7 +168,7 @@
         }
         if (ip.row == 0) {
             c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
-            c.backgroundColor = MNCard; c.textLabel.textColor = UIColor.whiteColor; c.textLabel.font = MNFont(16, UIFontWeightSemibold);
+            c.backgroundColor = MNCard; c.textLabel.textColor = MNText; c.textLabel.font = MNFont(16, UIFontWeightSemibold);
             c.detailTextLabel.textColor = MNDim;
             c.textLabel.text = cl.name.length ? cl.name : @"حسابي";
             c.detailTextLabel.text = cl.email;

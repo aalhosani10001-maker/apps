@@ -8,7 +8,7 @@
         self.backgroundColor = MNBg; self.selectionStyle = UITableViewCellSelectionStyleNone;
         _logo = [UIImageView new]; _logo.layer.cornerRadius = 6; _logo.clipsToBounds = YES;
         [self.contentView addSubview:_logo];
-        _head = [UILabel new]; _head.font = MNFont(19, UIFontWeightBold); _head.textColor = UIColor.whiteColor;
+        _head = [UILabel new]; _head.font = MNFont(19, UIFontWeightBold); _head.textColor = MNText;
         [self.contentView addSubview:_head];
         _all = [UIButton buttonWithType:UIButtonTypeSystem];
         [_all setTitle:@"عرض الكل" forState:UIControlStateNormal];
@@ -98,7 +98,7 @@
     [self.errorView addSubview:self.errorLabel];
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; b.tag = 2;
     [b setTitle:@"إعادة المحاولة" forState:UIControlStateNormal]; b.titleLabel.font = MNFont(16, UIFontWeightBold);
-    b.backgroundColor = MNAccent; [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; b.layer.cornerRadius = 12;
+    b.backgroundColor = MNAccent; [b setTitleColor:MNOnAccent forState:UIControlStateNormal]; b.layer.cornerRadius = 12;
     [b addTarget:self action:@selector(start) forControlEvents:UIControlEventTouchUpInside];
     [self.errorView addSubview:b];
     [self.view addSubview:self.errorView];

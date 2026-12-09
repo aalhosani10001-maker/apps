@@ -147,6 +147,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     NSInteger n = self.query.activeCount - (self.query.type ? 1 : 0) - self.query.packages.count;
     [self.filterBtn setTitle:n ? [NSString stringWithFormat:@" الفلاتر (%ld)", (long)n] : @" الفلاتر" forState:UIControlStateNormal];
     self.filterBtn.backgroundColor = n ? MNAccent : MNCard2;
+    [self.filterBtn setTitleColor:n ? MNOnAccent : MNText forState:UIControlStateNormal]; self.filterBtn.tintColor = n ? MNOnAccent : MNText;
     [self.sortBtn setTitle:[@" " stringByAppendingString:sortName(self.query.sort)] forState:UIControlStateNormal];
     NSArray *ch = activeChips(self.query);
     NSMutableArray *opts = [NSMutableArray array];
@@ -273,7 +274,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     self.applyBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     self.applyBtn.backgroundColor = MNAccent; self.applyBtn.layer.cornerRadius = 14;
     self.applyBtn.titleLabel.font = MNFont(17, UIFontWeightBold);
-    [self.applyBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [self.applyBtn setTitleColor:MNOnAccent forState:UIControlStateNormal];
     [self.applyBtn setTitle:@"عرض النتائج" forState:UIControlStateNormal];
     [self.applyBtn addTarget:self action:@selector(apply) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.applyBtn];
@@ -281,7 +282,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
 
 - (UIView *)switchRow:(NSString *)text sw:(UISwitch *)sw {
     UIView *v = [UIView new];
-    UILabel *l = [UILabel new]; l.text = text; l.textColor = UIColor.whiteColor; l.font = MNFont(15, UIFontWeightMedium); l.numberOfLines = 2; l.tag = 1; l.textAlignment = NSTextAlignmentRight;
+    UILabel *l = [UILabel new]; l.text = text; l.textColor = MNText; l.font = MNFont(15, UIFontWeightMedium); l.numberOfLines = 2; l.tag = 1; l.textAlignment = NSTextAlignmentRight;
     [v addSubview:l]; [v addSubview:sw];
     sw.onTintColor = MNAccent;
     [sw addTarget:self action:@selector(changed) forControlEvents:UIControlEventValueChanged];
@@ -341,7 +342,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
 
     for (NSArray *s in self.sections) {
         if ([s[0] length]) {
-            UILabel *t = [UILabel new]; t.text = s[0]; t.font = MNFont(18, UIFontWeightBold); t.textColor = UIColor.whiteColor; t.textAlignment = NSTextAlignmentRight;
+            UILabel *t = [UILabel new]; t.text = s[0]; t.font = MNFont(18, UIFontWeightBold); t.textColor = MNText; t.textAlignment = NSTextAlignmentRight;
             t.accessibilityTraits = UIAccessibilityTraitHeader;
             [self.scroll addSubview:t]; [self.views addObject:t];
         }

@@ -1,5 +1,5 @@
 # منصّاتي — mansati-ios
-iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.0 (build 21) — official sources.
+iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.1 (build 22) — official sources + «ليل هادئ» theme.
 
 ## Sources (3.0)
 - TMDB (official, free key in TMDB.m `TMDB_KEY`): browse/discover, search (Arabic+English), providers per country, details, seasons/episodes, cast, trailers, person credits, /find by IMDb id.
@@ -26,3 +26,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - TMDB key added 2026-12-10. Live probe (public WEB repo, tools/probe-mansati.py w/o TMDB part): IMDb ratings file 8.8MB 1.74M rows OK, JW link query + packages OK. TMDB responses not live-tested (private CI minutes exhausted; key must not go to the public repo).
 - TV age filter applied locally from content ratings (unknown rating → excluded when age filter set).
 - Widget not done (needs Swift).
+
+## Theme (3.1, user picked «ليل هادئ»)
+- MN.h: bg #12151C, card #1B2029, card2 #252B36, accent teal #5EC4B6 with dark text MNOnAccent #0E2B27, text MNText #E6E8EB, dim #8A93A3, gold #F2C94C.
+- Poster: rating small dark pill bottom-left (gold text), seen/fav marks 18pt top-right, platform logos 17pt bottom-right, radius 12; home row items 106pt; thinner tab icons.
+- Sort is an action sheet (no UIMenu). All digits Western; Arabic date formatter uses ar@numbers=latn.

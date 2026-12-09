@@ -1,11 +1,13 @@
 #import <UIKit/UIKit.h>
 
-#define MNAccent [UIColor colorWithRed:0.98 green:0.36 blue:0.30 alpha:1]
-#define MNGold [UIColor colorWithRed:0.96 green:0.77 blue:0.09 alpha:1]
-#define MNBg [UIColor colorWithRed:0.05 green:0.055 blue:0.075 alpha:1]
-#define MNCard [UIColor colorWithRed:0.11 green:0.115 blue:0.15 alpha:1]
-#define MNCard2 [UIColor colorWithRed:0.17 green:0.18 blue:0.22 alpha:1]
-#define MNDim [UIColor colorWithWhite:1 alpha:0.6]
+#define MNAccent [UIColor colorWithRed:0.369 green:0.769 blue:0.714 alpha:1]   // فيروزي هادئ (ثيم ليل هادئ)
+#define MNOnAccent [UIColor colorWithRed:0.055 green:0.169 blue:0.153 alpha:1] // نص داكن فوق اللون الأساسي
+#define MNText [UIColor colorWithRed:0.902 green:0.910 blue:0.922 alpha:1]
+#define MNGold [UIColor colorWithRed:0.949 green:0.788 blue:0.298 alpha:1]
+#define MNBg [UIColor colorWithRed:0.071 green:0.082 blue:0.110 alpha:1]
+#define MNCard [UIColor colorWithRed:0.106 green:0.125 blue:0.161 alpha:1]
+#define MNCard2 [UIColor colorWithRed:0.145 green:0.169 blue:0.212 alpha:1]
+#define MNDim [UIColor colorWithRed:0.541 green:0.576 blue:0.639 alpha:1]
 #define MNListChanged @"MNListChanged"
 #define MNCloudChanged @"MNCloudChanged"
 #define MNPlatformsChanged @"MNPlatformsChanged"
