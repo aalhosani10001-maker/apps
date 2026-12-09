@@ -4,7 +4,7 @@
 #import <UserNotifications/UserNotifications.h>
 
 #ifndef TMDB_KEY
-#define TMDB_KEY @"__TMDB_KEY__"
+#define TMDB_KEY @"a78e9302f1dbcd3fd9146db34ac51bb2"
 #endif
 
 static NSString *TS(id v) { if ([v isKindOfClass:NSString.class]) return [v length] ? v : nil; if ([v isKindOfClass:NSNumber.class]) return [v stringValue]; return nil; }
