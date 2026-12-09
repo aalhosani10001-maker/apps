@@ -23,6 +23,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - No UIContextMenu (RTL mirrored) — long-press action sheet. Strip NSNull. Western digits only.
 
 ## Open
-- Needs TMDB key from user before build is functional. Not tested against live TMDB/IMDb from build machine (network blocked).
+- TMDB key added 2026-12-10. Live probe (public WEB repo, tools/probe-mansati.py w/o TMDB part): IMDb ratings file 8.8MB 1.74M rows OK, JW link query + packages OK. TMDB responses not live-tested (private CI minutes exhausted; key must not go to the public repo).
 - TV age filter applied locally from content ratings (unknown rating → excluded when age filter set).
 - Widget not done (needs Swift).

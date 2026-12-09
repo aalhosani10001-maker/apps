@@ -21,7 +21,7 @@ static void jwGQL(NSString *q, NSDictionary *vars, double maxAge, void (^done)(N
 @implementation MNWatch
 // منصات المصدر القديم مرة كل شهر، لنعرف رمز كل منصة عنده
 + (void)packages:(void (^)(NSArray *pk))done {
-    jwGQL(@"query P($country: Country!) { packages(country: $country, platform: WEB, includeAddons: true) { shortName clearName technicalName } }", @{@"country": MNStore.shared.country ?: @"AE"}, 30 * 86400, ^(NSDictionary *d) {
+    jwGQL(@"query P($country: Country!) { packages(country: $country, platform: WEB, includeAddons: false) { shortName clearName technicalName } }", @{@"country": MNStore.shared.country ?: @"AE"}, 30 * 86400, ^(NSDictionary *d) {
         done([d[@"packages"] isKindOfClass:NSArray.class] ? d[@"packages"] : @[]);
     });
 }
@@ -38,7 +38,7 @@ static void jwGQL(NSString *q, NSDictionary *vars, double maxAge, void (^done)(N
     if (!t.offers.count || !t.title.length) { done(NO); return; }
     [self packages:^(NSArray *pk) {
         NSString *q = @"query S($country: Country!, $lang: Language!, $filter: TitleFilter) { popularTitles(country: $country, first: 6, filter: $filter) { edges { node { id objectType content(country: $country, language: $lang) { title originalReleaseYear externalIds { imdbId } } offers(country: $country, platform: WEB) { monetizationType standardWebURL availableTo subtitleLanguages audioLanguages package { shortName clearName } } } } } }";
-        NSDictionary *f = @{@"searchQuery": t.title, @"objectTypes": @[t.isShow ? @"SHOW" : @"MOVIE"], @"includeTitlesWithoutUrl": @YES};
+        NSDictionary *f = @{@"searchQuery": t.title, @"objectTypes": @[t.isShow ? @"SHOW" : @"MOVIE"]};
         jwGQL(q, @{@"country": MNStore.shared.country ?: @"AE", @"lang": @"en", @"filter": f}, 12 * 3600, ^(NSDictionary *d) {
             NSArray *edges = [d[@"popularTitles"][@"edges"] isKindOfClass:NSArray.class] ? d[@"popularTitles"][@"edges"] : @[];
             NSDictionary *hit = nil;
