@@ -99,7 +99,7 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     [BGTaskScheduler.sharedScheduler submitTaskRequest:r error:nil];
 }
 
-// عند فتح التطبيق: نفحص الجديد إذا مرّت ٦ ساعات على آخر فحص
+// عند فتح التطبيق: نفحص الجديد إذا مرّت 6 ساعات على آخر فحص
 - (void)applicationDidBecomeActive:(UIApplication *)app {
     [MNCloud.shared pullMerge:NO done:nil];
     [MNRatings refreshIfNeeded];

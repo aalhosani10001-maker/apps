@@ -84,7 +84,7 @@
 #pragma mark - الإعدادات
 
 @interface MNSettingsVC () <UIDocumentPickerDelegate>
-@property (nonatomic) NSInteger pickMode;   // ١ مجلد، ٢ استرجاع، ٣ سجل نتفليكس
+@property (nonatomic) NSInteger pickMode;   // 1 مجلد، 2 استرجاع، 3 سجل نتفليكس
 @property (nonatomic, strong) NSArray<NSDictionary *> *packages;
 @property (nonatomic, copy) NSString *filter;
 @property (nonatomic) BOOL showAll;
@@ -357,7 +357,7 @@
     }
     if (row == 3) { [self pick:2]; return; }
     if (row == 4) {
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"استيراد سجل نتفليكس" message:@"١. افتح موقع نتفليكس من المتصفح، ثم الحساب ← الملف الشخصي ← نشاط المشاهدة.\n٢. في أسفل الصفحة اضغط «تنزيل الكل» فيُحفظ ملف السجل.\n٣. ارجع هنا واختر الملف، فيعلّم التطبيق كل ما شاهدته تلقائياً." preferredStyle:UIAlertControllerStyleAlert];
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"استيراد سجل نتفليكس" message:@"1. افتح موقع نتفليكس من المتصفح، ثم الحساب ← الملف الشخصي ← نشاط المشاهدة.\n2. في أسفل الصفحة اضغط «تنزيل الكل» فيُحفظ ملف السجل.\n3. ارجع هنا واختر الملف، فيعلّم التطبيق كل ما شاهدته تلقائياً." preferredStyle:UIAlertControllerStyleAlert];
         [a addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:nil]];
         [a addAction:[UIAlertAction actionWithTitle:@"افتح صفحة نشاط المشاهدة" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://www.netflix.com/viewingactivity"] options:@{} completionHandler:nil]; }]];
         [a addAction:[UIAlertAction actionWithTitle:@"اختر الملف" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self pick:3]; }]];

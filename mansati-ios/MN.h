@@ -28,7 +28,7 @@ void MNOpenURL(NSString *url);
 NSString *MNPlatformName(NSString *name);
 NSInteger MNDaysUntil(NSString *date);          // عدد الأيام حتى التاريخ (سالب = مضى)، NSNotFound بدون تاريخ
 NSString *MNCountdown(NSInteger days);          // باقي يومين، باقي يوم، تعرض الآن…
-NSString *MNEpCode(NSDictionary *ep);           // م٢ ح٣
+NSString *MNEpCode(NSDictionary *ep);           // م2 ح3
 NSArray<NSDictionary *> *MNFollowSections(void); // أقسام المتابعة: {key, title, items}   // اسم المنصة بالعربي إن وُجد
 void MNTranslate(NSString *text, void (^done)(NSString *ar));
 void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
@@ -95,7 +95,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @property (nonatomic, copy) NSString *country;
 @property (nonatomic, strong) NSArray<NSString *> *platforms;   // رموز المنصات المختارة
 @property (nonatomic) BOOL includeRent, notify;
-// اختيار الشريط العلوي: النوع (٠ الكل، ١ أفلام، ٢ مسلسلات) والمنصات المعروضة (فارغ = كل منصاتي)
+// اختيار الشريط العلوي: النوع (0 الكل، 1 أفلام، 2 مسلسلات) والمنصات المعروضة (فارغ = كل منصاتي)
 @property (nonatomic, readonly) NSInteger viewType;
 @property (nonatomic, strong, readonly) NSArray<NSString *> *viewPlatforms;
 - (void)setViewType:(NSInteger)type platforms:(NSArray<NSString *> *)platforms;
@@ -120,7 +120,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 - (NSDictionary *)upcomingEpisode:(NSString *)jwid;
 - (void)applyWatched:(NSString *)jwid;                 // أقرب حلقة لم تنزل بعد
 - (double)activity:(NSString *)jwid;
-- (NSDictionary *)leaving:(MNTitle *)t;                             // {days, name} إذا سيغادر منصاتي خلال ٣٠ يوماً
+- (NSDictionary *)leaving:(MNTitle *)t;                             // {days, name} إذا سيغادر منصاتي خلال 30 يوماً
 // تقييمي وملاحظاتي
 - (NSInteger)myRating:(NSString *)jwid;
 - (void)setMyRating:(NSInteger)r title:(MNTitle *)t;

@@ -66,8 +66,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
 
     self.filterBtn = [self pill:@"line.3.horizontal.decrease.circle" action:@selector(openFilters)];
-    self.sortBtn = [self pill:@"arrow.up.arrow.down" action:nil];
-    self.sortBtn.showsMenuAsPrimaryAction = YES;
+    self.sortBtn = [self pill:@"arrow.up.arrow.down" action:@selector(openSort)];
     [self.view addSubview:self.filterBtn];
     [self.view addSubview:self.sortBtn];
 
@@ -133,18 +132,22 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     self.grid.view.frame = CGRectMake(0, top, w, self.view.bounds.size.height - top);
 }
 
+// قائمة الترتيب كورقة إجراءات (القوائم المنبثقة من النظام تقلب العربي)
+- (void)openSort {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"الترتيب" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSString *s in @[@"POPULAR", @"TRENDING", @"IMDB_SCORE", @"RELEASE_YEAR", @"ALPHABETICAL", @"RANDOM"]) {
+        BOOL on = [self.query.sort ?: @"POPULAR" isEqualToString:s];
+        [a addAction:[UIAlertAction actionWithTitle:on ? [@"✓ " stringByAppendingString:sortName(s)] : sortName(s) style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { self.query.sort = s; [self apply]; }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.sourceView = self.sortBtn;
+    [self presentViewController:a animated:YES completion:nil];
+}
 - (void)refreshBar {
     NSInteger n = self.query.activeCount - (self.query.type ? 1 : 0) - self.query.packages.count;
     [self.filterBtn setTitle:n ? [NSString stringWithFormat:@" الفلاتر (%ld)", (long)n] : @" الفلاتر" forState:UIControlStateNormal];
     self.filterBtn.backgroundColor = n ? MNAccent : MNCard2;
     [self.sortBtn setTitle:[@" " stringByAppendingString:sortName(self.query.sort)] forState:UIControlStateNormal];
-    NSMutableArray *acts = [NSMutableArray array];
-    for (NSString *s in @[@"POPULAR", @"TRENDING", @"IMDB_SCORE", @"RELEASE_YEAR", @"ALPHABETICAL", @"RANDOM"]) {
-        UIAction *a = [UIAction actionWithTitle:sortName(s) image:nil identifier:nil handler:^(UIAction *x) { self.query.sort = s; [self apply]; }];
-        a.state = [self.query.sort isEqualToString:s] ? UIMenuElementStateOn : UIMenuElementStateOff;
-        [acts addObject:a];
-    }
-    self.sortBtn.menu = [UIMenu menuWithTitle:@"الترتيب" children:acts];
     NSArray *ch = activeChips(self.query);
     NSMutableArray *opts = [NSMutableArray array];
     for (NSArray *c in ch) [opts addObject:@[c[0], [c[1] stringByAppendingString:@"  ✕"]]];
@@ -315,14 +318,14 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     [self.sections addObject:@[@"", self.matchRow, @""]];
 
     NSInteger y = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
-    NSArray *yo = @[@[@"any", @"أي سنة"], @[@"this", @(y).stringValue], @[@"last", @(y - 1).stringValue], @[@"5", @"آخر ٥ سنوات"], @[@"2010", @"٢٠١٠–٢٠١٩"], @[@"2000", @"٢٠٠٠–٢٠٠٩"], @[@"1990", @"التسعينات"], @[@"1980", @"الثمانينات"], @[@"old", @"قبل ١٩٨٠"], @[@"custom", @"تحديد سنوات…"]];
+    NSArray *yo = @[@[@"any", @"أي سنة"], @[@"this", @(y).stringValue], @[@"last", @(y - 1).stringValue], @[@"5", @"آخر 5 سنوات"], @[@"2010", @"2010–2019"], @[@"2000", @"2000–2009"], @[@"1990", @"التسعينات"], @[@"1980", @"الثمانينات"], @[@"old", @"قبل 1980"], @[@"custom", @"تحديد سنوات…"]];
     NSString *ysel = [self yearKey];
     NSMutableArray *yo2 = [yo mutableCopy];
     if ([ysel isEqualToString:@"custom"]) yo2[yo2.count - 1] = @[@"custom", [NSString stringWithFormat:@"%ld–%ld", (long)(q.yearMin ?: 1900), (long)(q.yearMax ?: y)]];
     self.years = [self chips:yo2 multi:NO selected:@[ysel ?: @"any"]];
     [self.sections addObject:@[@"سنة الإصدار", self.years, @""]];
 
-    NSArray *io = @[@[@0, @"أي تقييم"], @[@6, @"٦+"], @[@7, @"٧+"], @[@7.5, @"٧٫٥+"], @[@8, @"٨+"], @[@8.5, @"٨٫٥+"]];
+    NSArray *io = @[@[@0, @"أي تقييم"], @[@6, @"6+"], @[@7, @"7+"], @[@7.5, @"7.5+"], @[@8, @"8+"], @[@8.5, @"8.5+"]];
     self.imdb = [self chips:io multi:NO selected:@[@(q.imdbMin)]];
     [self.sections addObject:@[@"تقييم آي إم دي بي", self.imdb, @""]];
 
@@ -418,7 +421,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
 - (void)askYears {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"تحديد السنوات" message:@"اكتب سنة البداية والنهاية" preferredStyle:UIAlertControllerStyleAlert];
     NSInteger y = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
-    [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.placeholder = @"من سنة (مثال ١٩٩٥)"; t.keyboardType = UIKeyboardTypeNumberPad; t.textAlignment = NSTextAlignmentCenter; }];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.placeholder = @"من سنة (مثال 1995)"; t.keyboardType = UIKeyboardTypeNumberPad; t.textAlignment = NSTextAlignmentCenter; }];
     [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.placeholder = [NSString stringWithFormat:@"إلى سنة (مثال %ld)", (long)y]; t.keyboardType = UIKeyboardTypeNumberPad; t.textAlignment = NSTextAlignmentCenter; }];
     [a addAction:[UIAlertAction actionWithTitle:@"إلغاء" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { [self.years.selected removeAllObjects]; [self.years.selected addObject:@"any"]; [self readBack]; [self build]; [self preview]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"تم" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
@@ -448,7 +451,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
         if (self.q.matchAll && self.q.genres.count > 1) {
             n = 0; for (MNTitle *t in items) { BOOL all = YES; for (NSString *g in self.q.genres) if (![t.genres containsObject:g]) all = NO; if (all) n++; }
         }
-        NSString *t = !items ? @"عرض النتائج" : n == 0 ? @"لا توجد نتائج — خفّف الفلاتر" : items.count >= 40 && n >= 40 ? @"عرض النتائج (أكثر من ٤٠)" : [NSString stringWithFormat:@"عرض %@", MNCount(n, @"title")];
+        NSString *t = !items ? @"عرض النتائج" : n == 0 ? @"لا توجد نتائج — خفّف الفلاتر" : items.count >= 40 && n >= 40 ? @"عرض النتائج (أكثر من 40)" : [NSString stringWithFormat:@"عرض %@", MNCount(n, @"title")];
         [self.applyBtn setTitle:t forState:UIControlStateNormal];
     }];
 }

@@ -454,7 +454,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     [self.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:self.similar[ip.item]] animated:YES];
 }
 
-// تقييمي من ٥ نجوم وملاحظة
+// تقييمي من 5 نجوم وملاحظة
 - (UIView *)myRatingView {
     UIView *box = [UIView new]; box.backgroundColor = MNCard; box.layer.cornerRadius = 14;
     UIStackView *v = [UIStackView new]; v.axis = UILayoutConstraintAxisVertical; v.spacing = 8; v.translatesAutoresizingMaskIntoConstraints = NO;
@@ -465,7 +465,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         UIButton *s = [UIButton buttonWithType:UIButtonTypeSystem];
         [s setImage:[UIImage systemImageNamed:i <= r ? @"star.fill" : @"star" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:26 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
         s.tintColor = i <= r ? MNGold : MNDim; s.tag = i;
-        s.accessibilityLabel = [NSString stringWithFormat:@"%ld من ٥", (long)i];
+        s.accessibilityLabel = [NSString stringWithFormat:@"%ld من 5", (long)i];
         [s addTarget:self action:@selector(rate:) forControlEvents:UIControlEventTouchUpInside];
         [stars addArrangedSubview:s];
     }
@@ -605,7 +605,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
         NSDate *d = [in dateFromString:e[@"date"]];
         if (d) {
-            NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar-AE"]; out.dateFormat = @"d MMMM yyyy";
+            NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; out.dateFormat = @"d MMMM yyyy";
             BOOL future = [d timeIntervalSinceNow] > 0;
             [bits addObject:[(future ? @"تنزل " : @"") stringByAppendingString:[out stringFromDate:d]]];
         }

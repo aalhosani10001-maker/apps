@@ -363,7 +363,7 @@ static NSInteger firstNumber(NSString *s) {
                     NSString *et = norm(e[@"title"] ?: @"");
                     if (et.length && ([et isEqualToString:want] || (want.length > 5 && ([et containsString:want] || [want containsString:et])))) { match = e; break; }
                 }
-                // «الحلقة ٣» بدون اسم: نطابق بالرقم
+                // «الحلقة 3» بدون اسم: نطابق بالرقم
                 if (!match) { NSInteger n = firstNumber(w[@"ep"]); if (n && ([w[@"ep"] hasPrefix:@"Episode"] || [w[@"ep"] hasPrefix:@"الحلقة"])) for (NSDictionary *e in eps) if ((!s || [e[@"s"] integerValue] == s) && [e[@"n"] integerValue] == n) { match = e; break; } }
                 if (match && ![MNStore.shared episodeSeen:match[@"id"]]) { [MNStore.shared setEpisode:match[@"id"] seen:YES show:hit]; got++; }
                 else if (match) got++;

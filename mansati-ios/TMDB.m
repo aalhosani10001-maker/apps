@@ -464,7 +464,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     [MNNet.shared get:MNTMDBURL(path, @{@"language": @"en-US"}) maxAge:[self age:6 * 3600] low:NO done:^(id j, NSString *err) { en = j; e1 = err; if (--pending == 0) fin(); }];
     [MNNet.shared get:MNTMDBURL(path, @{@"language": @"ar"}) maxAge:[self age:24 * 3600] low:NO done:^(id j, NSString *err) { ar = j; if (--pending == 0) fin(); }];
 }
-// كل حلقات المسلسل لمتابعة التقدم: طلب للمواسم ثم طلب لكل ٢٠ موسماً
+// كل حلقات المسلسل لمتابعة التقدم: طلب للمواسم ثم طلب لكل 20 موسماً
 - (void)showEpisodes:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *, NSString *))done { [self showEpisodes:jwid low:NO done:done]; }
 - (void)showEpisodes:(NSString *)jwid low:(BOOL)low done:(void (^)(NSArray<NSDictionary *> *, NSString *))done {
     if (![MNKindOf(jwid) isEqualToString:@"tv"]) { done(nil, @"تعذّر تحميل الحلقات."); return; }

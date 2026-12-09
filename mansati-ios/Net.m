@@ -27,7 +27,7 @@ static NSString *netKey(NSString *s) {
 - (instancetype)init {
     if ((self = [super init])) {
         NSURLSessionConfiguration *c = NSURLSessionConfiguration.defaultSessionConfiguration;
-        c.timeoutIntervalForRequest = 10;      // لا ننتظر أي طلب أكثر من ١٠ ثوانٍ
+        c.timeoutIntervalForRequest = 10;      // لا ننتظر أي طلب أكثر من 10 ثوانٍ
         c.timeoutIntervalForResource = 20;
         c.HTTPMaximumConnectionsPerHost = 8;
         c.URLCache = nil;
@@ -40,7 +40,7 @@ static NSString *netKey(NSString *s) {
         NSFileManager *fm = NSFileManager.defaultManager;
         [fm createDirectoryAtPath:_dir withIntermediateDirectories:YES attributes:nil error:nil];
         NSString *dir = _dir;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_BACKGROUND, 0), ^{   // تنظيف ما مضى عليه أكثر من ٣٠ يوماً
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_BACKGROUND, 0), ^{   // تنظيف ما مضى عليه أكثر من 30 يوماً
             for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
                 NSString *p = [dir stringByAppendingPathComponent:f];
                 NSDate *m = [fm attributesOfItemAtPath:p error:nil].fileModificationDate;
@@ -104,7 +104,7 @@ static NSString *netKey(NSString *s) {
         double now = NSDate.date.timeIntervalSince1970;
         while (self.sent.count && now - [self.sent[0] doubleValue] > 1) [self.sent removeObjectAtIndex:0];
         double at = self.pauseUntil;
-        if (self.sent.count >= 30) at = MAX(at, [self.sent[self.sent.count - 30] doubleValue] + 1.01);   // ٣٠ طلب بالثانية كحد أعلى (المسموح ٥٠)
+        if (self.sent.count >= 30) at = MAX(at, [self.sent[self.sent.count - 30] doubleValue] + 1.01);   // 30 طلب بالثانية كحد أعلى (المسموح 50)
         if (at > now) {
             if (!self.timer) { self.timer = YES; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((at - now) * NSEC_PER_SEC)), self.q, ^{ self.timer = NO; [self pump]; }); }
             return;
