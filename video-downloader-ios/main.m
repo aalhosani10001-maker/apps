@@ -15,7 +15,7 @@ NSString *VGLocalized(NSString *s) {
 }
 NSString *VGArNum(double v, int decimals) {
     NSNumberFormatter *f = [NSNumberFormatter new];
-    f.locale = [NSLocale localeWithLocaleIdentifier:VGIsArabic() ? @"ar-EG" : @"en-US"];
+    f.locale = [NSLocale localeWithLocaleIdentifier:@"en-US"];   // أرقام إنجليزية دائماً
     f.numberStyle = NSNumberFormatterDecimalStyle;
     f.minimumFractionDigits = decimals; f.maximumFractionDigits = decimals;
     return [f stringFromNumber:@(v)];
@@ -53,6 +53,8 @@ NSString *VGDocs(void) {
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.child; }
 @end
 
+UIViewController *VGWrapRTL(UIViewController *vc) { return [[VGRTL alloc] initWithChild:vc]; }
+
 @interface AppDelegate : UIResponder <UIApplicationDelegate, UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @property (nonatomic, strong) UIView *cover;
@@ -74,7 +76,7 @@ static void onCrash(NSException *e) {
     // اللغة: العربية افتراضياً حتى لو كان نظام الجهاز بالإنجليزي، ويمكن تغييرها من داخل التطبيق
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback error:nil];
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    self.window.tintColor = VGAccent;
+    self.window.tintColor = VGInk;
     NSSetUncaughtExceptionHandler(onCrash);
     UINavigationController *nav = [[VGNav alloc] initWithRootViewController:[BrowserVC new]];
     self.nav = nav;

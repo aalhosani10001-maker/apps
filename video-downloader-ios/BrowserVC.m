@@ -23,49 +23,6 @@ static NSString *const kLongPressJS =
 "document.addEventListener('touchmove',function(e){if(t&&e.touches.length&&(Math.abs(e.touches[0].clientX-sx)>10||Math.abs(e.touches[0].clientY-sy)>10)){clearTimeout(t);t=null}},{passive:true,capture:true});"
 "document.addEventListener('click',function(e){if(Date.now()-fired<900){e.preventDefault();e.stopPropagation();}},true);})();";
 
-static NSString *esc(NSString *s) {
-    s = s ?: @"";
-    for (NSArray *p in @[@[@"&", @"&amp;"], @[@"<", @"&lt;"], @[@">", @"&gt;"], @[@"\"", @"&quot;"], @[@"'", @"&#39;"]]) s = [s stringByReplacingOccurrencesOfString:p[0] withString:p[1]];
-    return s;
-}
-// الصفحة الرئيسية: المواقع المحفوظة كمربعات + طريقة الاستخدام
-static NSString *homeHTML(BOOL priv) {
-    BOOL ar = VGIsArabic();
-    NSMutableString *tiles = [NSMutableString string];
-    for (NSDictionary *b in VGStore.shared.bookmarks) {
-        NSURL *u = [NSURL URLWithString:b[@"url"]];
-        NSString *host = u.host ?: @"";
-        NSString *letter = host.length ? [[host hasPrefix:@"www."] ? [host substringFromIndex:4] : host substringToIndex:1].uppercaseString : @"•";
-        NSUInteger hue = host.hash % 360;
-        [tiles appendFormat:@"<a class='t' href='%@'><span class='i' style='background:hsl(%lu,40%%,48%%)'>%@<img src='https://www.google.com/s2/favicons?sz=64&domain=%@' onerror='this.remove()'></span><span class='n'>%@</span></a>",
-            esc(b[@"url"]), (unsigned long)hue, esc(letter), esc(host), esc(b[@"title"])];
-    }
-    NSString *css = @"<style>body{font-family:-apple-system;background:#f4f2ee;color:#151515;padding:22px 18px;line-height:1.7;margin:0}"
-    "h1{font-size:26px;margin:8px 0 4px}h2{font-size:17px;margin:22px 0 8px;opacity:.7}.s{background:#fff;border-radius:16px;padding:14px 16px;margin:10px 0;border:1px solid #dedad2;font-size:15px}"
-    "b{color:#e5482d}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px}.t{text-decoration:none;color:inherit;text-align:center;display:block}"
-    ".i{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:58px;margin:0 auto 5px;border-radius:15px;color:#fff;font-weight:700;font-size:24px;overflow:hidden}"
-    ".i img{position:absolute;inset:9px;width:40px;height:40px;background:#fff;border-radius:9px;padding:0}.n{font-size:12px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}"
-    ".p{background:#2c2240;color:#efe9ff;border-radius:18px;padding:18px;margin-bottom:14px}.p h1{color:#fff}"
-    "@media(prefers-color-scheme:dark){body{background:#121212;color:#f1efea}.s{background:#1c1c1c;border-color:#2e2e2e}}</style>";
-    NSString *head = [NSString stringWithFormat:@"<html dir='%@' lang='%@'><head><meta name='viewport' content='width=device-width,initial-scale=1'>%@</head><body>", ar ? @"rtl" : @"ltr", ar ? @"ar" : @"en", css];
-    NSMutableString *h = [head mutableCopy];
-    if (priv) [h appendString:ar ? @"<div class='p'><h1>🕶 تصفح خفي</h1>لا يُحفظ أي شيء من هذه الصفحة: لا سجل، ولا كوكيز، ولا بيانات دخول. كل شيء يُمسح عند إغلاق الصفحات الخفية.</div>"
-                                   : @"<div class='p'><h1>🕶 Private browsing</h1>Nothing from this page is kept: no history, cookies or logins. Everything is wiped when you close the private pages.</div>"];
-    else [h appendString:ar ? @"<h1>محمّل الفيديو</h1>" : @"<h1>Video Downloader</h1>"];
-    if (tiles.length) [h appendFormat:@"<h2>%@</h2><div class='g'>%@</div>", ar ? @"المواقع المحفوظة" : @"Saved sites", tiles];
-    if (ar) [h appendString:@"<h2>طريقة التحميل</h2>"
-        "<div class='s'><b>١.</b> اكتب رابطاً أو كلمة بحث في الأعلى، أو اضغط زر اللصق.</div>"
-        "<div class='s'><b>٢.</b> شغّل الفيديو في الصفحة، فيظهر زر أحمر «تحميل الفيديو» مع كل الجودات وأحجامها.</div>"
-        "<div class='s'>إذا لم يظهر الزر، اضغط زر الفحص في الشريط السفلي. وزر «المزيد» فيه حفظ المواقع والسجل والتصفح الخفي والاتصال الخاص.</div>"
-        "</body></html>"];
-    else [h appendString:@"<h2>How to download</h2>"
-        "<div class='s'><b>1.</b> Type a link or search words above, or tap paste.</div>"
-        "<div class='s'><b>2.</b> Play the video; a red “Download video” button appears with every quality and its size.</div>"
-        "<div class='s'>If it doesn't appear, tap the scan button in the bottom bar. The “More” button has saved sites, history, private browsing and private connection.</div>"
-        "</body></html>"];
-    return h;
-}
-
 #pragma mark - منع الإعلانات
 
 static NSArray<NSString *> *adHosts(void) {
@@ -131,24 +88,19 @@ static void compileAdRules(void (^done)(void)) {
 
 #pragma mark - الصفحة الواحدة
 
-@interface VGTab : NSObject <WKScriptMessageHandler>
-@property (nonatomic, strong) WKWebView *web;
-@property (nonatomic, strong) NSMutableArray<NSDictionary *> *found;
-@property (nonatomic, weak) BrowserVC *owner;
-@property (nonatomic, copy) NSString *allowOnce;   // رابط وافق عليه المستخدم
-@property (nonatomic, strong) NSURLRequest *pending;  // صفحة محفوظة تُحمَّل عند فتحها
-@property (nonatomic) BOOL priv, desktop;
-@end
 
-@interface BrowserVC ()
+@interface BrowserVC () <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) NSMutableArray<VGTab *> *tabs;
 @property (nonatomic, strong) VGTab *current;
-@property (nonatomic, strong) UIView *webHost;
+@property (nonatomic, strong) UIView *webHost, *topBar, *fieldBox;
 @property (nonatomic, strong) UITextField *urlField;
 @property (nonatomic, strong) UIImageView *fieldIcon;
-@property (nonatomic, strong) UIButton *grabBtn;
+@property (nonatomic, strong) UIButton *grabBtn, *reloadBtn, *cancelBtn, *tabsBtn;
 @property (nonatomic, strong) UIProgressView *loadBar;
-@property (nonatomic, strong) UIBarButtonItem *libItem, *tabsItem, *backItem, *fwdItem, *moreItem, *reloadItem, *bookItem;
+@property (nonatomic, strong) UIBarButtonItem *libItem, *tabsItem, *backItem, *fwdItem, *moreItem, *bookItem;
+@property (nonatomic, strong) UITableView *suggest;
+@property (nonatomic, strong) NSArray<NSDictionary *> *suggestions;
+@property (nonatomic, strong) NSLayoutConstraint *cancelShown, *cancelHidden;
 @property (nonatomic) NSInteger blockedCount;
 @property (nonatomic, strong) UILabel *toast;
 - (void)tab:(VGTab *)t found:(NSString *)url page:(NSString *)page title:(NSString *)title;
@@ -161,10 +113,30 @@ static void compileAdRules(void (^done)(void)) {
     if (d[@"url"]) [self.owner tab:self found:d[@"url"] page:self.web.URL.absoluteString ?: d[@"page"] title:self.web.title ?: d[@"title"]];
     else if ([d[@"lp"] isKindOfClass:NSString.class]) [self.owner linkHeld:d[@"lp"] tab:self];
 }
+- (NSString *)host { return self.web.URL.host ?: self.pending.URL.host; }
+- (NSString *)displayTitle {
+    NSString *t = self.web.title.length ? self.web.title : self.host;
+    if (!t.length) t = self.priv ? L(@"صفحة خفية") : L(@"صفحة البداية");
+    return t;
+}
 @end
 
 static NSString *const kDesktopUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
-static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 blue:0.33 alpha:1]; }
+static NSString *shortHost(NSString *h) { return [h hasPrefix:@"www."] ? [h substringFromIndex:4] : h; }
+
+// زر الصفحات: مربع بإطار ورقم بداخله مثل كروم
+static UIImage *tabsGlyph(NSUInteger n) {
+    UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24, 24)];
+    UIImage *img = [r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+        UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(2.5, 2.5, 19, 19) cornerRadius:5];
+        p.lineWidth = 1.8; [UIColor.blackColor setStroke]; [p stroke];
+        NSString *s = n > 99 ? @":D" : [NSString stringWithFormat:@"%lu", (unsigned long)n];
+        NSDictionary *at = @{NSFontAttributeName: [UIFont systemFontOfSize:n > 9 ? 10 : 12 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.blackColor};
+        CGSize sz = [s sizeWithAttributes:at];
+        [s drawAtPoint:CGPointMake((24 - sz.width) / 2, (24 - sz.height) / 2) withAttributes:at];
+    }];
+    return [img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
 
 @implementation BrowserVC
 
@@ -173,46 +145,84 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.tabs = [NSMutableArray array];
 
-    self.webHost = [UIView new];
-    self.webHost.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.webHost];
+    // الشريط العلوي: خانة العنوان مثل سفاري
+    self.topBar = [UIView new];
+    self.topBar.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.topBar];
+    UIView *hair = [UIView new];
+    hair.backgroundColor = UIColor.separatorColor;
+    hair.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.topBar addSubview:hair];
+
+    self.fieldBox = [UIView new];
+    self.fieldBox.layer.cornerRadius = 12; self.fieldBox.layer.cornerCurve = kCACornerCurveContinuous;
+    self.fieldBox.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.topBar addSubview:self.fieldBox];
+    self.fieldIcon = [UIImageView new];
+    self.fieldIcon.contentMode = UIViewContentModeScaleAspectFit;
+    self.fieldIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.fieldBox addSubview:self.fieldIcon];
 
     UITextField *f = [UITextField new];
-    f.placeholder = L(@"ابحث أو اكتب رابطاً");
     f.borderStyle = UITextBorderStyleNone;
-    f.backgroundColor = UIColor.tertiarySystemFillColor;
-    f.layer.cornerRadius = 10;
-    f.font = [UIFont systemFontOfSize:15];
+    f.font = [UIFont systemFontOfSize:16];
     f.keyboardType = UIKeyboardTypeWebSearch;
     f.autocapitalizationType = UITextAutocapitalizationTypeNone;
     f.autocorrectionType = UITextAutocorrectionTypeNo;
+    f.spellCheckingType = UITextSpellCheckingTypeNo;
     f.returnKeyType = UIReturnKeyGo;
     f.clearButtonMode = UITextFieldViewModeWhileEditing;
+    f.textAlignment = NSTextAlignmentCenter;
     f.delegate = self;
-    f.frame = CGRectMake(0, 0, 280, 36);
-    UIView *lv = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 32, 36)];
-    self.fieldIcon = [[UIImageView alloc] initWithFrame:CGRectMake(9, 10, 16, 16)];
-    self.fieldIcon.contentMode = UIViewContentModeScaleAspectFit;
-    [lv addSubview:self.fieldIcon];
-    f.leftView = lv; f.leftViewMode = UITextFieldViewModeAlways;
+    [f addTarget:self action:@selector(typed) forControlEvents:UIControlEventEditingChanged];
+    f.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.fieldBox addSubview:f];
     self.urlField = f;
-    self.navigationItem.titleView = f;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"doc.on.clipboard"] style:UIBarButtonItemStylePlain target:self action:@selector(pasteGo)];
-    self.reloadItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise"] style:UIBarButtonItemStylePlain target:self action:@selector(reloadOrStop)];
-    self.navigationItem.leftBarButtonItem = self.reloadItem;
+
+    self.reloadBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.reloadBtn addTarget:self action:@selector(reloadOrStop) forControlEvents:UIControlEventTouchUpInside];
+    self.reloadBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.fieldBox addSubview:self.reloadBtn];
+
+    self.cancelBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.cancelBtn setTitle:L(@"إلغاء") forState:UIControlStateNormal];
+    self.cancelBtn.titleLabel.font = [UIFont systemFontOfSize:16];
+    [self.cancelBtn addTarget:self action:@selector(cancelEditing) forControlEvents:UIControlEventTouchUpInside];
+    self.cancelBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    self.cancelBtn.alpha = 0;
+    [self.cancelBtn setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.topBar addSubview:self.cancelBtn];
 
     self.loadBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleBar];
     self.loadBar.translatesAutoresizingMaskIntoConstraints = NO;
     self.loadBar.progressTintColor = VGAccent;
-    [self.view addSubview:self.loadBar];
+    self.loadBar.trackTintColor = UIColor.clearColor;
+    [self.topBar addSubview:self.loadBar];
+
+    self.webHost = [UIView new];
+    self.webHost.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view insertSubview:self.webHost belowSubview:self.topBar];
+
+    // اقتراحات أثناء الكتابة: من المفضلة والسجل
+    self.suggest = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.suggest.dataSource = self; self.suggest.delegate = self;
+    self.suggest.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    self.suggest.hidden = YES;
+    self.suggest.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.suggest];
 
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.backgroundColor = VGAccent;
+    b.tintColor = UIColor.whiteColor;
     [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
-    b.layer.cornerRadius = 26;
-    b.layer.shadowOpacity = 0.25; b.layer.shadowRadius = 8; b.layer.shadowOffset = CGSizeMake(0, 3);
-    b.contentEdgeInsets = UIEdgeInsetsMake(0, 26, 0, 26);
+    [b setImage:[UIImage systemImageNamed:@"arrow.down.circle.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    b.layer.cornerRadius = 24;
+    b.layer.shadowColor = UIColor.blackColor.CGColor;
+    b.layer.shadowOpacity = 0.22; b.layer.shadowRadius = 12; b.layer.shadowOffset = CGSizeMake(0, 5);
+    b.contentEdgeInsets = UIEdgeInsetsMake(0, 22, 0, 22);
+    b.imageEdgeInsets = UIEdgeInsetsMake(0, -4, 0, 4);
+    b.titleEdgeInsets = UIEdgeInsetsMake(0, 4, 0, -4);
     b.translatesAutoresizingMaskIntoConstraints = NO;
     b.hidden = YES;
     [b addTarget:self action:@selector(showFound) forControlEvents:UIControlEventTouchUpInside];
@@ -220,33 +230,62 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     self.grabBtn = b;
 
     UILayoutGuide *g = self.view.safeAreaLayoutGuide;
+    self.cancelShown = [self.fieldBox.trailingAnchor constraintEqualToAnchor:self.cancelBtn.leadingAnchor constant:-10];
+    self.cancelHidden = [self.fieldBox.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor constant:-12];
     [NSLayoutConstraint activateConstraints:@[
-        [self.webHost.topAnchor constraintEqualToAnchor:g.topAnchor],
+        [self.topBar.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.topBar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.topBar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.topBar.bottomAnchor constraintEqualToAnchor:g.topAnchor constant:56],
+        [hair.leadingAnchor constraintEqualToAnchor:self.topBar.leadingAnchor], [hair.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor],
+        [hair.bottomAnchor constraintEqualToAnchor:self.topBar.bottomAnchor], [hair.heightAnchor constraintEqualToConstant:0.5],
+        [self.fieldBox.leadingAnchor constraintEqualToAnchor:self.topBar.leadingAnchor constant:12],
+        self.cancelHidden,
+        [self.fieldBox.topAnchor constraintEqualToAnchor:g.topAnchor constant:7],
+        [self.fieldBox.heightAnchor constraintEqualToConstant:42],
+        [self.cancelBtn.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor constant:-14],
+        [self.cancelBtn.centerYAnchor constraintEqualToAnchor:self.fieldBox.centerYAnchor],
+        [self.fieldIcon.leadingAnchor constraintEqualToAnchor:self.fieldBox.leadingAnchor constant:12],
+        [self.fieldIcon.centerYAnchor constraintEqualToAnchor:self.fieldBox.centerYAnchor],
+        [self.fieldIcon.widthAnchor constraintEqualToConstant:15], [self.fieldIcon.heightAnchor constraintEqualToConstant:15],
+        [f.leadingAnchor constraintEqualToAnchor:self.fieldIcon.trailingAnchor constant:8],
+        [f.trailingAnchor constraintEqualToAnchor:self.reloadBtn.leadingAnchor constant:-4],
+        [f.topAnchor constraintEqualToAnchor:self.fieldBox.topAnchor], [f.bottomAnchor constraintEqualToAnchor:self.fieldBox.bottomAnchor],
+        [self.reloadBtn.trailingAnchor constraintEqualToAnchor:self.fieldBox.trailingAnchor constant:-4],
+        [self.reloadBtn.centerYAnchor constraintEqualToAnchor:self.fieldBox.centerYAnchor],
+        [self.reloadBtn.widthAnchor constraintEqualToConstant:34], [self.reloadBtn.heightAnchor constraintEqualToConstant:34],
+        [self.loadBar.leadingAnchor constraintEqualToAnchor:self.topBar.leadingAnchor],
+        [self.loadBar.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor],
+        [self.loadBar.bottomAnchor constraintEqualToAnchor:self.topBar.bottomAnchor],
+        [self.webHost.topAnchor constraintEqualToAnchor:self.topBar.bottomAnchor],
         [self.webHost.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.webHost.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.webHost.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-        [self.loadBar.topAnchor constraintEqualToAnchor:g.topAnchor],
-        [self.loadBar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.loadBar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.suggest.topAnchor constraintEqualToAnchor:self.topBar.bottomAnchor],
+        [self.suggest.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.suggest.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.suggest.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [b.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [b.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-16],
-        [b.heightAnchor constraintEqualToConstant:52],
+        [b.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-14],
+        [b.heightAnchor constraintEqualToConstant:48],
     ]];
 
-    self.navigationController.toolbarHidden = NO;
     UIBarButtonItem *sp = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
-    // أسهم الرجوع والتقدم تتبع اتجاه اللغة تلقائياً
-    self.backItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.backward"] style:UIBarButtonItemStylePlain target:self action:@selector(goBack)];
-    self.fwdItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.forward"] style:UIBarButtonItemStylePlain target:self action:@selector(goForward)];
-    UIBarButtonItem *scan = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"sparkle.magnifyingglass"] ?: [UIImage systemImageNamed:@"magnifyingglass"] style:UIBarButtonItemStylePlain target:self action:@selector(deepScan)];
-    scan.accessibilityLabel = L(@"فحص الصفحة");
-    self.bookItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"book"] style:UIBarButtonItemStylePlain target:self action:@selector(openBookmarks)];
-    self.bookItem.accessibilityLabel = L(@"المواقع المحفوظة");
-    self.tabsItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.on.square"] style:UIBarButtonItemStylePlain target:self action:@selector(showTabs)];
-    self.libItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(openLibrary)];
-    self.moreItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(moreMenu)];
+    UIImageSymbolConfiguration *ic = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightRegular];
+    self.backItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.backward" withConfiguration:ic] style:UIBarButtonItemStylePlain target:self action:@selector(goBack)];
+    self.fwdItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.forward" withConfiguration:ic] style:UIBarButtonItemStylePlain target:self action:@selector(goForward)];
+    self.libItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.circle" withConfiguration:ic] style:UIBarButtonItemStylePlain target:self action:@selector(openLibrary)];
+    self.bookItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"book" withConfiguration:ic] style:UIBarButtonItemStylePlain target:self action:@selector(openBookmarks)];
+    self.bookItem.accessibilityLabel = L(@"المفضلة والسجل");
+    self.tabsBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.tabsBtn.frame = CGRectMake(0, 0, 44, 44);
+    [self.tabsBtn addTarget:self action:@selector(showTabs) forControlEvents:UIControlEventTouchUpInside];
+    [self.tabsBtn addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(tabsHeld:)]];
+    self.tabsItem = [[UIBarButtonItem alloc] initWithCustomView:self.tabsBtn];
+    self.tabsItem.accessibilityLabel = L(@"الصفحات المفتوحة");
+    self.moreItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle" withConfiguration:ic] style:UIBarButtonItemStylePlain target:self action:@selector(moreMenu)];
     self.moreItem.accessibilityLabel = L(@"المزيد");
-    self.toolbarItems = @[self.backItem, sp, self.fwdItem, sp, scan, sp, self.bookItem, sp, self.tabsItem, sp, self.libItem, sp, self.moreItem];
+    self.toolbarItems = @[self.backItem, sp, self.fwdItem, sp, self.libItem, sp, self.bookItem, sp, self.tabsItem, sp, self.moreItem];
     compileAdRules(^{ [self applyAdRules]; });
     VGApplyProxy();
 
@@ -257,12 +296,35 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     [nc addObserver:self selector:@selector(updateField) name:VGProxyChanged object:nil];
     [nc addObserver:self selector:@selector(closeAll) name:@"VGCloseAllTabs" object:nil];
     [nc addObserver:self selector:@selector(adblockChanged) name:@"VGAdblockChanged" object:nil];
+    [nc addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self restoreTabs];
     if ([NSUserDefaults.standardUserDefaults boolForKey:@"vg_always_private"]) [self newTab:nil lazy:nil priv:YES];
     [self jobsChanged];
 }
 
+- (void)viewWillAppear:(BOOL)a {
+    [super viewWillAppear:a];
+    [self.navigationController setNavigationBarHidden:YES animated:a];
+    [self.navigationController setToolbarHidden:NO animated:a];
+    [self updateField];
+}
+- (void)viewWillDisappear:(BOOL)a {
+    [super viewWillDisappear:a];
+    if (self.navigationController.topViewController != self) {
+        [self.navigationController setNavigationBarHidden:NO animated:a];
+        [self.navigationController setToolbarHidden:YES animated:a];
+        [self applyBarLook:NO];
+    }
+}
+
+- (void)keyboard:(NSNotification *)n {
+    CGRect k = [self.view convertRect:[n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue] fromView:nil];
+    CGFloat cover = MAX(0, self.view.bounds.size.height - k.origin.y);
+    self.suggest.contentInset = UIEdgeInsetsMake(0, 0, cover, 0);
+    self.suggest.scrollIndicatorInsets = self.suggest.contentInset;
+}
 - (BOOL)currentIsPrivate { return self.current.priv; }
+- (void)focusAddress { [self.urlField becomeFirstResponder]; }
 
 #pragma mark - الصفحات
 
@@ -281,7 +343,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 - (void)restoreTabs {
     NSDictionary *s = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"vg_tabs"];
     NSArray *urls = [s[@"urls"] isKindOfClass:NSArray.class] ? s[@"urls"] : @[];
-    if (!urls.count) { [self newTab:nil]; return; }
+    if (!urls.count) { [self newTab:nil lazy:nil priv:NO]; return; }
     NSUInteger cur = MIN([s[@"cur"] unsignedIntegerValue], urls.count - 1);
     NSMutableArray *made = [NSMutableArray array];
     for (NSUInteger i = 0; i < urls.count; i++) {
@@ -326,22 +388,23 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     [self.tabs addObject:t];
     if (lazy) { t.pending = lazy; [self updateTabsItem]; return t; }
     [self switchTo:t];
-    if (req) [w loadRequest:req]; else [w loadHTMLString:homeHTML(priv) baseURL:nil];
+    if (req) [w loadRequest:req]; else [w loadHTMLString:VGHomeHTML(priv) baseURL:nil];
     [self updateTabsItem];
     [self saveTabs];
     return t;
 }
 - (void)pulled:(UIRefreshControl *)rc {
     [rc endRefreshing];
-    if (self.current.web.URL && ![self.current.web.URL.absoluteString isEqualToString:@"about:blank"]) [self.current.web reload];
-    else [self.current.web loadHTMLString:homeHTML(self.current.priv) baseURL:nil];
+    if ([self onWebPage]) [self.current.web reload];
+    else [self.current.web loadHTMLString:VGHomeHTML(self.current.priv) baseURL:nil];
 }
 
 - (void)switchTo:(VGTab *)t {
+    if (!t) return;
     [self.current.web removeFromSuperview];
     self.current = t;
     if (t.pending) { [t.web loadRequest:t.pending]; t.pending = nil; }
-    else if (!t.web.URL && !t.web.isLoading) [t.web loadHTMLString:homeHTML(t.priv) baseURL:nil];
+    else if (!t.web.URL && !t.web.isLoading) [t.web loadHTMLString:VGHomeHTML(t.priv) baseURL:nil];
     [self.webHost addSubview:t.web];
     [NSLayoutConstraint activateConstraints:@[
         [t.web.topAnchor constraintEqualToAnchor:self.webHost.topAnchor],
@@ -349,8 +412,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
         [t.web.leadingAnchor constraintEqualToAnchor:self.webHost.leadingAnchor],
         [t.web.trailingAnchor constraintEqualToAnchor:self.webHost.trailingAnchor],
     ]];
-    NSString *u = t.web.URL.absoluteString;
-    self.urlField.text = (u && ![u isEqualToString:@"about:blank"]) ? u : @"";
+    [self showAddress];
     self.loadBar.hidden = t.web.estimatedProgress >= 1 || !t.web.isLoading;
     [self updateGrab];
     [self updateNav];
@@ -359,6 +421,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 }
 
 - (void)closeTab:(VGTab *)t {
+    if (![self.tabs containsObject:t]) return;
     [t.web stopLoading];
     [t.web removeObserver:self forKeyPath:@"estimatedProgress"];
     [t.web removeObserver:self forKeyPath:@"loading"];
@@ -371,7 +434,6 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     if (!self.tabs.count) { self.current = nil; [self newTab:nil lazy:nil priv:NO]; return; }
     if (self.current == t) {
         self.current = nil;
-        // نبقى في نفس النوع (خفي/عادي) إن وجد
         VGTab *next = nil;
         for (NSInteger k = MIN(i, self.tabs.count - 1); k >= 0; k--) if (self.tabs[k].priv == t.priv) { next = self.tabs[k]; break; }
         [self switchTo:next ?: self.tabs[MIN(i, self.tabs.count - 1)]];
@@ -379,63 +441,91 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     [self updateTabsItem];
     [self saveTabs];
 }
-- (void)closeAll {
-    for (VGTab *t in [self.tabs copy]) [self closeTab:t];
-}
+- (void)closeAll { for (VGTab *t in [self.tabs copy]) [self closeTab:t]; }
 
 - (void)updateTabsItem {
-    NSUInteger n = self.tabs.count;
-    NSString *img = n <= 50 ? [NSString stringWithFormat:@"%lu.square", (unsigned long)n] : @"square.on.square";
-    self.tabsItem.image = [UIImage systemImageNamed:n > 1 ? img : @"square.on.square"] ?: [UIImage systemImageNamed:@"square.on.square"];
+    NSUInteger n = 0;
+    for (VGTab *t in self.tabs) if (t.priv == self.current.priv) n++;
+    [self.tabsBtn setImage:tabsGlyph(MAX(n, 1)) forState:UIControlStateNormal];
 }
 
 - (void)updateNav {
     self.backItem.enabled = self.current.web.canGoBack;
     self.fwdItem.enabled = self.current.web.canGoForward;
-    self.reloadItem.image = [UIImage systemImageNamed:self.current.web.isLoading ? @"xmark" : @"arrow.clockwise"];
-    BOOL saved = [VGStore.shared bookmarkIndex:self.current.web.URL.absoluteString] != NSNotFound;
-    self.bookItem.image = [UIImage systemImageNamed:saved ? @"book.fill" : @"book"];
+    UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold];
+    [self.reloadBtn setImage:[UIImage systemImageNamed:self.current.web.isLoading ? @"xmark" : @"arrow.clockwise" withConfiguration:c] forState:UIControlStateNormal];
+    self.reloadBtn.hidden = ![self onWebPage] || self.urlField.isEditing;
 }
 
-// شكل خانة الرابط: بنفسجي في الخفي، وقفل أخضر عند تشغيل الاتصال الخاص
+// شكل الأشرطة: فاتح رسمي في العادي، بنفسجي داكن في الخفي
+- (void)applyBarLook:(BOOL)priv {
+    UINavigationController *nav = self.navigationController;
+    UIToolbarAppearance *ta = [UIToolbarAppearance new];
+    if (priv) { [ta configureWithOpaqueBackground]; ta.backgroundColor = VGPrivColor; ta.shadowColor = UIColor.clearColor; }
+    else [ta configureWithDefaultBackground];
+    nav.toolbar.standardAppearance = ta;
+    if ([nav.toolbar respondsToSelector:@selector(setScrollEdgeAppearance:)]) nav.toolbar.scrollEdgeAppearance = ta;
+    nav.toolbar.tintColor = priv ? UIColor.whiteColor : VGInk;
+}
 - (void)updateField {
     BOOL priv = self.current.priv, vpn = VGProxyOn();
-    self.urlField.backgroundColor = priv ? privColor() : UIColor.tertiarySystemFillColor;
+    self.topBar.backgroundColor = priv ? VGPrivColor : UIColor.systemBackgroundColor;
+    self.fieldBox.backgroundColor = priv ? [UIColor colorWithWhite:1 alpha:0.13] : UIColor.tertiarySystemFillColor;
     self.urlField.textColor = priv ? UIColor.whiteColor : UIColor.labelColor;
-    NSString *ph = priv ? L(@"تصفح خفي — ابحث أو اكتب رابطاً") : L(@"ابحث أو اكتب رابطاً");
-    self.urlField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:ph attributes:@{NSForegroundColorAttributeName: priv ? [UIColor colorWithWhite:1 alpha:0.6] : UIColor.placeholderTextColor}];
-    NSString *icon = vpn ? @"lock.shield.fill" : (priv ? @"eyeglasses" : (self.current.web.hasOnlySecureContent ? @"lock.fill" : @"globe"));
+    self.urlField.tintColor = priv ? UIColor.whiteColor : VGAccent;
+    self.reloadBtn.tintColor = priv ? UIColor.whiteColor : UIColor.secondaryLabelColor;
+    self.cancelBtn.tintColor = priv ? UIColor.whiteColor : VGInk;
+    NSString *ph = priv ? L(@"بحث خفي أو رابط") : L(@"ابحث أو اكتب رابطاً");
+    self.urlField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:ph attributes:@{NSForegroundColorAttributeName: priv ? [UIColor colorWithWhite:1 alpha:0.55] : UIColor.placeholderTextColor}];
+    BOOL page = [self onWebPage];
+    NSString *icon = vpn ? @"lock.shield.fill" : (priv ? @"eyeglasses" : (!page ? @"magnifyingglass" : (self.current.web.hasOnlySecureContent ? @"lock.fill" : @"exclamationmark.triangle")));
     self.fieldIcon.image = [UIImage systemImageNamed:icon];
-    self.fieldIcon.tintColor = vpn ? UIColor.systemGreenColor : (priv ? UIColor.whiteColor : UIColor.secondaryLabelColor);
-    self.navigationController.toolbar.barTintColor = priv ? privColor() : nil;
-    self.navigationController.navigationBar.barTintColor = priv ? privColor() : nil;
-    self.navigationController.toolbar.tintColor = priv ? UIColor.whiteColor : nil;
-    self.navigationController.navigationBar.tintColor = priv ? UIColor.whiteColor : nil;
+    self.fieldIcon.tintColor = vpn ? UIColor.systemGreenColor : (priv ? [UIColor colorWithWhite:1 alpha:0.8] : UIColor.secondaryLabelColor);
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+    if (self.navigationController.topViewController == self) [self applyBarLook:priv];
+    [self updateTabsItem];
+}
+- (UIStatusBarStyle)preferredStatusBarStyle { return self.current.priv ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault; }
+
+// خارج الكتابة: اسم الموقع فقط في الوسط مثل سفاري
+- (void)showAddress {
+    if (self.urlField.isEditing) return;
+    self.urlField.textAlignment = NSTextAlignmentCenter;
+    self.urlField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    self.urlField.text = [self onWebPage] ? shortHost(self.current.web.URL.host ?: @"") : @"";
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 
-- (NSString *)tabTitle:(VGTab *)t {
-    NSString *title = t.web.title.length ? t.web.title : (t.web.URL.host ?: (t.pending.URL.host ?: (t.priv ? L(@"صفحة خفية") : L(@"صفحة جديدة"))));
-    if (title.length > 40) title = [[title substringToIndex:40] stringByAppendingString:@"…"];
-    return t.priv ? [@"🕶 " stringByAppendingString:title] : title;
-}
+#pragma mark - عارض الصفحات
 
+- (void)snapCurrent:(void (^)(void))done {
+    VGTab *t = self.current;
+    WKSnapshotConfiguration *c = [WKSnapshotConfiguration new];
+    c.snapshotWidth = @(360);
+    if (!t.web.window) { if (done) done(); return; }
+    [t.web takeSnapshotWithConfiguration:c completionHandler:^(UIImage *img, NSError *e) {
+        if (img) t.thumb = img;
+        if (done) done();
+    }];
+}
 - (void)showTabs {
-    NSUInteger np = 0; for (VGTab *t in self.tabs) if (t.priv) np++;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:L(@"الصفحات المفتوحة (%@)"), VGArNum(self.tabs.count, 0)] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"＋ صفحة جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        [self newTab:nil lazy:nil priv:NO]; [self.urlField becomeFirstResponder]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"🕶 صفحة خفية جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        [self newTab:nil lazy:nil priv:YES]; [self.urlField becomeFirstResponder]; }]];
-    for (VGTab *t in self.tabs) {
-        NSString *mark = t == self.current ? @"● " : @"";
-        NSString *cnt = t.found.count ? [NSString stringWithFormat:L(@" — %@ فيديو"), VGArNum(t.found.count, 0)] : @"";
-        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@%@%@", mark, [self tabTitle:t], cnt] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self switchTo:t]; }]];
-    }
-    [a addAction:[UIAlertAction actionWithTitle:L(@"إغلاق الصفحة الحالية") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) { [self closeTab:self.current]; }]];
-    if (np) [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:L(@"إغلاق ومسح كل الصفحات الخفية (%@)"), VGArNum(np, 0)] style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
-        for (VGTab *t in [self.tabs copy]) if (t.priv) [self closeTab:t]; }]];
-    if (self.tabs.count > 1) [a addAction:[UIAlertAction actionWithTitle:L(@"إغلاق كل الصفحات الأخرى") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
-        for (VGTab *t in [self.tabs copy]) if (t != self.current) [self closeTab:t]; }]];
+    [self.urlField resignFirstResponder];
+    [self snapCurrent:^{
+        TabsVC *tv = [TabsVC new];
+        tv.browser = self;
+        tv.showPrivate = self.current.priv;
+        UIViewController *w = VGWrapRTL(tv);
+        w.modalPresentationStyle = UIModalPresentationFullScreen;
+        w.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+        [self presentViewController:w animated:YES completion:nil];
+    }];
+}
+- (void)tabsHeld:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"صفحة جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self newTab:nil lazy:nil priv:NO]; [self focusAddress]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"صفحة خفية جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self newTab:nil lazy:nil priv:YES]; [self focusAddress]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إغلاق هذه الصفحة") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) { [self closeTab:self.current]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
     [self presentSheet:a from:self.tabsItem];
 }
@@ -445,14 +535,14 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 - (void)reloadOrStop {
     WKWebView *w = self.current.web;
     if (w.isLoading) [w stopLoading];
-    else if (w.URL && ![w.URL.absoluteString isEqualToString:@"about:blank"]) [w reload];
-    else [w loadHTMLString:homeHTML(self.current.priv) baseURL:nil];
+    else if ([self onWebPage]) [w reload];
+    else [w loadHTMLString:VGHomeHTML(self.current.priv) baseURL:nil];
 }
 
 - (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)ctx {
     if (o != self.current.web) return;
     float p = self.current.web.estimatedProgress;
-    self.loadBar.progress = p;
+    [self.loadBar setProgress:p animated:p > self.loadBar.progress];
     self.loadBar.hidden = p >= 1.0 || !self.current.web.isLoading;
     [self updateNav];
 }
@@ -462,18 +552,31 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     @synchronized (Downloader.shared.jobs) { for (DLJob *j in Downloader.shared.jobs) if (j.state == 4) waiting++; }
     NSInteger n = running + waiting;
     NSString *img = n == 0 ? @"arrow.down.circle" : (n <= 50 ? [NSString stringWithFormat:@"%ld.circle.fill", (long)n] : @"arrow.down.circle.fill");
-    self.libItem.image = [UIImage systemImageNamed:img] ?: [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+    UIImageSymbolConfiguration *ic = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightRegular];
+    self.libItem.image = [UIImage systemImageNamed:img withConfiguration:ic] ?: [UIImage systemImageNamed:@"arrow.down.circle.fill" withConfiguration:ic];
     self.libItem.accessibilityLabel = n ? [NSString stringWithFormat:L(@"التحميلات، %@ جارية"), VGArNum(n, 0)] : L(@"التحميلات");
 }
 
-// تحديث الصفحات الرئيسية المفتوحة بعد تغيير المواقع المحفوظة
+// تحديث صفحات البداية المفتوحة بعد تغيير المفضلة
 - (void)refreshHomes {
-    for (VGTab *t in self.tabs) if (!t.pending && (!t.web.URL || [t.web.URL.absoluteString isEqualToString:@"about:blank"])) [t.web loadHTMLString:homeHTML(t.priv) baseURL:nil];
+    for (VGTab *t in self.tabs) if (!t.pending && (!t.web.URL || [t.web.URL.absoluteString isEqualToString:@"about:blank"])) [t.web loadHTMLString:VGHomeHTML(t.priv) baseURL:nil];
     [self updateNav];
 }
 - (void)adblockChanged { compileAdRules(^{ [self applyAdRules]; [self.current.web reload]; }); }
 
-#pragma mark - المزيد
+#pragma mark - اللوحات والقائمة
+
+- (void)presentPanel:(UIViewController *)vc half:(BOOL)half {
+    UIViewController *w = VGWrapRTL(vc);
+    w.modalPresentationStyle = UIModalPresentationPageSheet;
+    if ([w respondsToSelector:@selector(sheetPresentationController)]) {
+        UISheetPresentationController *s = w.sheetPresentationController;
+        s.detents = half ? @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent] : @[UISheetPresentationControllerDetent.largeDetent];
+        s.prefersGrabberVisible = YES;
+        s.preferredCornerRadius = 18;
+    }
+    [self presentViewController:w animated:YES completion:nil];
+}
 
 - (void)openURLString:(NSString *)s mode:(NSInteger)mode {
     NSURL *u = [NSURL URLWithString:s];
@@ -483,63 +586,82 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     else if (mode == 2) [self newTab:r lazy:nil priv:YES];
     else { [self.current.found removeAllObjects]; [self updateGrab]; [self.current.web loadRequest:r]; }
 }
-- (void)openBookmarks {
-    BookmarksVC *b = [BookmarksVC new]; b.browser = self;
-    [self.navigationController pushViewController:b animated:YES];
-}
+- (void)openBookmarks { [self presentPanel:[SitesVC panelFor:self tab:0] half:NO]; }
+- (void)openHistory { [self presentPanel:[SitesVC panelFor:self tab:1] half:NO]; }
 - (BOOL)onWebPage { NSString *u = self.current.web.URL.absoluteString; return u.length && ![u isEqualToString:@"about:blank"]; }
 
 - (void)moreMenu {
+    [self.urlField resignFirstResponder];
     WKWebView *w = self.current.web;
     BOOL page = [self onWebPage];
     NSString *url = w.URL.absoluteString;
     BOOL saved = page && [VGStore.shared bookmarkIndex:url] != NSNotFound;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:page ? (w.title.length ? w.title : w.URL.host) : nil message:page ? w.URL.host : nil preferredStyle:UIAlertControllerStyleActionSheet];
-    if (page) [a addAction:[UIAlertAction actionWithTitle:saved ? L(@"★ إزالة من المواقع المحفوظة") : L(@"☆ حفظ الموقع") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        if (saved) { [VGStore.shared removeBookmark:url]; [self showToast:L(@"أُزيل من المواقع المحفوظة")]; }
-        else [self saveBookmarkPrompt]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"🕘 السجل") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        HistoryVC *h = [HistoryVC new]; h.browser = self; [self.navigationController pushViewController:h animated:YES]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:self.current.priv ? L(@"🌐 صفحة عادية جديدة") : L(@"🕶 صفحة خفية جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        [self newTab:nil lazy:nil priv:!self.current.priv]; [self.urlField becomeFirstResponder]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:VGProxyOn() ? [NSString stringWithFormat:L(@"🔒 الاتصال الخاص: يعمل (%@)"), VGCurrentServer()[@"name"]] : L(@"🔓 الاتصال الخاص: متوقف") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        [self.navigationController pushViewController:[ProxyVC new] animated:YES]; }]];
+    __weak typeof(self) ws = self;
+    MenuVC *m = [MenuVC new];
+    m.heading = page ? (w.title.length ? w.title : shortHost(w.URL.host)) : (self.current.priv ? L(@"تصفح خفي") : L(@"محمّل الفيديو"));
+    m.subheading = page ? shortHost(w.URL.host) : L(@"تصفّح وحمّل بالجودة التي تختارها");
+    MenuItem *priv = [MenuItem title:self.current.priv ? L(@"صفحة عادية") : L(@"صفحة خفية") icon:self.current.priv ? @"globe" : @"eyeglasses" run:^{ [ws newTab:nil lazy:nil priv:!ws.current.priv]; [ws focusAddress]; }];
+    m.quick = @[
+        [MenuItem title:L(@"صفحة جديدة") icon:@"plus.square.on.square" run:^{ [ws newTab:nil lazy:nil priv:ws.current.priv]; [ws focusAddress]; }],
+        priv,
+        [MenuItem title:L(@"المفضلة") icon:@"star" run:^{ [ws openBookmarks]; }],
+        [MenuItem title:L(@"السجل") icon:@"clock.arrow.circlepath" run:^{ [ws openHistory]; }],
+    ];
+    NSMutableArray *sections = [NSMutableArray array];
     if (page) {
-        if ([w respondsToSelector:@selector(findInteraction)]) [a addAction:[UIAlertAction actionWithTitle:L(@"🔎 البحث في الصفحة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-            [w.findInteraction presentFindNavigatorShowingReplace:NO]; }]];
-        [a addAction:[UIAlertAction actionWithTitle:self.current.desktop ? L(@"📱 نسخة الجوال من الموقع") : L(@"🖥 نسخة الكمبيوتر من الموقع") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-            self.current.desktop = !self.current.desktop;
-            w.customUserAgent = self.current.desktop ? kDesktopUA : VGUserAgent;
+        MenuItem *fav = [MenuItem title:saved ? L(@"إزالة من المفضلة") : L(@"إضافة إلى المفضلة") icon:saved ? @"star.fill" : @"star" run:^{
+            if (saved) { [VGStore.shared removeBookmark:url]; [ws showToast:L(@"أُزيل من المفضلة")]; }
+            else [ws saveBookmarkPrompt]; }];
+        fav.on = saved;
+        NSMutableArray *pg = [NSMutableArray arrayWithObjects:fav,
+            [MenuItem title:L(@"فحص الصفحة عن فيديو") icon:@"sparkle.magnifyingglass" run:^{ [ws deepScan]; }],
+            [MenuItem title:L(@"مشاركة") icon:@"square.and.arrow.up" run:^{
+                UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[w.URL] applicationActivities:nil];
+                av.popoverPresentationController.barButtonItem = ws.moreItem;
+                [ws presentViewController:av animated:YES completion:nil]; }],
+            [MenuItem title:L(@"نسخ الرابط") icon:@"link" run:^{ UIPasteboard.generalPasteboard.URL = w.URL; [ws showToast:L(@"تم نسخ الرابط")]; }], nil];
+        if ([w respondsToSelector:@selector(findInteraction)]) [pg addObject:[MenuItem title:L(@"البحث في الصفحة") icon:@"doc.text.magnifyingglass" run:^{ [w.findInteraction presentFindNavigatorShowingReplace:NO]; }]];
+        [pg addObject:[MenuItem title:self.current.desktop ? L(@"نسخة الجوال من الموقع") : L(@"نسخة الكمبيوتر من الموقع") icon:self.current.desktop ? @"iphone" : @"desktopcomputer" run:^{
+            ws.current.desktop = !ws.current.desktop;
+            w.customUserAgent = ws.current.desktop ? kDesktopUA : VGUserAgent;
             [w reload]; }]];
-        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:L(@"🔠 حجم النص: %@٪"), VGArNum(round(w.pageZoom * 100), 0)] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self zoomMenu]; }]];
-        [a addAction:[UIAlertAction actionWithTitle:L(@"📤 مشاركة الصفحة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-            UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[w.URL] applicationActivities:nil];
-            av.popoverPresentationController.barButtonItem = self.moreItem;
-            [self presentViewController:av animated:YES completion:nil]; }]];
-        [a addAction:[UIAlertAction actionWithTitle:L(@"📋 نسخ الرابط") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { UIPasteboard.generalPasteboard.URL = w.URL; [self showToast:L(@"تم نسخ الرابط")]; }]];
+        MenuItem *zoom = [MenuItem title:L(@"حجم النص") icon:@"textformat.size" run:^{ [ws zoomMenu]; }];
+        zoom.detail = [NSString stringWithFormat:@"%@%%", VGArNum(round(w.pageZoom * 100), 0)];
+        [pg addObject:zoom];
+        [sections addObject:pg];
     }
-    [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:L(@"🛡️ منع الإعلانات: %@"), adblockOn() ? L(@"مفعّل") : L(@"متوقف")] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self shieldMenu]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"⚙️ الإعدادات") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        SettingsVC *s = [SettingsVC new]; s.browser = self; [self.navigationController pushViewController:s animated:YES]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
-    [self presentSheet:a from:self.moreItem];
+    NSInteger running = Downloader.shared.runningCount;
+    MenuItem *dl = [MenuItem title:L(@"التحميلات") icon:@"arrow.down.circle" run:^{ [ws openLibrary]; }];
+    if (running) dl.detail = [NSString stringWithFormat:L(@"%@ جارية"), VGArNum(running, 0)];
+    MenuItem *vpn = [MenuItem title:L(@"الاتصال الخاص") icon:VGProxyOn() ? @"lock.shield.fill" : @"lock.shield" run:^{ [ws.navigationController pushViewController:[ProxyVC new] animated:YES]; }];
+    vpn.detail = VGProxyOn() ? VGCurrentServer()[@"name"] : L(@"متوقف");
+    vpn.on = VGProxyOn();
+    MenuItem *ads = [MenuItem title:L(@"منع الإعلانات") icon:@"shield.lefthalf.filled" run:nil];
+    ads.isSwitch = YES; ads.on = adblockOn();
+    __weak MenuItem *wads = ads;
+    ads.run = ^{ [NSUserDefaults.standardUserDefaults setBool:wads.on forKey:@"vg_adblock"]; [ws adblockChanged]; };
+    [sections addObject:@[dl, vpn, ads]];
+    [sections addObject:@[[MenuItem title:L(@"الإعدادات") icon:@"gearshape" run:^{
+        SettingsVC *s = [SettingsVC new]; s.browser = ws; [ws.navigationController pushViewController:s animated:YES]; }]]];
+    m.sections = sections;
+    [self presentPanel:m half:YES];
 }
 - (void)saveBookmarkPrompt {
     WKWebView *w = self.current.web;
     NSString *url = w.URL.absoluteString;
-    UIAlertController *r = [UIAlertController alertControllerWithTitle:L(@"حفظ الموقع") message:w.URL.host preferredStyle:UIAlertControllerStyleAlert];
-    [r addTextFieldWithConfigurationHandler:^(UITextField *f) { f.text = w.title.length ? w.title : w.URL.host; f.placeholder = L(@"الاسم"); f.clearButtonMode = UITextFieldViewModeAlways; }];
+    UIAlertController *r = [UIAlertController alertControllerWithTitle:L(@"إضافة إلى المفضلة") message:shortHost(w.URL.host) preferredStyle:UIAlertControllerStyleAlert];
+    [r addTextFieldWithConfigurationHandler:^(UITextField *f) { f.text = w.title.length ? w.title : shortHost(w.URL.host); f.placeholder = L(@"الاسم"); f.clearButtonMode = UITextFieldViewModeAlways; }];
     [r addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
     [r addAction:[UIAlertAction actionWithTitle:L(@"حفظ") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
         [VGStore.shared addBookmark:url title:r.textFields.firstObject.text];
-        [self showToast:L(@"★ حُفظ في المواقع المحفوظة")];
+        [self showToast:L(@"أُضيف إلى المفضلة")];
         [self updateNav]; }]];
     [self presentViewController:r animated:YES completion:nil];
 }
 - (void)zoomMenu {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"حجم النص") message:L(@"يطبّق على كل الصفحات") preferredStyle:UIAlertControllerStyleActionSheet];
     for (NSNumber *z in @[@0.75, @0.85, @1.0, @1.15, @1.3, @1.5, @1.75]) {
-        NSString *t = [NSString stringWithFormat:@"%@%@٪", fabs(self.current.web.pageZoom - z.doubleValue) < 0.01 ? @"● " : @"", VGArNum(z.doubleValue * 100, 0)];
+        NSString *t = [NSString stringWithFormat:@"%@%@%%", fabs(self.current.web.pageZoom - z.doubleValue) < 0.01 ? @"✓ " : @"", VGArNum(z.doubleValue * 100, 0)];
         [a addAction:[UIAlertAction actionWithTitle:t style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
             [NSUserDefaults.standardUserDefaults setDouble:z.doubleValue forKey:@"vg_zoom"];
             for (VGTab *x in self.tabs) x.web.pageZoom = z.doubleValue; }]];
@@ -548,23 +670,111 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     [self presentSheet:a from:self.moreItem];
 }
 
-#pragma mark - التنقل
+#pragma mark - خانة العنوان والاقتراحات
 
-- (void)pasteGo {
-    NSString *s = UIPasteboard.generalPasteboard.string ?: UIPasteboard.generalPasteboard.URL.absoluteString;
-    if (!s.length) return;
-    self.urlField.text = s;
-    [self go:s];
+- (void)setEditingUI:(BOOL)on {
+    self.cancelHidden.active = !on;
+    self.cancelShown.active = on;
+    self.suggest.hidden = !on;
+    self.grabBtn.alpha = on ? 0 : 1;
+    [UIView animateWithDuration:0.22 animations:^{ self.cancelBtn.alpha = on ? 1 : 0; [self.topBar layoutIfNeeded]; }];
+    [self updateNav];
 }
-
+- (void)textFieldDidBeginEditing:(UITextField *)t {
+    t.textAlignment = NSTextAlignmentNatural;
+    t.font = [UIFont systemFontOfSize:16];
+    t.text = [self onWebPage] ? self.current.web.URL.absoluteString : @"";
+    [self setEditingUI:YES];
+    [self buildSuggestions];
+    dispatch_async(dispatch_get_main_queue(), ^{ [t selectAll:nil]; });
+}
+- (void)textFieldDidEndEditing:(UITextField *)t { [self setEditingUI:NO]; [self showAddress]; }
+- (void)cancelEditing { [self.urlField resignFirstResponder]; }
 - (BOOL)textFieldShouldReturn:(UITextField *)t {
+    NSString *s = t.text;
     [t resignFirstResponder];
-    [self go:t.text];
+    [self go:s];
     return YES;
 }
+- (void)typed { [self buildSuggestions]; }
 
-// الروابط تُكتب دائماً من اليسار لليمين، والنص العادي حسب لغته
-- (void)textFieldDidBeginEditing:(UITextField *)t { t.textAlignment = NSTextAlignmentNatural; }
+- (void)buildSuggestions {
+    NSString *q = [self.urlField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+    if ([self onWebPage] && [q isEqualToString:self.current.web.URL.absoluteString.lowercaseString]) q = @"";
+    NSMutableArray *out = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    if (q.length) [out addObject:@{@"k": @"search", @"title": self.urlField.text, @"url": @""}];
+    else if (UIPasteboard.generalPasteboard.hasURLs || UIPasteboard.generalPasteboard.hasStrings) [out addObject:@{@"k": @"paste", @"title": L(@"لصق والانتقال"), @"url": @""}];
+    void (^add)(NSDictionary *, NSString *) = ^(NSDictionary *d, NSString *kind) {
+        NSString *u = d[@"url"]; if (!u.length || [seen containsObject:u] || out.count >= 12) return;
+        if (q.length && ![[d[@"title"] lowercaseString] containsString:q] && ![u.lowercaseString containsString:q]) return;
+        [seen addObject:u];
+        [out addObject:@{@"k": kind, @"title": [d[@"title"] length] ? d[@"title"] : u, @"url": u}];
+    };
+    for (NSDictionary *b in VGStore.shared.bookmarks) add(b, @"fav");
+    NSUInteger n = 0;
+    if (!self.current.priv || q.length) for (NSDictionary *h in VGStore.shared.history) { if (++n > 2000) break; add(h, @"hist"); }
+    self.suggestions = out;
+    [self.suggest reloadData];
+}
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.suggestions.count; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return self.urlField.text.length ? nil : L(@"المفضلة والزيارات الأخيرة"); }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"s"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"s"];
+    NSDictionary *d = self.suggestions[ip.row];
+    NSString *k = d[@"k"];
+    c.textLabel.font = [UIFont systemFontOfSize:15.5];
+    c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    c.imageView.tintColor = UIColor.secondaryLabelColor;
+    c.accessoryView = nil;
+    if ([k isEqualToString:@"search"]) {
+        c.textLabel.text = d[@"title"];
+        c.detailTextLabel.text = [NSString stringWithFormat:L(@"بحث في %@"), VGEngineName([NSUserDefaults.standardUserDefaults integerForKey:@"vg_engine"])];
+        c.imageView.image = [UIImage systemImageNamed:@"magnifyingglass"];
+    } else if ([k isEqualToString:@"paste"]) {
+        c.textLabel.text = d[@"title"];
+        c.detailTextLabel.text = L(@"الرابط أو النص المنسوخ");
+        c.imageView.image = [UIImage systemImageNamed:@"doc.on.clipboard"];
+    } else {
+        NSURL *u = [NSURL URLWithString:d[@"url"]];
+        c.textLabel.text = d[@"title"];
+        c.detailTextLabel.text = shortHost(u.host ?: d[@"url"]);
+        c.imageView.image = VGSiteIcon(u.host, 28);
+        NSString *host = u.host;
+        VGFavicon(host, ^(UIImage *img) {
+            if ([c.detailTextLabel.text isEqualToString:shortHost(host)]) { c.imageView.image = [self roundIcon:img]; [c setNeedsLayout]; }
+        });
+        if ([k isEqualToString:@"fav"]) {
+            UIImageView *star = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"star.fill"]];
+            star.tintColor = UIColor.systemYellowColor; star.frame = CGRectMake(0, 0, 14, 14);
+            c.accessoryView = star;
+        }
+    }
+    return c;
+}
+- (UIImage *)roundIcon:(UIImage *)img {
+    UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(28, 28)];
+    return [r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 28, 28) cornerRadius:7] addClip];
+        [UIColor.whiteColor setFill]; UIRectFill(CGRectMake(0, 0, 28, 28));
+        [img drawInRect:CGRectMake(3, 3, 22, 22)];
+    }];
+}
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [t deselectRowAtIndexPath:ip animated:YES];
+    NSDictionary *d = self.suggestions[ip.row];
+    NSString *k = d[@"k"];
+    [self.urlField resignFirstResponder];
+    if ([k isEqualToString:@"paste"]) [self pasteGo];
+    else if ([k isEqualToString:@"search"]) [self go:d[@"title"]];
+    else [self openURLString:d[@"url"] mode:0];
+}
+
+- (void)pasteGo {
+    NSString *s = UIPasteboard.generalPasteboard.URL.absoluteString ?: UIPasteboard.generalPasteboard.string;
+    if (!s.length) return;
+    [self go:s];
+}
 
 - (void)go:(NSString *)text {
     NSString *s = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -585,11 +795,11 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 }
 
 - (void)webView:(WKWebView *)w didStartProvisionalNavigation:(WKNavigation *)n {
-    if (w == self.current.web && w.URL && ![w.URL.absoluteString isEqualToString:@"about:blank"]) self.urlField.text = w.URL.absoluteString;
+    if (w == self.current.web) { [self showAddress]; [self updateNav]; }
 }
 - (void)webView:(WKWebView *)w didCommitNavigation:(WKNavigation *)n {
     [[self tabFor:w].found removeAllObjects];
-    if (w == self.current.web) { [self updateGrab]; [self updateNav]; }
+    if (w == self.current.web) { [self updateGrab]; [self updateNav]; [self showAddress]; [self updateField]; }
 }
 // إذا أغلق النظام محتوى الصفحة في الخلفية نعيد تحميلها بدل أن تظهر فارغة
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)w {
@@ -599,10 +809,11 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     [self saveTabs];
     VGTab *ft = [self tabFor:w];
     if (ft && !ft.priv && w.URL) [VGStore.shared addHistory:w.URL.absoluteString title:w.title];
-    if (w == self.current.web) [self updateField];
     if (w == self.current.web) {
-        if (w.URL && ![w.URL.absoluteString isEqualToString:@"about:blank"]) self.urlField.text = w.URL.absoluteString;
+        [self updateField];
+        [self showAddress];
         [self updateNav];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (w == self.current.web) [self snapCurrent:nil]; });
     }
 }
 
@@ -693,7 +904,8 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
     self.toast.text = text;
     CGSize sz = [self.toast sizeThatFits:CGSizeMake(300, 32)];
     CGFloat w = MIN(self.view.bounds.size.width - 40, sz.width + 32);
-    self.toast.frame = CGRectMake((self.view.bounds.size.width - w) / 2, self.view.safeAreaInsets.top + 10, w, 32);
+    self.toast.frame = CGRectMake((self.view.bounds.size.width - w) / 2, self.view.bounds.size.height - self.view.safeAreaInsets.bottom - 80, w, 32);
+    [self.view bringSubviewToFront:self.toast];
     self.toast.alpha = 1;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideToast) object:nil];
     [self performSelector:@selector(hideToast) withObject:nil afterDelay:1.8];
@@ -739,8 +951,8 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
         [self newTab:r]; }]];
     [a addAction:[UIAlertAction actionWithTitle:t.priv ? L(@"فتح في صفحة عادية") : L(@"فتح في صفحة خفية") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
         [self newTab:[NSURLRequest requestWithURL:link] lazy:nil priv:!t.priv]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:L(@"☆ حفظ في المواقع المحفوظة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-        [VGStore.shared addBookmark:href title:link.host]; [self showToast:L(@"★ حُفظ في المواقع المحفوظة")]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إضافة إلى المفضلة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [VGStore.shared addBookmark:href title:link.host]; [self showToast:L(@"أُضيف إلى المفضلة")]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"فتح هنا") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { t.allowOnce = href; [w loadRequest:[NSURLRequest requestWithURL:link]]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"نسخ الرابط") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { UIPasteboard.generalPasteboard.URL = link; [self showToast:L(@"تم نسخ الرابط")]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"مشاركة الرابط") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
@@ -777,7 +989,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 - (void)updateGrab {
     NSUInteger n = self.current.found.count;
     self.grabBtn.hidden = n == 0;
-    [self.grabBtn setTitle:L(@"تحميل الفيديو") forState:UIControlStateNormal];
+    [self.grabBtn setTitle:n > 1 ? [NSString stringWithFormat:L(@"تحميل الفيديو · %@"), VGArNum(n, 0)] : L(@"تحميل الفيديو") forState:UIControlStateNormal];
 }
 
 - (void)presentSheet:(UIAlertController *)a from:(id)src {
@@ -794,7 +1006,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 
 - (NSString *)resName:(int)h {
     if (h >= 2160) return L(@"فور كي");
-    if (h >= 1440) return L(@"٢ كي");
+    if (h >= 1440) return L(@"2 كي");
     if (h >= 1080) return L(@"فل إتش دي");
     if (h >= 720) return L(@"إتش دي");
     return L(@"عادية");
@@ -868,6 +1080,7 @@ static UIColor *privColor(void) { return [UIColor colorWithRed:0.20 green:0.15 b
 }
 
 - (void)openLibrary {
+    [self.urlField resignFirstResponder];
     [self.navigationController pushViewController:[LibraryVC new] animated:YES];
 }
 

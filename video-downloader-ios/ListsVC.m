@@ -21,20 +21,20 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
     }];
 }
 
-#pragma mark - المواقع المحفوظة
+#pragma mark - المفضلة
 
 @implementation BookmarksVC
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = L(@"المواقع المحفوظة");
+    self.title = L(@"المفضلة");
     self.navigationItem.rightBarButtonItem = self.editButtonItem;
     [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:VGBookmarksChanged object:nil];
     [self.tableView addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)]];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return VGStore.shared.bookmarks.count; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    return VGStore.shared.bookmarks.count ? L(@"اضغط مطولاً على أي موقع لخيارات أكثر. المواقع المحفوظة تظهر أيضاً في الصفحة الرئيسية.") : L(@"لا توجد مواقع محفوظة بعد. افتح أي موقع ثم اضغط زر «المزيد» ← «حفظ الموقع».");
+    return VGStore.shared.bookmarks.count ? L(@"اضغط مطولاً على أي موقع لخيارات أكثر. المفضلة تظهر أيضاً في صفحة البداية.") : L(@"لا توجد مواقع في المفضلة بعد. افتح أي موقع ثم اضغط زر النجمة في القائمة.");
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"b"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"b"];
@@ -48,7 +48,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     NSString *u = VGStore.shared.bookmarks[ip.row][@"url"];
-    [self.navigationController popToRootViewControllerAnimated:YES];
+    VGClosePanel(self);
     [self.browser openURLString:u mode:0];
 }
 - (BOOL)tableView:(UITableView *)t canMoveRowAtIndexPath:(NSIndexPath *)ip { return YES; }
@@ -75,9 +75,9 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
     NSString *url = b[@"url"];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:b[@"title"] message:url preferredStyle:UIAlertControllerStyleActionSheet];
     [a addAction:[UIAlertAction actionWithTitle:L(@"فتح في صفحة جديدة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        [self.navigationController popToRootViewControllerAnimated:YES]; [self.browser openURLString:url mode:1]; }]];
+        VGClosePanel(self); [self.browser openURLString:url mode:1]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"فتح في صفحة خفية") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        [self.navigationController popToRootViewControllerAnimated:YES]; [self.browser openURLString:url mode:2]; }]];
+        VGClosePanel(self); [self.browser openURLString:url mode:2]; }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"تعديل الاسم والرابط") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
         UIAlertController *r = [UIAlertController alertControllerWithTitle:L(@"تعديل") message:nil preferredStyle:UIAlertControllerStyleAlert];
         [r addTextFieldWithConfigurationHandler:^(UITextField *f) { f.text = b[@"title"]; f.placeholder = L(@"الاسم"); f.clearButtonMode = UITextFieldViewModeAlways; }];
@@ -124,7 +124,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
 - (void)updateSearchResultsForSearchController:(UISearchController *)sc { self.query = sc.searchBar.text; [self rebuild]; }
 - (void)rebuild {
     NSDateFormatter *df = [NSDateFormatter new];
-    df.locale = [NSLocale localeWithLocaleIdentifier:VGIsArabic() ? @"ar" : @"en"];
+    df.locale = [NSLocale localeWithLocaleIdentifier:VGIsArabic() ? @"ar@numbers=latn" : @"en"];
     df.dateStyle = NSDateFormatterFullStyle; df.timeStyle = NSDateFormatterNoStyle;
     NSCalendar *cal = NSCalendar.currentCalendar;
     NSMutableArray *secs = [NSMutableArray array];
@@ -156,7 +156,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
     NSURL *u = [NSURL URLWithString:h[@"url"]];
     c.textLabel.text = [h[@"title"] length] ? h[@"title"] : (u.host ?: h[@"url"]);
     NSDateFormatter *tf = [NSDateFormatter new];
-    tf.locale = [NSLocale localeWithLocaleIdentifier:VGIsArabic() ? @"ar" : @"en"];
+    tf.locale = [NSLocale localeWithLocaleIdentifier:VGIsArabic() ? @"ar@numbers=latn" : @"en"];
     tf.dateStyle = NSDateFormatterNoStyle; tf.timeStyle = NSDateFormatterShortStyle;
     c.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@", [tf stringFromDate:[NSDate dateWithTimeIntervalSince1970:[h[@"t"] doubleValue]]], u.host ?: @""];
     c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
@@ -166,7 +166,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     NSString *u = [self item:ip][@"url"];
     self.navigationItem.searchController.active = NO;
-    [self.navigationController popToRootViewControllerAnimated:YES];
+    VGClosePanel(self);
     [self.browser openURLString:u mode:0];
 }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)t trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)ip {
@@ -231,7 +231,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
 }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     if (s == 0) return VGProxySupported() ? L(@"عند التشغيل يمر كل التصفح (العادي والخفي) وكل التحميلات عبر الخادم الذي تختاره، فيختفي عنوانك الحقيقي وتظهر دولة الخادم. الاتصال الخاص يعمل داخل هذا التطبيق فقط.") : nil;
-    if (s == 1) return L(@"تحتاج خادماً من أي شركة اتصال خاص تشترك فيها: معظمها يعطيك في صفحة حسابك عنواناً ومنفذاً واسم مستخدم وكلمة مرور من نوع «سوكس ٥» أو «وسيط ويب». اضغط ＋ والصق الرابط أو اكتب البيانات.");
+    if (s == 1) return L(@"تحتاج خادماً من أي شركة اتصال خاص تشترك فيها: معظمها يعطيك في صفحة حسابك عنواناً ومنفذاً واسم مستخدم وكلمة مرور من نوع «سوكس 5» أو «وسيط ويب». اضغط ＋ والصق الرابط أو اكتب البيانات.");
     return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -240,7 +240,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
     c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     if (ip.section == 0) {
         if (!VGProxySupported()) {
-            c.textLabel.text = L(@"الاتصال الخاص يحتاج نظام الآيفون ١٧ أو أحدث. حدّث جهازك ثم ارجع هنا.");
+            c.textLabel.text = L(@"الاتصال الخاص يحتاج نظام الآيفون 17 أو أحدث. حدّث جهازك ثم ارجع هنا.");
             c.selectionStyle = UITableViewCellSelectionStyleNone;
             return c;
         }
@@ -273,7 +273,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
         }
         NSDictionary *s = srv[ip.row];
         c.textLabel.text = s[@"name"];
-        c.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@:%@%@", [s[@"type"] isEqualToString:@"http"] ? L(@"وسيط ويب") : L(@"سوكس ٥"), s[@"host"], s[@"port"], [s[@"user"] length] ? L(@" · بكلمة مرور") : @""];
+        c.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@:%@%@", [s[@"type"] isEqualToString:@"http"] ? L(@"وسيط ويب") : L(@"سوكس 5"), s[@"host"], s[@"port"], [s[@"user"] length] ? L(@" · بكلمة مرور") : @""];
         BOOL sel = [s isEqualToDictionary:VGCurrentServer()];
         c.accessoryType = sel ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
         c.imageView.image = [UIImage systemImageNamed:@"server.rack"];
@@ -292,10 +292,9 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
     [t deselectRowAtIndexPath:ip animated:YES];
     if (ip.section == 0 && ip.row == 1 && !self.testing) { [self test]; return; }
     if (ip.section == 2) {
-        UINavigationController *nav = self.navigationController;
-        BrowserVC *b = nav.viewControllers.firstObject;
-        [nav popToRootViewControllerAnimated:YES];
-        if ([b isKindOfClass:BrowserVC.class]) [b openURLString:@"https://ipwho.is/?lang=ar" mode:1];
+        BrowserVC *b = VGBrowser();
+        VGClosePanel(self);
+        [b openURLString:@"https://ipwho.is/?lang=ar" mode:1];
         return;
     }
     if (ip.section != 1) return;
@@ -357,7 +356,7 @@ static UIImage *letterIcon(NSString *title, NSString *host) {
         if (![n[@"host"] length] || ![n[@"port"] integerValue]) return;
         [self saveServer:n at:idx];
     };
-    [r addAction:[UIAlertAction actionWithTitle:L(@"حفظ — نوع سوكس ٥") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { save(@"socks"); }]];
+    [r addAction:[UIAlertAction actionWithTitle:L(@"حفظ — نوع سوكس 5") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { save(@"socks"); }]];
     [r addAction:[UIAlertAction actionWithTitle:L(@"حفظ — نوع وسيط ويب") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { save(@"http"); }]];
     [r addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:r animated:YES completion:nil];

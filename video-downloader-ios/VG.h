@@ -95,9 +95,61 @@ void VGTestServer(NSDictionary *srv, void (^done)(NSString *ip, NSString *countr
 NSDictionary *VGParseServer(NSString *text);
 BOOL VGLockOn(void);
 
+@class BrowserVC;
+@interface VGTab : NSObject <WKScriptMessageHandler>
+@property (nonatomic, strong) WKWebView *web;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *found;
+@property (nonatomic, weak) BrowserVC *owner;
+@property (nonatomic, copy) NSString *allowOnce;   // رابط وافق عليه المستخدم
+@property (nonatomic, strong) NSURLRequest *pending;  // صفحة محفوظة تُحمَّل عند فتحها
+@property (nonatomic, strong) UIImage *thumb;          // صورة مصغرة لعارض الصفحات
+@property (nonatomic) BOOL priv, desktop;
+- (NSString *)displayTitle;
+- (NSString *)host;
+@end
+
+UIViewController *VGWrapRTL(UIViewController *vc);
+UIImage *VGSiteIcon(NSString *host, CGFloat size);
+NSString *VGHomeHTML(BOOL priv);
+#define VGInk [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.92 alpha:1] : [UIColor colorWithRed:0.11 green:0.13 blue:0.17 alpha:1]; }]
+#define VGPrivColor [UIColor colorWithRed:0.17 green:0.13 blue:0.28 alpha:1]
+
+// عارض الصفحات المفتوحة (مربعات مثل سفاري وكروم)
+@interface TabsVC : UIViewController
+@property (nonatomic, weak) BrowserVC *browser;
+@property (nonatomic) BOOL showPrivate;
+@end
+
+// قائمة «المزيد» السفلية
+@interface MenuItem : NSObject
+@property (nonatomic, copy) NSString *title, *icon, *detail;
+@property (nonatomic, copy) void (^run)(void);
+@property (nonatomic) BOOL destructive, on, isSwitch;
++ (instancetype)title:(NSString *)t icon:(NSString *)i run:(void (^)(void))r;
+@end
+@interface MenuVC : UITableViewController
+@property (nonatomic, copy) NSString *heading, *subheading;
+@property (nonatomic, strong) NSArray<MenuItem *> *quick;              // أزرار دائرية في الأعلى
+@property (nonatomic, strong) NSArray<NSArray<MenuItem *> *> *sections;
+@end
+
+// المفضلة والسجل في لوحة واحدة
+@interface SitesVC : NSObject
++ (UIViewController *)panelFor:(BrowserVC *)b tab:(NSInteger)i;   // ٠ المفضلة، ١ السجل
+@end
+void VGClosePanel(UIViewController *vc);
+BrowserVC *VGBrowser(void);
+void VGFavicon(NSString *host, void (^done)(UIImage *img));
+
 @interface BrowserVC : UIViewController <WKNavigationDelegate, UITextFieldDelegate, WKUIDelegate>
 - (void)openURLString:(NSString *)u mode:(NSInteger)mode;
-- (BOOL)currentIsPrivate;   // ٠ هنا، ١ صفحة جديدة، ٢ صفحة خفية
+- (BOOL)currentIsPrivate;
+@property (nonatomic, strong, readonly) NSMutableArray<VGTab *> *tabs;
+@property (nonatomic, strong, readonly) VGTab *current;
+- (void)switchTo:(VGTab *)t;
+- (void)closeTab:(VGTab *)t;
+- (VGTab *)newTab:(NSURLRequest *)req lazy:(NSURLRequest *)lazy priv:(BOOL)priv;
+- (void)focusAddress;   // ٠ هنا، ١ صفحة جديدة، ٢ صفحة خفية
 @end
 
 @interface BookmarksVC : UITableViewController
