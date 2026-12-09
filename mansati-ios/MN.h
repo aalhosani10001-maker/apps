@@ -145,6 +145,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 - (void)cachePackages:(NSArray *)pk;
 - (void)remember:(MNTitle *)t;
 - (void)updateStored:(MNTitle *)t;
+- (void)repairFutureSeen;   // يزيل علامات المشاهدة عن حلقات لم تنزل بعد
 @end
 
 @interface MNGridVC : UIViewController

@@ -86,6 +86,7 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     }];
     [self schedule];
     [MNRatings refreshIfNeeded];   // تقييمات آي إم دي بي الرسمية
+    [MNStore.shared repairFutureSeen];
     NSSetUncaughtExceptionHandler(&crashHandler);
     NSString *crash = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_crash"];
     if (crash) {

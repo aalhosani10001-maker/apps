@@ -600,7 +600,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     UIView *box = [UIView new]; box.backgroundColor = MNCard; box.layer.cornerRadius = 12;
     UIStackView *v = [UIStackView new]; v.axis = UILayoutConstraintAxisVertical; v.spacing = 4; v.translatesAutoresizingMaskIntoConstraints = NO;
     UILabel *n = [self label:[NSString stringWithFormat:@"الحلقة %@", e[@"n"]] size:13 weight:UIFontWeightBold color:MNAccent];
-    UILabel *title = [self label:e[@"title"] size:15 weight:UIFontWeightSemibold color:UIColor.whiteColor];
+    UILabel *title = [self label:e[@"title"] size:15 weight:UIFontWeightSemibold color:MNText];
     NSMutableArray *bits = [NSMutableArray array];
     if (e[@"date"]) {
         NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
@@ -620,9 +620,12 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     [box addSubview:v];
     UIButton *seen = [UIButton buttonWithType:UIButtonTypeSystem];
     BOOL s = [MNStore.shared episodeSeen:e[@"id"]];
-    [seen setImage:[UIImage systemImageNamed:s ? @"checkmark.circle.fill" : @"circle" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:24]] forState:UIControlStateNormal];
-    seen.tintColor = s ? MNAccent : MNDim;
-    seen.accessibilityLabel = s ? @"شاهدتها" : @"لم أشاهدها";
+    NSInteger dd = MNDaysUntil(e[@"date"]);
+    BOOL notYet = dd != NSNotFound && dd > 0;   // لم تنزل بعد: ساعة بدل دائرة المشاهدة
+    [seen setImage:[UIImage systemImageNamed:notYet ? @"clock" : s ? @"checkmark.circle.fill" : @"circle" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:notYet ? 20 : 24]] forState:UIControlStateNormal];
+    seen.tintColor = notYet ? MNDim : s ? MNAccent : MNDim;
+    seen.enabled = !notYet;
+    seen.accessibilityLabel = notYet ? @"لم تنزل بعد" : s ? @"شاهدتها" : @"لم أشاهدها";
     seen.accessibilityIdentifier = e[@"id"];
     seen.translatesAutoresizingMaskIntoConstraints = NO;
     [seen addTarget:self action:@selector(toggleEpisode:) forControlEvents:UIControlEventTouchUpInside];

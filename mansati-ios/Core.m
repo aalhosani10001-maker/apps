@@ -573,7 +573,9 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
 - (void)setWatched:(BOOL)w title:(MNTitle *)t {
     if (w && t.isShow) {
         double now = NSDate.date.timeIntervalSince1970;
-        for (NSDictionary *e in [self episodesOf:t.jwid]) { NSInteger d = MNDaysUntil(e[@"date"]); if ((d == NSNotFound || d <= 0) && !self.state[@"eps"][e[@"id"]]) self.state[@"eps"][e[@"id"]] = @(now); }
+        NSArray *eps = [self episodesOf:t.jwid];
+        NSInteger la = [self lastAiredIndex:eps];
+        for (NSInteger i = 0; i < (NSInteger)eps.count; i++) if (![self isFuture:eps index:i lastAired:la] && !self.state[@"eps"][eps[i][@"id"]]) self.state[@"eps"][eps[i][@"id"]] = @(now);
     }
     if (w) { NSMutableDictionary *d = [t.dict mutableCopy]; d[@"added"] = @(NSDate.date.timeIntervalSince1970); self.state[@"watched"][t.jwid] = d; }
     else [self.state[@"watched"] removeObjectForKey:t.jwid];
@@ -597,21 +599,46 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
 - (NSMutableDictionary *)epsCache { if (![self.state[@"epsCache"] isKindOfClass:NSMutableDictionary.class]) self.state[@"epsCache"] = [NSMutableDictionary dictionary]; return self.state[@"epsCache"]; }
 - (NSArray<NSDictionary *> *)episodesOf:(NSString *)jwid { NSArray *a = self.epsCache[jwid][@"eps"]; return [a isKindOfClass:NSArray.class] ? a : @[]; }
 - (double)episodesAge:(NSString *)jwid { double t = [self.epsCache[jwid][@"t"] doubleValue]; return t ? NSDate.date.timeIntervalSince1970 - t : 1e12; }
+// هل نزلت الحلقة؟ بتاريخها، وإن لم يكن لها تاريخ: نزلت فقط إذا كانت قبل آخر حلقة معروف أنها نزلت
+- (NSInteger)lastAiredIndex:(NSArray *)eps {
+    NSInteger last = -1;
+    for (NSInteger i = 0; i < (NSInteger)eps.count; i++) { NSInteger d = MNDaysUntil(eps[i][@"date"]); if (d != NSNotFound && d <= 0) last = i; }
+    return last;
+}
+- (BOOL)isFuture:(NSArray *)eps index:(NSInteger)i lastAired:(NSInteger)la { NSInteger d = MNDaysUntil(eps[i][@"date"]); return d != NSNotFound ? d > 0 : i > la; }
+// حلقة لم تنزل بعد لا يمكن أن تكون مشاهدة: نزيل أي علامة عليها (إصلاح علامات قديمة خاطئة)
+- (BOOL)dropFutureSeen:(NSString *)jwid {
+    NSArray *eps = [self episodesOf:jwid];
+    NSInteger la = [self lastAiredIndex:eps];
+    BOOL changed = NO;
+    for (NSInteger i = 0; i < (NSInteger)eps.count; i++)
+        if (self.state[@"eps"][eps[i][@"id"]] && [self isFuture:eps index:i lastAired:la]) { [self.state[@"eps"] removeObjectForKey:eps[i][@"id"]]; changed = YES; }
+    return changed;
+}
+- (void)repairFutureSeen {
+    BOOL changed = NO;
+    for (NSString *k in [self.epsCache allKeys]) if ([self dropFutureSeen:k]) changed = YES;
+    if (changed) { [self save]; [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil]; }
+}
 // مسلسل في «شاهدته»: كل حلقة نزلت قبل ما أعلّمه تُحسب مشاهدة (حتى لو انجابت الحلقات بعدين)
 - (void)applyWatched:(NSString *)jwid {
     NSDictionary *w = self.state[@"watched"][jwid];
     if (!w) return;
     double added = [w[@"added"] doubleValue] ?: NSDate.date.timeIntervalSince1970;
     NSInteger ago = (NSInteger)floor((NSDate.date.timeIntervalSince1970 - added) / 86400.0);
-    for (NSDictionary *e in [self episodesOf:jwid]) {
+    NSArray *eps = [self episodesOf:jwid];
+    NSInteger la = [self lastAiredIndex:eps];
+    for (NSInteger i = 0; i < (NSInteger)eps.count; i++) {
+        NSDictionary *e = eps[i];
         if (self.state[@"eps"][e[@"id"]]) continue;
         NSInteger d = MNDaysUntil(e[@"date"]);
-        if (d == NSNotFound || d <= -ago) self.state[@"eps"][e[@"id"]] = @(added);
+        if (d != NSNotFound ? d <= -ago : i <= la) self.state[@"eps"][e[@"id"]] = @(added);
     }
 }
 - (void)setEpisodes:(NSArray<NSDictionary *> *)eps of:(NSString *)jwid {
     if (!eps.count) return;
     self.epsCache[jwid] = [@{@"t": @(NSDate.date.timeIntervalSince1970), @"eps": eps} mutableCopy];
+    [self dropFutureSeen:jwid];
     [self applyWatched:jwid];
     [self save];
 }
@@ -623,6 +650,11 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
     if (![self inList:show.jwid]) { NSMutableDictionary *d = [show.dict mutableCopy]; d[@"added"] = @(NSDate.date.timeIntervalSince1970); self.state[@"list"][show.jwid] = d; [self remember:show]; }
 }
 - (void)setEpisode:(NSString *)epId seen:(BOOL)s show:(MNTitle *)show {
+    if (s && show) {   // حلقة لم تنزل بعد لا تُعلَّم
+        NSArray *eps = [self episodesOf:show.jwid];
+        NSInteger la = [self lastAiredIndex:eps];
+        for (NSInteger i = 0; i < (NSInteger)eps.count; i++) if ([eps[i][@"id"] isEqual:epId] && [self isFuture:eps index:i lastAired:la]) return;
+    }
     if (s) self.state[@"eps"][epId] = @(NSDate.date.timeIntervalSince1970); else [self.state[@"eps"] removeObjectForKey:epId];
     if (s && show) [self touch:show];
     [self clearNew:show.jwid];
@@ -632,7 +664,8 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
 - (void)markThrough:(NSString *)epId show:(MNTitle *)show {
     NSArray *eps = [self episodesOf:show.jwid];
     double now = NSDate.date.timeIntervalSince1970;
-    for (NSDictionary *e in eps) { if (!self.state[@"eps"][e[@"id"]]) self.state[@"eps"][e[@"id"]] = @(now); if ([e[@"id"] isEqualToString:epId]) break; }
+    NSInteger la = [self lastAiredIndex:eps];
+    for (NSInteger i = 0; i < (NSInteger)eps.count; i++) { NSDictionary *e = eps[i]; if ([self isFuture:eps index:i lastAired:la]) break; if (!self.state[@"eps"][e[@"id"]]) self.state[@"eps"][e[@"id"]] = @(now); if ([e[@"id"] isEqualToString:epId]) break; }
     [self touch:show];
     [self clearNew:show.jwid];
     [self save];
