@@ -172,8 +172,9 @@
     };
     NSMutableArray *rows = [NSMutableArray array];
     // المتابعة أولاً: ما أكمله، والحلقات القادمة، وحلقات هذا الأسبوع
+    // الرئيسية: «مسلسلاتي» فقط (الجديد ثم الأقرب موعداً)، والباقي في «قائمتي»
     for (NSDictionary *sec in MNFollowSections()) {
-        if ([sec[@"key"] isEqualToString:@"watched"]) continue;
+        if (![sec[@"key"] isEqualToString:@"mine"]) continue;
         NSArray *items = [sec[@"items"] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { return typeOK(t); }]];
         if (items.count) [rows addObject:@{@"key": sec[@"key"], @"title": sec[@"title"], @"local": items}];
     }

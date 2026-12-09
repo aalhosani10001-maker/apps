@@ -1,5 +1,5 @@
 # منصّاتي — mansati-ios
-iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.1 (build 22) — official sources + «ليل هادئ» theme.
+iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.2 (build 23) — official sources + «ليل هادئ» theme.
 
 ## Sources (3.0)
 - TMDB (official, free key in TMDB.m `TMDB_KEY`): browse/discover, search (Arabic+English), providers per country, details, seasons/episodes, cast, trailers, person credits, /find by IMDb id.
@@ -31,3 +31,7 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - MN.h: bg #12151C, card #1B2029, card2 #252B36, accent teal #5EC4B6 with dark text MNOnAccent #0E2B27, text MNText #E6E8EB, dim #8A93A3, gold #F2C94C.
 - Poster: rating small dark pill bottom-left (gold text), seen/fav marks 18pt top-right, platform logos 17pt bottom-right, radius 12; home row items 106pt; thinner tab icons.
 - Sort is an action sheet (no UIMenu). All digits Western; Arabic date formatter uses ar@numbers=latn.
+
+## My list sections (3.2)
+- MNFollowSections (List.m): mine «مسلسلاتي» (started/finished shows with unseen aired eps within 30 days or isNew → badge count; else next ep within 10 days → countdown), soon «قريباً» (>10 days, not-started premieres, caught-up shows with TMDB status In Production/Returning Series stored in track.status), continue «تابع المشاهدة», notstarted, watched.
+- Home shows only «مسلسلاتي». قائمتي: «مسلسلاتي» row on top + segmented switcher (قريباً/أكملها/لم أبدأها/شاهدته, choice saved in mn_listGroup) + selected group row.

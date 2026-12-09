@@ -617,7 +617,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
                     NSDictionary *p = [st packageInfo:nowAvail.firstObject];
                     msg = [NSString stringWithFormat:@"«%@» صار متاحاً على %@", t.title, p[@"name"] ? MNPlatformName(p[@"name"]) : @"منصتك"];
                 }
-                st.track[old.jwid] = @{@"seasons": @(t.seasons), @"avail": nowAvail, @"lastEps": @(lastEps)};
+                st.track[old.jwid] = @{@"seasons": @(t.seasons), @"avail": nowAvail, @"lastEps": @(lastEps), @"status": TS(j[@"status"]) ?: @""};
                 // نحدّث بيانات العمل المحفوظة ونبقي ما عرفناه من روابط وتواريخ مغادرة
                 MNTitle *keep = [MNTitle fromDict:st.state[@"list"][old.jwid]];
                 for (MNOffer *o in t.offers) for (MNOffer *k in keep.offers) if ([k.pkg isEqualToString:o.pkg] && [k.type isEqualToString:o.type]) { o.url = k.url; o.availableTo = k.availableTo; o.arabicSubs = k.arabicSubs; o.arabicAudio = k.arabicAudio; }

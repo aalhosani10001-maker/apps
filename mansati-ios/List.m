@@ -7,6 +7,9 @@
 @interface MNListVC () <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UITableView *tv;
 @property (nonatomic, strong) NSArray<NSDictionary *> *sections;
+@property (nonatomic, strong) NSDictionary *mine;          // «مسلسلاتي» فوق
+@property (nonatomic, strong) NSArray<NSDictionary *> *groups;   // الباقي في خانة واحدة تحت
+@property (nonatomic, copy) NSString *group;
 @property (nonatomic, strong) UILabel *empty;
 @end
 
@@ -43,8 +46,24 @@
 - (void)stats { [self.navigationController pushViewController:[MNStatsVC new] animated:YES]; }
 - (void)refresh {
     self.sections = MNFollowSections();
-    self.empty.hidden = self.sections.count > 0;
+    self.mine = nil;
+    NSMutableArray *g = [NSMutableArray array];
+    for (NSDictionary *s in self.sections) { if ([s[@"key"] isEqualToString:@"mine"]) self.mine = s; else [g addObject:s]; }
+    self.groups = g;
+    if (!self.group) self.group = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_listGroup"] ?: @"soon";
+    // إذا كانت الخانة المختارة فارغة نفتح أول خانة فيها أعمال
+    NSDictionary *cur = [self currentGroup];
+    if (![cur[@"items"] count]) for (NSDictionary *s in g) if ([s[@"items"] count]) { self.group = s[@"key"]; break; }
+    NSInteger total = [self.mine[@"items"] count]; for (NSDictionary *s in g) total += [s[@"items"] count];
+    self.empty.hidden = total > 0;
+    self.tv.hidden = total == 0;
     [self.tv reloadData];
+}
+- (NSDictionary *)currentGroup { for (NSDictionary *s in self.groups) if ([s[@"key"] isEqualToString:self.group]) return s; return self.groups.firstObject; }
+- (void)pickGroup:(UISegmentedControl *)sc {
+    self.group = self.groups[sc.selectedSegmentIndex][@"key"];
+    [NSUserDefaults.standardUserDefaults setObject:self.group forKey:@"mn_listGroup"];
+    [UIView performWithoutAnimation:^{ [self.tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:(self.mine ? 2 : 1) inSection:0]] withRowAnimation:UITableViewRowAnimationNone]; }];
 }
 - (void)pull:(UIRefreshControl *)rc {
     [MNAPI.shared refreshShows:YES done:^{ [rc endRefreshing]; [self refresh]; }];
@@ -57,17 +76,49 @@
         [self presentViewController:MNAlert(nil, found ? [NSString stringWithFormat:@"وجدنا جديداً في %@ من قائمتك.", MNCount(found, @"title")] : @"لا يوجد جديد في قائمتك حالياً.") animated:YES completion:nil];
     }];
 }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.sections.count; }
-- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 48 + 118 * 1.5 + 40 + 22; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (self.mine ? 1 : 0) + 2; }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip {
+    BOOL isSwitch = ip.row == (self.mine ? 1 : 0);
+    return isSwitch ? 58 : 48 + 106 * 1.5 + 40 + 22;
+}
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    NSInteger r = ip.row - (self.mine ? 1 : 0);
+    if (r == 0) {   // مفتاح التنقل بين الخانات
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:@"sw"];
+        UISegmentedControl *sc;
+        if (!c) {
+            c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"sw"];
+            c.backgroundColor = MNBg; c.selectionStyle = UITableViewCellSelectionStyleNone;
+            sc = [UISegmentedControl new]; sc.tag = 9;
+            sc.backgroundColor = MNCard; sc.selectedSegmentTintColor = MNAccent;
+            [sc setTitleTextAttributes:@{NSForegroundColorAttributeName: MNDim, NSFontAttributeName: MNFont(13, UIFontWeightMedium)} forState:UIControlStateNormal];
+            [sc setTitleTextAttributes:@{NSForegroundColorAttributeName: MNOnAccent, NSFontAttributeName: MNFont(13, UIFontWeightBold)} forState:UIControlStateSelected];
+            [sc addTarget:self action:@selector(pickGroup:) forControlEvents:UIControlEventValueChanged];
+            sc.translatesAutoresizingMaskIntoConstraints = NO;
+            [c.contentView addSubview:sc];
+            [NSLayoutConstraint activateConstraints:@[[sc.leadingAnchor constraintEqualToAnchor:c.contentView.leadingAnchor constant:16], [sc.trailingAnchor constraintEqualToAnchor:c.contentView.trailingAnchor constant:-16],
+                                                      [sc.centerYAnchor constraintEqualToAnchor:c.contentView.centerYAnchor], [sc.heightAnchor constraintEqualToConstant:36]]];
+        }
+        sc = [c.contentView viewWithTag:9];
+        [sc removeAllSegments];
+        NSDictionary *names = @{@"soon": @"قريباً", @"continue": @"أكملها", @"notstarted": @"لم أبدأها", @"watched": @"شاهدته"};
+        for (NSUInteger i = 0; i < self.groups.count; i++) {
+            NSDictionary *s = self.groups[i];
+            NSUInteger n = [s[@"items"] count];
+            [sc insertSegmentWithTitle:n ? [NSString stringWithFormat:@"%@ %lu", names[s[@"key"]] ?: s[@"title"], (unsigned long)n] : names[s[@"key"]] atIndex:i animated:NO];
+            if ([s[@"key"] isEqualToString:self.group]) sc.selectedSegmentIndex = i;
+        }
+        return c;
+    }
     MNRowCell *c = [tv dequeueReusableCellWithIdentifier:@"r" forIndexPath:ip];
-    NSDictionary *s = self.sections[ip.row];
+    NSDictionary *s = r < 0 ? self.mine : [self currentGroup];
     c.head.text = [NSString stringWithFormat:@"%@ (%lu)", s[@"title"], (unsigned long)[s[@"items"] count]];
     c.logo.image = nil; c.logo.accessibilityIdentifier = nil;
     c.items = s[@"items"];
-    [c.spin stopAnimating]; c.note.text = nil;
+    [c.spin stopAnimating];
+    c.note.text = [s[@"items"] count] ? nil : ([s[@"key"] isEqualToString:@"soon"] ? @"لا يوجد شيء قادم في قائمتك حالياً." : @"لا يوجد شيء هنا حالياً.");
     c.all.hidden = [s[@"items"] count] <= 3;
-    c.all.tag = ip.row;
+    c.all.accessibilityIdentifier = s[@"key"];
     [c.all removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
     [c.all addTarget:self action:@selector(showAll:) forControlEvents:UIControlEventTouchUpInside];
     __weak typeof(self) w = self;
@@ -76,7 +127,8 @@
     return c;
 }
 - (void)showAll:(UIButton *)b {
-    NSDictionary *s = self.sections[b.tag];
+    NSDictionary *s = nil; for (NSDictionary *x in self.sections) if ([x[@"key"] isEqualToString:b.accessibilityIdentifier]) s = x;
+    if (!s) return;
     [self.navigationController pushViewController:[[MNGridVC alloc] initWithItems:s[@"items"] title:s[@"title"]] animated:YES];
 }
 @end
@@ -447,98 +499,102 @@ static NSString *finaleNote(MNStore *st, NSString *jwid, NSDictionary *up) {
     return [NSString stringWithFormat:@" · تنتهي بعد %ld %@", (long)(d < 7 ? d : d / 7), d < 7 ? (d == 1 ? @"يوم" : @"أيام") : (d / 7 == 1 ? @"أسبوع" : @"أسابيع")];
 }
 
+// أقسام المتابعة:
+// «مسلسلاتي» = ما أتابعه الآن: حلقات جديدة لم أشاهدها، ثم ما تنزل حلقته خلال 10 أيام
+// «قريباً» = حلقة أو موسم بعد أكثر من 10 أيام، أو بانتظار موسم جديد
+// «تابع المشاهدة» = مسلسلات بدأتها ولم أكملها بدون جديد
+// «لم أبدأها بعد» و«شاهدته»
+static NSString *newCount(NSInteger n) {
+    if (n == 1) return @"حلقة جديدة";
+    if (n == 2) return @"حلقتان جديدتان";
+    if (n <= 10) return [NSString stringWithFormat:@"%ld حلقات جديدة", (long)n];
+    return [NSString stringWithFormat:@"%ld حلقة جديدة", (long)n];
+}
 NSArray<NSDictionary *> *MNFollowSections(void) {
     MNStore *st = MNStore.shared;
+    const NSInteger kSoon = 10, kFresh = 30;
     NSArray *fav = [st list:NO];
-    // المسلسلات اللي خلصتها تدخل بعد إذا نزل لها موسم جديد أو حلقة جاية
     NSMutableSet *favIds = [NSMutableSet set]; for (MNTitle *t in fav) [favIds addObject:t.jwid];
     NSMutableArray *watchedShows = [NSMutableArray array];
     for (MNTitle *t in [st list:YES]) if (t.isShow && ![favIds containsObject:t.jwid]) [watchedShows addObject:t];
     for (MNTitle *t in fav) if (t.isShow && [st watched:t.jwid]) [watchedShows addObject:t];
-    NSMutableArray *cont = [NSMutableArray array], *caught = [NSMutableArray array], *upcoming = [NSMutableArray array], *weekly = [NSMutableArray array], *notStarted = [NSMutableArray array];
+    NSMutableArray *mine = [NSMutableArray array], *soon = [NSMutableArray array], *cont = [NSMutableArray array], *notStarted = [NSMutableArray array];
+
+    void (^follow)(MNTitle *, BOOL) = ^(MNTitle *t, BOOL finished) {
+        NSInteger unseen = 0, freshest = NSNotFound;
+        for (NSDictionary *e in [st episodesOf:t.jwid]) {
+            NSInteger d = MNDaysUntil(e[@"date"]);
+            if (d == NSNotFound || d > 0 || [st episodeSeen:e[@"id"]]) continue;
+            unseen++;
+            if (freshest == NSNotFound || -d < freshest) freshest = -d;
+        }
+        NSDictionary *next = [st nextEpisode:t.jwid], *up = [st upcomingEpisode:t.jwid];
+        NSInteger ud = MNDaysUntil(up[@"date"]);
+        BOOL hasUp = up && ud != NSNotFound && ud >= 1;
+        MNTitle *c = copyOf(t);
+        // نزل جديد لم أشاهده (خلال آخر 30 يوماً، أو مسلسل أنهيته ورجع بحلقات جديدة)
+        if (unseen > 0 && (freshest <= kFresh || [st hasNew:t.jwid] || finished)) {
+            c.badge = finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen);
+            c.note = hasUp && ud <= kSoon ? [NSString stringWithFormat:@"التالية: %@ · القادمة %@", shortCode(next), ud == 1 ? @"غداً" : [NSString stringWithFormat:@"بعد %ld أيام", (long)ud]] : [@"التالية: " stringByAppendingString:shortCode(next)];
+            [mine addObject:@[@0, @(freshest), c]];
+            return;
+        }
+        if (hasUp) {
+            c.badge = MNCountdown(ud); c.badgeSoon = YES;
+            c.note = [up[@"n"] integerValue] == 1 ? [@"موسم جديد · " stringByAppendingString:shortCode(up)] : [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)];
+            if (ud <= kSoon) [mine addObject:@[@1, @(ud), c]];
+            else if (ud <= 400) [soon addObject:@[@(ud), c]];
+            if (unseen > 0 && ud > kSoon) { MNTitle *c2 = copyOf(t); c2.note = [@"التالية: " stringByAppendingString:shortCode(next)]; [cont addObject:c2]; }
+            return;
+        }
+        if (unseen > 0) { c.note = [@"التالية: " stringByAppendingString:shortCode(next)]; [cont addObject:c]; return; }
+        // شاهدت كل المتوفر ولا يوجد موعد: هل له موسم جديد منتظر؟
+        NSString *status = [st.track[t.jwid] isKindOfClass:NSDictionary.class] ? st.track[t.jwid][@"status"] : nil;
+        if ([status isEqualToString:@"In Production"] || [status isEqualToString:@"Returning Series"]) {
+            c.note = [status isEqualToString:@"In Production"] ? @"موسم جديد قيد التصوير" : @"بانتظار موعد الموسم الجديد";
+            [soon addObject:@[@100000, c]];
+        } else if (!finished && [st started:t.jwid]) { c.note = @"شاهدت كل الحلقات المتوفرة"; [cont addObject:c]; }
+    };
+
     for (MNTitle *t in fav) {
         if ([st watched:t.jwid]) continue;
         if (!t.isShow) { [notStarted addObject:copyOf(t)]; continue; }
-        BOOL started = [st started:t.jwid];
-        if (started) {
-            NSDictionary *next = [st nextEpisode:t.jwid];
-            NSInteger nd = MNDaysUntil(next[@"date"]);
-            BOOL released = next && (nd == NSNotFound || nd <= 0);
-            if (released) {
-                MNTitle *c = copyOf(t);
-                c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
-                if ([st hasNew:t.jwid] || (nd != NSNotFound && nd > -7)) c.badge = nd == 0 ? @"تعرض الآن" : @"حلقة جديدة";
-                [cont addObject:c];
-            }
-            NSDictionary *up = [st upcomingEpisode:t.jwid];
-            NSInteger ud = MNDaysUntil(up[@"date"]);
-            if (up && ud != NSNotFound && ud >= 1 && ud <= 400) {
-                MNTitle *c = copyOf(t);
-                c.note = [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)]; c.badge = MNCountdown(ud); c.badgeSoon = YES;
-                [upcoming addObject:@[@(ud), c]];
-            } else if (!released) {
-                MNTitle *c = copyOf(t);
-                c.note = next ? [@"بانتظار " stringByAppendingString:shortCode(next)] : @"شاهدت كل الحلقات المتوفرة";
-                [caught addObject:c];
-            }
-        } else {
-            // مسلسل في المفضلة لم أبدأه: نعرض حلقات هذا الأسبوع فقط
-            NSDictionary *best = nil; NSInteger bestD = NSNotFound;
-            for (NSDictionary *e in [st episodesOf:t.jwid]) {
-                NSInteger d = MNDaysUntil(e[@"date"]);
-                if (d == NSNotFound || d < -7 || d > 7) continue;
-                if (!best || labs(d) < labs(bestD) || (labs(d) == labs(bestD) && d < bestD)) { best = e; bestD = d; }
-            }
-            if (best) {
-                MNTitle *c = copyOf(t);
-                c.note = shortCode(best);
-                if (bestD <= 0) c.badge = bestD == 0 ? @"تعرض الآن" : @"نزلت حلقة";
-                else { c.badge = MNCountdown(bestD); c.badgeSoon = YES; }
-                [weekly addObject:@[@(bestD), c]];
-            }
-            [notStarted addObject:copyOf(t)];
-        }
-    }
-    // مسلسلات شاهدتها كاملة: موسم جديد نزل → تابع المشاهدة، وحلقة جاية → حلقات قادمة
-    for (MNTitle *t in watchedShows) {
+        if ([st started:t.jwid]) { follow(t, NO); continue; }
+        // لم أبدأه: إذا لم تنزل أي حلقة بعد وموعد العرض معروف ← «قريباً»
         NSArray *eps = [st episodesOf:t.jwid];
-        if (!eps.count) continue;
-        NSDictionary *next = [st nextEpisode:t.jwid];
-        NSInteger nd = MNDaysUntil(next[@"date"]);
-        if (next && nd != NSNotFound && nd <= 0) {
-            MNTitle *c = copyOf(t);
-            c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
-            c.badge = [next[@"n"] integerValue] == 1 ? @"موسم جديد" : @"حلقة جديدة";
-            [cont addObject:c];
+        BOOL anyAired = NO; NSDictionary *best = nil; NSInteger bestD = NSNotFound;
+        for (NSDictionary *e in eps) {
+            NSInteger d = MNDaysUntil(e[@"date"]);
+            if (d != NSNotFound && d <= 0) anyAired = YES;
+            if (d == NSNotFound || d < -7 || d > 7) continue;
+            if (!best || labs(d) < labs(bestD) || (labs(d) == labs(bestD) && d < bestD)) { best = e; bestD = d; }
         }
         NSDictionary *up = [st upcomingEpisode:t.jwid];
         NSInteger ud = MNDaysUntil(up[@"date"]);
-        if (up && ud != NSNotFound && ud >= 1 && ud <= 400) {
-            MNTitle *c = copyOf(t);
-            c.note = [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)];
-            c.badge = MNCountdown(ud); c.badgeSoon = YES;
-            if ([up[@"n"] integerValue] == 1) c.note = [@"موسم جديد · " stringByAppendingString:shortCode(up)];
-            [upcoming addObject:@[@(ud), c]];
+        MNTitle *c = copyOf(t);
+        if (!anyAired && up && ud != NSNotFound && ud >= 1) {
+            c.badge = MNCountdown(ud); c.badgeSoon = YES; c.note = @"يبدأ عرضه";
+            [soon addObject:@[@(ud), c]];
+            continue;
         }
+        if (best) { c.note = shortCode(best); if (bestD <= 0) c.badge = bestD == 0 ? @"تعرض الآن" : @"نزلت حلقة"; else { c.badge = MNCountdown(bestD); c.badgeSoon = YES; } }
+        [notStarted addObject:c];
     }
-    // الأولوية: الحلقات الجديدة التي نزلت لما أتابعه، ثم آخر ما شاهدته
+    for (MNTitle *t in watchedShows) if ([st episodesOf:t.jwid].count) follow(t, YES);
+
+    // الجديد أولاً (الأحدث نزولاً)، ثم الأقرب موعداً
+    [mine sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { NSComparisonResult r = [a[0] compare:b[0]]; return r != NSOrderedSame ? r : [a[1] compare:b[1]]; }];
+    [soon sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
     [cont sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(MNTitle *a, MNTitle *b) {
-        BOOL na = a.badge != nil, nb = b.badge != nil;
-        if (na != nb) return na ? NSOrderedAscending : NSOrderedDescending;
         double x = [st activity:a.jwid], y = [st activity:b.jwid];
         return x > y ? NSOrderedAscending : x < y ? NSOrderedDescending : NSOrderedSame;
     }];
-    [cont addObjectsFromArray:caught];
-    NSArray *(^byDays)(NSArray *) = ^NSArray *(NSArray *pairs) {
-        NSArray *s = [pairs sortedArrayUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
-        NSMutableArray *o = [NSMutableArray array]; for (NSArray *p in s) [o addObject:p[1]]; return o;
-    };
+    NSArray *(^last)(NSArray *) = ^NSArray *(NSArray *rows) { NSMutableArray *o = [NSMutableArray array]; for (NSArray *r in rows) [o addObject:r.lastObject]; return o; };
     NSMutableArray *out = [NSMutableArray array];
-    if (cont.count) [out addObject:@{@"key": @"continue", @"title": @"تابع المشاهدة", @"items": cont}];
-    if (upcoming.count) [out addObject:@{@"key": @"upcoming", @"title": @"حلقات قادمة", @"items": byDays(upcoming)}];
-    if (weekly.count) [out addObject:@{@"key": @"weekly", @"title": @"هذا الأسبوع — لم أبدأها", @"items": byDays(weekly)}];
-    if (notStarted.count) [out addObject:@{@"key": @"notstarted", @"title": @"في مفضّلتي — لم أبدأها بعد", @"items": notStarted}];
-    NSArray *w = [st list:YES];
-    if (w.count) [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": w}];
+    if (mine.count) [out addObject:@{@"key": @"mine", @"title": @"مسلسلاتي", @"items": last(mine)}];
+    [out addObject:@{@"key": @"soon", @"title": @"قريباً", @"items": last(soon)}];
+    [out addObject:@{@"key": @"continue", @"title": @"تابع المشاهدة", @"items": cont}];
+    [out addObject:@{@"key": @"notstarted", @"title": @"لم أبدأها بعد", @"items": notStarted}];
+    [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": [st list:YES]}];
     return out;
 }
