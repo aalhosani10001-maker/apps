@@ -500,8 +500,9 @@ static NSString *finaleNote(MNStore *st, NSString *jwid, NSDictionary *up) {
 }
 
 // أقسام المتابعة:
-// «مسلسلاتي» = ما أتابعه الآن: حلقات جديدة لم أشاهدها، ثم ما تنزل حلقته خلال 10 أيام
-// «قريباً» = حلقة أو موسم بعد أكثر من 10 أيام، أو بانتظار موسم جديد
+// «مسلسلاتي» = كل ما أتابعه (3.2.2، اختيار المستخدم): الحلقات الجديدة أولاً، ثم الأقرب موعداً
+//   (أي موعد معروف مهما بعُد)، ثم ما ينتظر موسماً جديداً بلا موعد في آخر القسم
+// «قريباً» = مسلسلات لم أبدأها ويبدأ عرضها قريباً
 // «تابع المشاهدة» = مسلسلات بدأتها ولم أكملها بدون جديد
 // «لم أبدأها بعد» و«شاهدته»
 static NSString *newCount(NSInteger n) {
@@ -542,8 +543,7 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
         if (hasUp) {
             c.badge = MNCountdown(ud); c.badgeSoon = YES;
             c.note = [up[@"n"] integerValue] == 1 ? [@"موسم جديد · " stringByAppendingString:shortCode(up)] : [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)];
-            if (ud <= kSoon) [mine addObject:@[@1, @(ud), c]];
-            else if (ud <= 400) [soon addObject:@[@(ud), c]];
+            [mine addObject:@[@1, @(ud), c]];
             if (unseen > 0 && ud > kSoon) { MNTitle *c2 = copyOf(t); c2.note = [@"التالية: " stringByAppendingString:shortCode(next)]; [cont addObject:c2]; }
             return;
         }
@@ -552,7 +552,7 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
         NSString *status = [st.track[t.jwid] isKindOfClass:NSDictionary.class] ? st.track[t.jwid][@"status"] : nil;
         if ([status isEqualToString:@"In Production"] || [status isEqualToString:@"Returning Series"]) {
             c.note = [status isEqualToString:@"In Production"] ? @"موسم جديد قيد التصوير" : @"بانتظار موعد الموسم الجديد";
-            [soon addObject:@[@100000, c]];
+            [mine addObject:@[@2, @0, c]];
         } else if (!finished && [st started:t.jwid]) { c.note = @"شاهدت كل الحلقات المتوفرة"; [cont addObject:c]; }
     };
 
