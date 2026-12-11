@@ -113,6 +113,8 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     [MNRatings refreshIfNeeded];
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     double last = [d doubleForKey:@"mn_lastcheck"];
+    // 3.3: فحص فوري مرة واحدة حتى تصل تواريخ صدور الأفلام لقسم «قريباً»
+    if (![d boolForKey:@"mn_v33check"]) { [d setBool:YES forKey:@"mn_v33check"]; last = 0; }
     if (NSDate.date.timeIntervalSince1970 - last > 6 * 3600) {
         [d setDouble:NSDate.date.timeIntervalSince1970 forKey:@"mn_lastcheck"];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (![MNMigrate needed]) [MNAPI.shared checkUpdates:nil]; });

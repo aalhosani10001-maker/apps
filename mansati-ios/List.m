@@ -10,6 +10,9 @@
 @property (nonatomic, strong) NSDictionary *mine;          // «مسلسلاتي» فوق
 @property (nonatomic, strong) NSArray<NSDictionary *> *groups;   // الباقي في خانة واحدة تحت
 @property (nonatomic, copy) NSString *group;
+@property (nonatomic) NSInteger mode;                       // 0 مسلسلات، 1 أفلام
+@property (nonatomic, strong) NSArray<NSDictionary *> *movies;
+@property (nonatomic, strong) UISegmentedControl *modeSC;
 @property (nonatomic, strong) UILabel *empty;
 @end
 
@@ -26,6 +29,19 @@
     [rc addTarget:self action:@selector(pull:) forControlEvents:UIControlEventValueChanged];
     self.tv.refreshControl = rc;
     [self.view addSubview:self.tv];
+    // مسلسلات | أفلام أعلى القائمة
+    self.mode = [NSUserDefaults.standardUserDefaults integerForKey:@"mn_listMode"];
+    UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
+    self.modeSC = [[UISegmentedControl alloc] initWithItems:@[@"مسلسلات", @"أفلام"]];
+    self.modeSC.selectedSegmentIndex = self.mode;
+    self.modeSC.backgroundColor = MNCard; self.modeSC.selectedSegmentTintColor = MNAccent;
+    [self.modeSC setTitleTextAttributes:@{NSForegroundColorAttributeName: MNDim, NSFontAttributeName: MNFont(14, UIFontWeightMedium)} forState:UIControlStateNormal];
+    [self.modeSC setTitleTextAttributes:@{NSForegroundColorAttributeName: MNOnAccent, NSFontAttributeName: MNFont(14, UIFontWeightBold)} forState:UIControlStateSelected];
+    [self.modeSC addTarget:self action:@selector(pickMode:) forControlEvents:UIControlEventValueChanged];
+    self.modeSC.frame = CGRectMake(16, 8, hdr.bounds.size.width - 32, 36);
+    self.modeSC.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [hdr addSubview:self.modeSC];
+    self.tv.tableHeaderView = hdr;
     self.empty = [UILabel new];
     self.empty.text = @"مفضّلتك فارغة.\nأضف الأفلام والمسلسلات من صفحة العمل بزر «أضف لقائمتي».\nوعلّم الحلقات التي شاهدتها، فيظهر لك هنا ما تكمله وما ينزل قريباً.\n\nعندك نسخة احتياطية؟ استرجعها من الإعدادات ← بياناتي ومشاهداتي.";
     self.empty.textColor = MNDim; self.empty.font = MNFont(16, UIFontWeightMedium); self.empty.numberOfLines = 0; self.empty.textAlignment = NSTextAlignmentCenter;
@@ -44,7 +60,13 @@
 }
 - (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [MNAPI.shared refreshShows:NO done:nil]; }
 - (void)stats { [self.navigationController pushViewController:[MNStatsVC new] animated:YES]; }
+- (void)pickMode:(UISegmentedControl *)sc {
+    self.mode = sc.selectedSegmentIndex;
+    [NSUserDefaults.standardUserDefaults setInteger:self.mode forKey:@"mn_listMode"];
+    [self refresh];
+}
 - (void)refresh {
+    self.movies = MNMovieSections();
     self.sections = MNFollowSections();
     self.mine = nil;
     NSMutableArray *g = [NSMutableArray array];
@@ -55,6 +77,7 @@
     NSDictionary *cur = [self currentGroup];
     if (![cur[@"items"] count]) for (NSDictionary *s in g) if ([s[@"items"] count]) { self.group = s[@"key"]; break; }
     NSInteger total = [self.mine[@"items"] count]; for (NSDictionary *s in g) total += [s[@"items"] count];
+    for (NSDictionary *s in self.movies) total += [s[@"items"] count];
     self.empty.hidden = total > 0;
     self.tv.hidden = total == 0;
     [self.tv reloadData];
@@ -76,13 +99,13 @@
         [self presentViewController:MNAlert(nil, found ? [NSString stringWithFormat:@"وجدنا جديداً في %@ من قائمتك.", MNCount(found, @"title")] : @"لا يوجد جديد في قائمتك حالياً.") animated:YES completion:nil];
     }];
 }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (self.mine ? 1 : 0) + 2; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.mode == 1 ? self.movies.count : (self.mine ? 1 : 0) + 2; }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip {
-    BOOL isSwitch = ip.row == (self.mine ? 1 : 0);
+    BOOL isSwitch = self.mode == 0 && ip.row == (self.mine ? 1 : 0);
     return isSwitch ? 58 : 48 + 106 * 1.5 + 40 + 22;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    NSInteger r = ip.row - (self.mine ? 1 : 0);
+    NSInteger r = self.mode == 1 ? 1 : ip.row - (self.mine ? 1 : 0);
     if (r == 0) {   // مفتاح التنقل بين الخانات
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:@"sw"];
         UISegmentedControl *sc;
@@ -111,12 +134,12 @@
         return c;
     }
     MNRowCell *c = [tv dequeueReusableCellWithIdentifier:@"r" forIndexPath:ip];
-    NSDictionary *s = r < 0 ? self.mine : [self currentGroup];
+    NSDictionary *s = self.mode == 1 ? self.movies[ip.row] : r < 0 ? self.mine : [self currentGroup];
     c.head.text = [NSString stringWithFormat:@"%@ (%lu)", s[@"title"], (unsigned long)[s[@"items"] count]];
     c.logo.image = nil; c.logo.accessibilityIdentifier = nil;
     c.items = s[@"items"];
     [c.spin stopAnimating];
-    c.note.text = [s[@"items"] count] ? nil : ([s[@"key"] isEqualToString:@"soon"] ? @"لا يوجد شيء قادم في قائمتك حالياً." : @"لا يوجد شيء هنا حالياً.");
+    c.note.text = [s[@"items"] count] ? nil : ([s[@"key"] hasSuffix:@"soon"] ? @"لا يوجد شيء قادم في قائمتك حالياً." : @"لا يوجد شيء هنا حالياً.");
     c.all.hidden = [s[@"items"] count] <= 3;
     c.all.accessibilityIdentifier = s[@"key"];
     [c.all removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
@@ -127,7 +150,7 @@
     return c;
 }
 - (void)showAll:(UIButton *)b {
-    NSDictionary *s = nil; for (NSDictionary *x in self.sections) if ([x[@"key"] isEqualToString:b.accessibilityIdentifier]) s = x;
+    NSDictionary *s = nil; for (NSDictionary *x in [self.sections arrayByAddingObjectsFromArray:self.movies]) if ([x[@"key"] isEqualToString:b.accessibilityIdentifier]) s = x;
     if (!s) return;
     [self.navigationController pushViewController:[[MNGridVC alloc] initWithItems:s[@"items"] title:s[@"title"]] animated:YES];
 }
@@ -511,6 +534,36 @@ static NSString *newCount(NSInteger n) {
     if (n <= 10) return [NSString stringWithFormat:@"%ld حلقات جديدة", (long)n];
     return [NSString stringWithFormat:@"%ld حلقة جديدة", (long)n];
 }
+// أفلام قائمتي: بسيطة — لم أشاهده (المتاح على منصاتي أولاً)، قريباً (لم يصدر بعد، بالعد التنازلي)، شاهدته
+NSArray<NSDictionary *> *MNMovieSections(void) {
+    MNStore *st = MNStore.shared;
+    NSMutableArray *ready = [NSMutableArray array], *soon = [NSMutableArray array];
+    NSInteger thisYear = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
+    NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; out.dateFormat = @"d MMMM yyyy";
+    NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    NSInteger i = 0;
+    for (MNTitle *t in [st list:NO]) {
+        if (t.isShow || [st watched:t.jwid]) continue;
+        MNTitle *c = copyOf(t);
+        NSInteger d = MNDaysUntil(t.released);
+        if ((d != NSNotFound && d > 0) || (!t.released && t.year > thisYear)) {
+            if (d != NSNotFound && d > 0) { c.badge = MNCountdown(d); c.badgeSoon = YES; NSDate *rd = [in dateFromString:t.released]; c.note = rd ? [@"يصدر " stringByAppendingString:[out stringFromDate:rd]] : nil; }
+            else c.note = [NSString stringWithFormat:@"يصدر %ld", (long)t.year];
+            [soon addObject:@[@(d != NSNotFound ? d : 100000), c]];
+            continue;
+        }
+        [ready addObject:@[@(t.myOffers.count ? 0 : 1), @(i++), c]];
+    }
+    [ready sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { NSComparisonResult r = [a[0] compare:b[0]]; return r != NSOrderedSame ? r : [a[1] compare:b[1]]; }];
+    [soon sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
+    NSMutableArray *r = [NSMutableArray array], *s = [NSMutableArray array];
+    for (NSArray *x in ready) [r addObject:x.lastObject];
+    for (NSArray *x in soon) [s addObject:x.lastObject];
+    NSArray *w = [[st list:YES] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { return !t.isShow; }]];
+    return @[@{@"key": @"m_ready", @"title": @"لم أشاهده", @"items": r},
+             @{@"key": @"m_soon", @"title": @"قريباً", @"items": s},
+             @{@"key": @"m_watched", @"title": @"شاهدته", @"items": w}];
+}
 NSArray<NSDictionary *> *MNFollowSections(void) {
     MNStore *st = MNStore.shared;
     const NSInteger kSoon = 10, kFresh = 30;
@@ -562,7 +615,7 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
 
     for (MNTitle *t in fav) {
         if ([st watched:t.jwid]) continue;
-        if (!t.isShow) { [notStarted addObject:copyOf(t)]; continue; }
+        if (!t.isShow) continue;   // الأفلام لها قسم مستقل
         if ([st started:t.jwid]) { follow(t, NO); continue; }
         // لم أبدأه: إذا لم تنزل أي حلقة بعد وموعد العرض معروف ← «قريباً»
         NSArray *eps = [st episodesOf:t.jwid];
@@ -602,6 +655,6 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     [out addObject:@{@"key": @"soon", @"title": @"قريباً", @"items": last(soon)}];
     [out addObject:@{@"key": @"waiting", @"title": @"بلا موعد بعد", @"items": cont}];
     [out addObject:@{@"key": @"notstarted", @"title": @"لم أبدأها بعد", @"items": notStarted}];
-    [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": [st list:YES]}];
+    [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": [[st list:YES] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { return t.isShow; }]]}];
     return out;
 }

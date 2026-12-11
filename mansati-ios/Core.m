@@ -253,7 +253,7 @@ static NSInteger qualRank(NSString *q) { return [q isEqualToString:@"_4K"] ? 0 :
 
 - (NSDictionary *)dict {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
-    for (NSString *k in @[@"jwid", @"kind", @"title", @"descEn", @"descAr", @"age", @"poster", @"backdrop", @"imdbId", @"path"]) if ([self valueForKey:k]) d[k] = [self valueForKey:k];
+    for (NSString *k in @[@"jwid", @"kind", @"title", @"descEn", @"descAr", @"age", @"poster", @"backdrop", @"imdbId", @"path", @"released"]) if ([self valueForKey:k]) d[k] = [self valueForKey:k];
     d[@"year"] = @(self.year); d[@"runtime"] = @(self.runtime); d[@"seasons"] = @(self.seasons); d[@"imdb"] = @(self.imdb); d[@"votes"] = @(self.votes);
     if (self.genres) d[@"genres"] = self.genres;
     NSMutableArray *of = [NSMutableArray array];
@@ -268,7 +268,7 @@ static NSInteger qualRank(NSString *q) { return [q isEqualToString:@"_4K"] ? 0 :
 }
 + (instancetype)fromDict:(NSDictionary *)d {
     MNTitle *t = [MNTitle new];
-    for (NSString *k in @[@"jwid", @"kind", @"title", @"descEn", @"descAr", @"age", @"poster", @"backdrop", @"imdbId", @"path"]) if (S(d[k])) [t setValue:d[k] forKey:k];
+    for (NSString *k in @[@"jwid", @"kind", @"title", @"descEn", @"descAr", @"age", @"poster", @"backdrop", @"imdbId", @"path", @"released"]) if (S(d[k])) [t setValue:d[k] forKey:k];
     t.year = [d[@"year"] integerValue]; t.runtime = [d[@"runtime"] integerValue]; t.seasons = [d[@"seasons"] integerValue];
     t.imdb = [d[@"imdb"] doubleValue]; t.votes = [d[@"votes"] integerValue];
     t.genres = [d[@"genres"] isKindOfClass:NSArray.class] ? d[@"genres"] : @[];

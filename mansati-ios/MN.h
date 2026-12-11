@@ -31,7 +31,8 @@ NSString *MNPlatformName(NSString *name);
 NSInteger MNDaysUntil(NSString *date);          // عدد الأيام حتى التاريخ (سالب = مضى)، NSNotFound بدون تاريخ
 NSString *MNCountdown(NSInteger days);          // باقي يومين، باقي يوم، تعرض الآن…
 NSString *MNEpCode(NSDictionary *ep);           // م2 ح3
-NSArray<NSDictionary *> *MNFollowSections(void); // أقسام المتابعة: {key, title, items}   // اسم المنصة بالعربي إن وُجد
+NSArray<NSDictionary *> *MNFollowSections(void);
+NSArray<NSDictionary *> *MNMovieSections(void);   // أفلام قائمتي: لم أشاهده / قريباً / شاهدته // أقسام المتابعة: {key, title, items}   // اسم المنصة بالعربي إن وُجد
 void MNTranslate(NSString *text, void (^done)(NSString *ar));
 void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 
@@ -53,6 +54,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @property (nonatomic) double pop, vote;               // شعبية العمل وتقييمه في القاعدة (احتياط قبل وصول ملف آي إم دي بي)
 @property (nonatomic) BOOL full;                      // اكتملت بياناته (المنصات ورقم آي إم دي بي)
 @property (nonatomic, strong) NSArray<NSString *> *origin;   // بلد الإنتاج
+@property (nonatomic, copy) NSString *released;                // تاريخ صدور الفيلم yyyy-MM-dd
 - (NSArray<MNOffer *> *)myOffers;      // اشتراكات المستخدم أولاً
 - (NSArray<MNOffer *> *)otherOffers;   // إيجار وشراء ومنصات أخرى
 - (NSDictionary *)dict;

@@ -96,6 +96,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     t.title = TS(tv ? j[@"name"] : j[@"title"]) ?: TS(tv ? j[@"original_name"] : j[@"original_title"]) ?: @"";
     NSString *date = TS(tv ? j[@"first_air_date"] : j[@"release_date"]);
     if (date.length >= 4) t.year = [[date substringToIndex:4] integerValue];
+    if (!tv && date.length >= 10) t.released = [date substringToIndex:10];
     t.descEn = TS(j[@"overview"]);
     t.poster = tmImg(j[@"poster_path"], @"w342");
     t.backdrop = tmImg(j[@"backdrop_path"], @"w780");
@@ -726,6 +727,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     if (x.seasons) self.seasons = x.seasons;
     if (x.genres.count) self.genres = x.genres;
     if (x.origin.count) self.origin = x.origin;
+    if (x.released) self.released = x.released;
     if (!self.descEn) self.descEn = x.descEn;
     if (!self.poster) self.poster = x.poster;
     if (!self.backdrop) self.backdrop = x.backdrop;
