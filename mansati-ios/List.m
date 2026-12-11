@@ -101,7 +101,7 @@
         }
         sc = [c.contentView viewWithTag:9];
         [sc removeAllSegments];
-        NSDictionary *names = @{@"soon": @"قريباً", @"continue": @"أكملها", @"notstarted": @"لم أبدأها", @"watched": @"شاهدته"};
+        NSDictionary *names = @{@"soon": @"قريباً", @"waiting": @"بلا موعد", @"notstarted": @"لم أبدأها", @"watched": @"شاهدته"};
         for (NSUInteger i = 0; i < self.groups.count; i++) {
             NSDictionary *s = self.groups[i];
             NSUInteger n = [s[@"items"] count];
@@ -521,6 +521,10 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     for (MNTitle *t in fav) if (t.isShow && [st watched:t.jwid]) [watchedShows addObject:t];
     NSMutableArray *mine = [NSMutableArray array], *soon = [NSMutableArray array], *cont = [NSMutableArray array], *notStarted = [NSMutableArray array];
 
+    // «مسلسلاتي» (فوق): ما أتابعه فعلاً — جديد لم أشاهده، ثم ما بدأته وتوقفت فيه ولو قديماً، ثم حلقة قادمة خلال أسبوعين
+    // «قريباً»: موعد رسمي أبعد من أسبوعين (موسم جديد أو حلقة بعد 20 أو 30 أو 100 يوم)
+    // «بلا موعد»: شاهدت كل المتوفر ولا يوجد تاريخ رسمي بعد
+    const NSInteger kNear = 14;
     void (^follow)(MNTitle *, BOOL) = ^(MNTitle *t, BOOL finished) {
         NSInteger unseen = 0, freshest = NSNotFound;
         for (NSDictionary *e in [st episodesOf:t.jwid]) {
@@ -533,26 +537,26 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
         NSInteger ud = MNDaysUntil(up[@"date"]);
         BOOL hasUp = up && ud != NSNotFound && ud >= 1;
         MNTitle *c = copyOf(t);
-        // نزل جديد لم أشاهده (خلال آخر 30 يوماً، أو مسلسل أنهيته ورجع بحلقات جديدة)
-        if (unseen > 0 && (freshest <= kFresh || [st hasNew:t.jwid] || finished)) {
-            c.badge = finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen);
-            c.note = hasUp && ud <= kSoon ? [NSString stringWithFormat:@"التالية: %@ · القادمة %@", shortCode(next), ud == 1 ? @"غداً" : [NSString stringWithFormat:@"بعد %ld أيام", (long)ud]] : [@"التالية: " stringByAppendingString:shortCode(next)];
-            [mine addObject:@[@0, @(freshest), c]];
+        if (unseen > 0) {
+            BOOL fresh = freshest <= kFresh || [st hasNew:t.jwid] || finished;
+            c.badge = fresh ? (finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen)) : nil;
+            c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
+            // الجديد أولاً (الأحدث نزولاً)، ثم ما توقفت فيه (آخر ما شاهدته أولاً)
+            [mine addObject:fresh ? @[@0, @(freshest), c] : @[@1, @(-[st activity:t.jwid]), c]];
             return;
         }
         if (hasUp) {
             c.badge = MNCountdown(ud); c.badgeSoon = YES;
             c.note = [up[@"n"] integerValue] == 1 ? [@"موسم جديد · " stringByAppendingString:shortCode(up)] : [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)];
-            [mine addObject:@[@1, @(ud), c]];
-            if (unseen > 0 && ud > kSoon) { MNTitle *c2 = copyOf(t); c2.note = [@"التالية: " stringByAppendingString:shortCode(next)]; [cont addObject:c2]; }
+            if (ud <= kNear) [mine addObject:@[@2, @(ud), c]];
+            else if (ud <= 730) [soon addObject:@[@(ud), c]];
             return;
         }
-        if (unseen > 0) { c.note = [@"التالية: " stringByAppendingString:shortCode(next)]; [cont addObject:c]; return; }
-        // شاهدت كل المتوفر ولا يوجد موعد: هل له موسم جديد منتظر؟
+        // شاهدت كل المتوفر ولا يوجد موعد رسمي
         NSString *status = [st.track[t.jwid] isKindOfClass:NSDictionary.class] ? st.track[t.jwid][@"status"] : nil;
         if ([status isEqualToString:@"In Production"] || [status isEqualToString:@"Returning Series"]) {
             c.note = [status isEqualToString:@"In Production"] ? @"موسم جديد قيد التصوير" : @"بانتظار موعد الموسم الجديد";
-            [mine addObject:@[@2, @0, c]];
+            [cont addObject:c];
         } else if (!finished && [st started:t.jwid]) { c.note = @"شاهدت كل الحلقات المتوفرة"; [cont addObject:c]; }
     };
 
@@ -585,7 +589,10 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     // الجديد أولاً (الأحدث نزولاً)، ثم الأقرب موعداً
     [mine sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { NSComparisonResult r = [a[0] compare:b[0]]; return r != NSOrderedSame ? r : [a[1] compare:b[1]]; }];
     [soon sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
+    // «بلا موعد»: ما قيد التصوير أولاً، ثم آخر ما شاهدته
     [cont sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(MNTitle *a, MNTitle *b) {
+        BOOL pa = [a.note containsString:@"التصوير"], pb = [b.note containsString:@"التصوير"];
+        if (pa != pb) return pa ? NSOrderedAscending : NSOrderedDescending;
         double x = [st activity:a.jwid], y = [st activity:b.jwid];
         return x > y ? NSOrderedAscending : x < y ? NSOrderedDescending : NSOrderedSame;
     }];
@@ -593,7 +600,7 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     NSMutableArray *out = [NSMutableArray array];
     if (mine.count) [out addObject:@{@"key": @"mine", @"title": @"مسلسلاتي", @"items": last(mine)}];
     [out addObject:@{@"key": @"soon", @"title": @"قريباً", @"items": last(soon)}];
-    [out addObject:@{@"key": @"continue", @"title": @"تابع المشاهدة", @"items": cont}];
+    [out addObject:@{@"key": @"waiting", @"title": @"بلا موعد بعد", @"items": cont}];
     [out addObject:@{@"key": @"notstarted", @"title": @"لم أبدأها بعد", @"items": notStarted}];
     [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": [st list:YES]}];
     return out;

@@ -1,5 +1,5 @@
 # منصّاتي — mansati-ios
-iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.2.3 (build 26) — official sources + «ليل هادئ» theme.
+iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.2.4 (build 27) — official sources + «ليل هادئ» theme.
 
 ## Sources (3.0)
 - TMDB (official, free key in TMDB.m `TMDB_KEY`): browse/discover, search (Arabic+English), providers per country, details, seasons/episodes, cast, trailers, person credits, /find by IMDb id.
@@ -38,3 +38,4 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - 3.2.1: undated episodes after the last aired one count as NOT aired (old source gave no dates for unaired eps, so mark-watched/applyWatched marked future eps). repairFutureSeen at launch + dropFutureSeen on every episode refresh removes seen marks from unaired eps; future eps cannot be marked (clock icon in detail).
 - 3.2.2 (user choice 2026-12-11): «مسلسلاتي» = every followed series: new eps first, then any dated next ep (no 10-day cap), then caught-up shows awaiting a new season (In Production/Returning Series) last. «قريباً» = not-started premieres only.
 - 3.2.3: search with no platform logo picked shows ALL titles (TMDB), his-platform ones first; any enriched title (t.full) with no offer on his platforms shows gold «ليس على منصاتك» under its name in every grid (Views.m show:). Filters sheet switch «ابحث في كل المنصات…» browses all of TMDB. Built locally (theos installed by hand: root can't run install-theos; L1ghtmann toolchain + theos/sdks iPhoneOS16.5 + apt rsync). Private CI minutes exhausted since 2026-12-03.
+- 3.2.4 (user 2026-12-12): «مسلسلاتي» = what he is watching: new unseen eps (fresh, count badge) → started backlog with unseen eps (any age, by last activity) → next ep within 14 days (countdown). «قريباً» = official date beyond 14 days (any started/finished show, plus not-started premieres). New tab «بلا موعد» (key waiting) = caught up, no date (In Production first, Returning Series, or ended-but-not-marked). Tabs: قريباً / بلا موعد / لم أبدأها / شاهدته.
