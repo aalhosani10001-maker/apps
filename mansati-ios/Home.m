@@ -233,6 +233,15 @@
         MNQuery *movies = [MNQuery new]; movies.type = 1; movies.sort = @"TRENDING"; movies.packages = plats;
         [rows addObject:@{@"key": @"trend-movies", @"title": @"أفلام رائجة الآن", @"query": movies}];
     }
+    // 3.4: أفضل أعمال السنة من كل مكان، وما ليس على منصاتي
+    BOOL shows = type == 2;
+    NSString *kindW = shows ? @"مسلسلات" : @"أفلام";
+    for (NSInteger y = year; y >= year - 1; y--) {
+        MNQuery *b = [MNQuery new]; b.type = shows ? 2 : 1; b.yearMin = y; b.yearMax = y; b.sort = @"IMDB_SCORE"; b.allPlatforms = YES;
+        [rows addObject:@{@"key": [NSString stringWithFormat:@"best-%ld", (long)y], @"title": [NSString stringWithFormat:@"أفضل %@ %ld", kindW, (long)y], @"query": b}];
+    }
+    MNQuery *off = [MNQuery new]; off.type = shows ? 2 : 1; off.notMine = YES; off.imdbMin = 7; off.yearMin = year - 2;
+    [rows addObject:@{@"key": @"not-mine", @"title": [NSString stringWithFormat:@"%@ ليست على منصاتك", kindW], @"query": off}];
     self.rows = rows;
 }
 

@@ -334,11 +334,11 @@ static NSInteger qualRank(NSString *q) { return [q isEqualToString:@"_4K"] ? 0 :
 - (id)copyWithZone:(NSZone *)z {
     MNQuery *q = [MNQuery new]; q.matchAll = _matchAll;
     q.type = _type; q.packages = _packages; q.genres = _genres; q.excludeGenres = _excludeGenres; q.countries = _countries; q.ages = _ages;
-    q.yearMin = _yearMin; q.yearMax = _yearMax; q.imdbMin = _imdbMin; q.sort = _sort; q.search = _search; q.allPlatforms = _allPlatforms;
+    q.yearMin = _yearMin; q.yearMax = _yearMax; q.imdbMin = _imdbMin; q.sort = _sort; q.search = _search; q.allPlatforms = _allPlatforms; q.notMine = _notMine;
     return q;
 }
 - (NSInteger)activeCount {
-    return (self.type ? 1 : 0) + self.packages.count + self.genres.count + self.excludeGenres.count + self.countries.count + self.ages.count + (self.yearMin || self.yearMax ? 1 : 0) + (self.imdbMin > 0 ? 1 : 0);
+    return (self.type ? 1 : 0) + self.packages.count + self.genres.count + self.excludeGenres.count + self.countries.count + self.ages.count + (self.yearMin || self.yearMax ? 1 : 0) + (self.imdbMin > 0 ? 1 : 0) + (self.notMine ? 1 : 0);
 }
 @end
 

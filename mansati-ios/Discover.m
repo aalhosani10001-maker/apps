@@ -240,7 +240,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) NSMutableArray<NSArray *> *sections;   // [عنوان، عرض، شرح]
 @property (nonatomic, strong) MNChips *platforms, *genres, *countries, *ages, *years, *imdb, *type;
-@property (nonatomic, strong) UISwitch *matchAll, *allPlat;
+@property (nonatomic, strong) UISwitch *matchAll, *allPlat, *notMineSw;
 @property (nonatomic, strong) UIView *matchRow, *allRow;
 @property (nonatomic, strong) UIButton *applyBtn;
 @property (nonatomic) NSInteger previewGen;
@@ -306,6 +306,8 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     self.allPlat = [UISwitch new]; self.allPlat.on = q.allPlatforms;
     self.allRow = [self switchRow:@"ابحث في كل المنصات وليس اشتراكاتي فقط" sw:self.allPlat];
     [self.sections addObject:@[@"", self.allRow, @""]];
+    self.notMineSw = [UISwitch new]; self.notMineSw.on = q.notMine;
+    [self.sections addObject:@[@"", [self switchRow:@"فقط الأعمال التي ليست على منصاتي" sw:self.notMineSw], @"أفلام ومسلسلات على منصات أخرى أو لم تصل للمنصات بعد"]];
 
     NSMutableArray *go = [NSMutableArray array];
     for (NSString *g in MNGenreCodes()) [go addObject:@[g, MNGenreName(g)]];
@@ -394,7 +396,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
     MNQuery *q = self.q;
     q.type = [self.type.selected.firstObject integerValue];
     q.packages = self.platforms.selected.array;
-    q.allPlatforms = self.allPlat.on;
+    q.allPlatforms = self.allPlat.on; q.notMine = self.notMineSw.on;
     q.genres = self.genres.selected.array;
     q.excludeGenres = self.genres.excluded.array;
     q.matchAll = self.matchAll.on;

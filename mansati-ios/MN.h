@@ -68,7 +68,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @property (nonatomic) NSInteger yearMin, yearMax;  // 0 = بدون
 @property (nonatomic) double imdbMin;
 @property (nonatomic, copy) NSString *sort, *search;
-@property (nonatomic) BOOL allPlatforms, matchAll;   // matchAll: الأعمال التي تجمع كل الأنواع المختارة
+@property (nonatomic) BOOL allPlatforms, matchAll, notMine;   // notMine: فقط ما ليس على منصاتي   // matchAll: الأعمال التي تجمع كل الأنواع المختارة
 - (NSInteger)activeCount;
 @end
 

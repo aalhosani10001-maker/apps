@@ -261,7 +261,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     for (NSString *c in codes) { NSArray *ids = genreMap(tv)[c]; if (!ids.count) continue; if (all) [o addObject:ids.firstObject]; else [o addObjectsFromArray:ids]; }
     return o;
 }
-- (NSArray *)packagesFor:(MNQuery *)q { return q.packages.count ? q.packages : (q.allPlatforms ? @[] : MNStore.shared.platforms); }
+- (NSArray *)packagesFor:(MNQuery *)q { if (q.notMine) return @[]; return q.packages.count ? q.packages : (q.allPlatforms ? @[] : MNStore.shared.platforms); }
 - (NSString *)pageURL:(MNQuery *)q kind:(NSString *)kind page:(NSInteger)page {
     if (q.search.length) {
         NSString *path = [kind isEqualToString:@"multi"] ? @"/search/multi" : [NSString stringWithFormat:@"/search/%@", kind];
@@ -311,7 +311,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
 }
 - (NSString *)signature:(MNQuery *)q {
     NSArray *parts = @[@(q.type), q.packages ?: @[], q.genres ?: @[], q.excludeGenres ?: @[], q.countries ?: @[], q.ages ?: @[], @(q.yearMin), @(q.yearMax), @(q.imdbMin),
-                       q.sort ?: @"", q.search ?: @"", @(q.allPlatforms), @(q.matchAll), self.country, @(MNStore.shared.includeRent), MNStore.shared.platforms ?: @[]];
+                       q.sort ?: @"", q.search ?: @"", @(q.allPlatforms), @(q.matchAll), @(q.notMine), self.country, @(MNStore.shared.includeRent), MNStore.shared.platforms ?: @[]];
     return [parts description];
 }
 // هل يطابق العمل شروط البحث التي لا يطبّقها المصدر نفسه
@@ -326,6 +326,8 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         for (NSArray *b in MNAgeBands()) if ([q.ages containsObject:b[0]]) [ok addObjectsFromArray:b[2]];
         if (!t.age || ![ok containsObject:t.age]) return NO;
     }
+    // 3.4: «ليس على منصاتي» — متاح في مكان آخر أو غير متاح للمشاهدة بعد
+    if (q.notMine && [self onPlatforms:t pk:MNStore.shared.platforms ?: @[]]) return NO;
     if (!q.search.length) return YES;
     if ((q.type == 1 && t.isShow) || (q.type == 2 && !t.isShow)) return NO;
     NSArray *codes = [q.genres filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != 'eur'"]];
@@ -416,7 +418,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         [self enrich:slice low:NO done:^{ [self postEnriched]; }];
     }];
 }
-- (BOOL)needsEnrich:(MNQuery *)q { return q.imdbMin > 0 || q.ages.count || [q.sort isEqualToString:@"IMDB_SCORE"] || (q.search.length && [self packagesFor:q].count); }
+- (BOOL)needsEnrich:(MNQuery *)q { return q.notMine || q.imdbMin > 0 || q.ages.count || [q.sort isEqualToString:@"IMDB_SCORE"] || (q.search.length && [self packagesFor:q].count); }
 - (void)postEnriched {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(fireEnriched) object:nil];
     [self performSelector:@selector(fireEnriched) withObject:nil afterDelay:0.3];
