@@ -341,7 +341,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     if (pk.count && ![self onPlatforms:t pk:pk]) {
         // 3.2.3: البحث بدون اختيار منصة محددة يعرض كل الأعمال بنفس الاسم (مثل أجزاء ديكستر)،
         // وما ليس على منصاتي يظهر بعدها مع سطر «ليس على منصاتك»
-        if (!q.packages.count) { t.note = t.year ? [NSString stringWithFormat:@"ليس على منصاتك · %ld", (long)t.year] : @"ليس على منصاتك"; return YES; }
+        if (!q.packages.count) return YES;   // الإشارة «ليس على منصاتك» ترسمها البطاقة نفسها (Views.m)
         return NO;
     }
     return YES;

@@ -98,8 +98,15 @@
     NSMutableArray *bits = [NSMutableArray array];
     if (t.year) [bits addObject:@(t.year).stringValue];
     [bits addObject:t.isShow ? @"مسلسل" : @"فيلم"];
+    // 3.2.3: أي عمل اكتملت بياناته وليس على أي من منصاتي يقول ذلك بوضوح تحت اسمه (في البحث والتصفح)
+    BOOL offMine = NO;
+    if (!t.note && t.full && MNStore.shared.platforms.count) {
+        offMine = YES;
+        for (MNOffer *o in t.offers) if ([MNStore.shared.platforms containsObject:o.pkg] && (MNStore.shared.includeRent || ![@[@"RENT", @"BUY"] containsObject:o.type])) { offMine = NO; break; }
+    }
+    if (offMine) [bits replaceObjectAtIndex:bits.count - 1 withObject:@"ليس على منصاتك"];
     self.sub.text = t.note ?: [bits componentsJoinedByString:@" · "];
-    self.sub.textColor = t.note ? [UIColor colorWithWhite:1 alpha:0.85] : MNDim;
+    self.sub.textColor = t.note ? [UIColor colorWithWhite:1 alpha:0.85] : offMine ? MNGold : MNDim;
     self.score.hidden = t.imdb <= 0;
     self.score.text = [NSString stringWithFormat:@"%.1f", t.imdb];
     self.badgeNew.text = t.badge ?: @"جديد";

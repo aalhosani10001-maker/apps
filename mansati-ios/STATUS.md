@@ -1,5 +1,5 @@
 # منصّاتي — mansati-ios
-iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.2.1 (build 24) — official sources + «ليل هادئ» theme.
+iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.mansati, iOS 15+, theos ObjC. Current: 3.2.3 (build 26) — official sources + «ليل هادئ» theme.
 
 ## Sources (3.0)
 - TMDB (official, free key in TMDB.m `TMDB_KEY`): browse/discover, search (Arabic+English), providers per country, details, seasons/episodes, cast, trailers, person credits, /find by IMDb id.
@@ -36,3 +36,5 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - MNFollowSections (List.m): mine «مسلسلاتي» (started/finished shows with unseen aired eps within 30 days or isNew → badge count; else next ep within 10 days → countdown), soon «قريباً» (>10 days, not-started premieres, caught-up shows with TMDB status In Production/Returning Series stored in track.status), continue «تابع المشاهدة», notstarted, watched.
 - Home shows only «مسلسلاتي». قائمتي: «مسلسلاتي» row on top + segmented switcher (قريباً/أكملها/لم أبدأها/شاهدته, choice saved in mn_listGroup) + selected group row.
 - 3.2.1: undated episodes after the last aired one count as NOT aired (old source gave no dates for unaired eps, so mark-watched/applyWatched marked future eps). repairFutureSeen at launch + dropFutureSeen on every episode refresh removes seen marks from unaired eps; future eps cannot be marked (clock icon in detail).
+- 3.2.2 (user choice 2026-12-11): «مسلسلاتي» = every followed series: new eps first, then any dated next ep (no 10-day cap), then caught-up shows awaiting a new season (In Production/Returning Series) last. «قريباً» = not-started premieres only.
+- 3.2.3: search with no platform logo picked shows ALL titles (TMDB), his-platform ones first; any enriched title (t.full) with no offer on his platforms shows gold «ليس على منصاتك» under its name in every grid (Views.m show:). Filters sheet switch «ابحث في كل المنصات…» browses all of TMDB. Built locally (theos installed by hand: root can't run install-theos; L1ghtmann toolchain + theos/sdks iPhoneOS16.5 + apt rsync). Private CI minutes exhausted since 2026-12-03.
