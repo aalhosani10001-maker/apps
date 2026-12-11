@@ -260,7 +260,7 @@
 "التصفح" = "Browsing";
 "مسح البيانات" = "Clear data";
 "عام" = "General";
-"قفل التطبيق يطلب بصمة الوجه أو رمز الجهاز كلما فتحت التطبيق. إخفاء المحتوى يغطي الصفحات في شاشة التطبيقات المفتوحة." = "App lock asks for Face ID or the device passcode every time you open the app. Hide content covers pages in the app switcher.";
+"قفل التطبيق يطلب بصمة الوجه أو رمز الجهاز كلما فتحت التطبيق. إخفاء المحتوى يغطي الصفحات في شاشة التطبيقات المفتوحة. الصفحات العادية تبقى دائماً بعد إغلاق التطبيق، والخفية تبقى إذا فعّلت خيارها (تبقى الصفحات فقط، أما كوكيز وبيانات الدخول فيها فتُمسح)." = "App lock asks for Face ID or the device passcode every time you open the app. Hide content covers pages in the app switcher. Normal pages always stay after closing the app; private pages stay if this option is on (the pages only — their cookies and logins are wiped).";
 "يعمل · %@" = "On · %@";
 "قفل التطبيق ببصمة الوجه" = "Lock app with Face ID";
 "إخفاء المحتوى عند الخروج" = "Hide content when leaving";
@@ -317,3 +317,4 @@
 "إغلاق كل الصفحات (%@)" = "Close all pages (%@)";
 "اضغط مطولاً على أي موقع لخيارات أكثر. المفضلة تظهر أيضاً في صفحة البداية." = "Long-press any site for more options. Favorites also appear on the start page.";
 "لا توجد مواقع في المفضلة بعد. افتح أي موقع ثم اضغط زر النجمة في القائمة." = "No favorites yet. Open any site, then tap the star in the menu.";
+"الإبقاء على الصفحات الخفية بعد إغلاق التطبيق" = "Keep private pages after closing the app";

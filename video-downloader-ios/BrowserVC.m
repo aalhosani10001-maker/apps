@@ -115,7 +115,7 @@ static void compileAdRules(void (^done)(void)) {
 }
 - (NSString *)host { return self.web.URL.host ?: self.pending.URL.host; }
 - (NSString *)displayTitle {
-    NSString *t = self.web.title.length ? self.web.title : self.host;
+    NSString *t = self.web.title.length ? self.web.title : (self.savedTitle.length ? self.savedTitle : self.host);
     if (!t.length) t = self.priv ? L(@"صفحة خفية") : L(@"صفحة البداية");
     return t;
 }
@@ -296,6 +296,8 @@ static UIImage *tabsGlyph(NSUInteger n) {
     [nc addObserver:self selector:@selector(updateField) name:VGProxyChanged object:nil];
     [nc addObserver:self selector:@selector(closeAll) name:@"VGCloseAllTabs" object:nil];
     [nc addObserver:self selector:@selector(adblockChanged) name:@"VGAdblockChanged" object:nil];
+    [nc addObserver:self selector:@selector(appLeaving) name:UIApplicationWillResignActiveNotification object:nil];
+    [nc addObserver:self selector:@selector(appLeaving) name:UIApplicationWillTerminateNotification object:nil];
     [nc addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self restoreTabs];
     if ([NSUserDefaults.standardUserDefaults boolForKey:@"vg_always_private"]) [self newTab:nil lazy:nil priv:YES];
@@ -323,36 +325,112 @@ static UIImage *tabsGlyph(NSUInteger n) {
     self.suggest.contentInset = UIEdgeInsetsMake(0, 0, cover, 0);
     self.suggest.scrollIndicatorInsets = self.suggest.contentInset;
 }
+- (void)appLeaving { [self saveTabs]; }
 - (BOOL)currentIsPrivate { return self.current.priv; }
 - (void)focusAddress { [self.urlField becomeFirstResponder]; }
 
 #pragma mark - الصفحات
 
-// الصفحات المفتوحة تبقى كما هي بعد الخروج من التطبيق والرجوع (الخفية لا تُحفظ)
+// حفظ الصفحات: كل الصفحات (العادية والخفية) تبقى بعد إغلاق التطبيق، مع سجل الرجوع والصورة المصغرة
+static NSString *tabsDir(void) {
+    NSString *d = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"VG/tabs"];
+    [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    return d;
+}
+static BOOL keepPrivate(void) { NSNumber *v = [NSUserDefaults.standardUserDefaults objectForKey:@"vg_keep_private"]; return v ? v.boolValue : YES; }
+
+- (void)saveTabsSoon {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveTabs) object:nil];
+    [self performSelector:@selector(saveTabs) withObject:nil afterDelay:0.8];
+}
 - (void)saveTabs {
-    NSMutableArray *u = [NSMutableArray array];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveTabs) object:nil];
+    NSMutableArray *list = [NSMutableArray array];
     NSUInteger cur = 0;
+    NSMutableSet *keepFiles = [NSMutableSet set];
     for (VGTab *t in self.tabs) {
-        if (t.priv) continue;
-        if (t == self.current) cur = u.count;
-        NSString *s = t.web.URL.absoluteString ?: t.pending.URL.absoluteString;
-        [u addObject:(s && ![s isEqualToString:@"about:blank"]) ? s : @""];
+        if (t.priv && !keepPrivate()) continue;
+        if (!t.tid) t.tid = NSUUID.UUID.UUIDString;
+        if (t == self.current) cur = list.count;
+        NSString *u = t.web.URL.absoluteString ?: t.pending.URL.absoluteString;
+        if ([u isEqualToString:@"about:blank"]) u = nil;
+        NSString *title = t.web.title.length ? t.web.title : t.savedTitle;
+        [list addObject:@{@"id": t.tid, @"url": u ?: @"", @"title": title ?: @"", @"priv": @(t.priv), @"desk": @(t.desktop)}];
+        // سجل الرجوع والتقدم (من نظام الآيفون 15)
+        id state = nil;
+        if ([t.web respondsToSelector:@selector(interactionState)] && t.web.URL && u) state = t.web.interactionState;
+        if (!state) state = t.pendingState;
+        NSString *sp = [tabsDir() stringByAppendingPathComponent:[t.tid stringByAppendingString:@".state"]];
+        if ([state isKindOfClass:NSData.class]) { [(NSData *)state writeToFile:sp atomically:YES]; [keepFiles addObject:sp.lastPathComponent]; }
+        else if (state) {
+            NSData *d = [NSKeyedArchiver archivedDataWithRootObject:state requiringSecureCoding:NO error:nil];
+            if (d) { [d writeToFile:[sp stringByAppendingString:@"k"] atomically:YES]; [keepFiles addObject:[sp.lastPathComponent stringByAppendingString:@"k"]]; }
+        }
+        NSString *ip = [tabsDir() stringByAppendingPathComponent:[t.tid stringByAppendingString:@".jpg"]];
+        if (t.thumb) {
+            if (![NSFileManager.defaultManager fileExistsAtPath:ip] || t.thumb.accessibilityHint == nil) {
+                [UIImageJPEGRepresentation(t.thumb, 0.7) writeToFile:ip atomically:YES];
+                t.thumb.accessibilityHint = @"saved";
+            }
+            [keepFiles addObject:ip.lastPathComponent];
+        }
     }
-    [NSUserDefaults.standardUserDefaults setObject:@{@"urls": u, @"cur": @(cur)} forKey:@"vg_tabs"];
+    NSData *d = [NSJSONSerialization dataWithJSONObject:@{@"tabs": list, @"cur": @(cur)} options:0 error:nil];
+    [d writeToFile:[tabsDir() stringByAppendingPathComponent:@"tabs.json"] atomically:YES];
+    // حذف ملفات الصفحات المغلقة
+    for (NSString *f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:tabsDir() error:nil])
+        if (![f isEqualToString:@"tabs.json"] && ![keepFiles containsObject:f]) [NSFileManager.defaultManager removeItemAtPath:[tabsDir() stringByAppendingPathComponent:f] error:nil];
 }
 - (void)restoreTabs {
-    NSDictionary *s = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"vg_tabs"];
-    NSArray *urls = [s[@"urls"] isKindOfClass:NSArray.class] ? s[@"urls"] : @[];
-    if (!urls.count) { [self newTab:nil lazy:nil priv:NO]; return; }
-    NSUInteger cur = MIN([s[@"cur"] unsignedIntegerValue], urls.count - 1);
+    NSData *d = [NSData dataWithContentsOfFile:[tabsDir() stringByAppendingPathComponent:@"tabs.json"]];
+    NSDictionary *s = d ? VGCleanJSON([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]) : nil;
+    NSArray *list = [s isKindOfClass:NSDictionary.class] && [s[@"tabs"] isKindOfClass:NSArray.class] ? s[@"tabs"] : nil;
+    if (!list) {   // ترحيل من الإصدارات السابقة
+        NSDictionary *old = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"vg_tabs"];
+        NSMutableArray *m = [NSMutableArray array];
+        for (id u in ([old[@"urls"] isKindOfClass:NSArray.class] ? old[@"urls"] : @[])) [m addObject:@{@"url": [u isKindOfClass:NSString.class] ? u : @""}];
+        list = m; s = @{@"cur": old[@"cur"] ?: @0};
+    }
     NSMutableArray *made = [NSMutableArray array];
-    for (NSUInteger i = 0; i < urls.count; i++) {
-        NSURL *u = [urls[i] length] ? [NSURL URLWithString:urls[i]] : nil;
-        VGTab *t = [self newTab:nil lazy:u ? [NSURLRequest requestWithURL:u] : [NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]] priv:NO];
+    for (NSDictionary *e in list) {
+        if (![e isKindOfClass:NSDictionary.class]) continue;
+        BOOL priv = [e[@"priv"] boolValue];
+        if (priv && !keepPrivate()) continue;
+        NSString *us = [e[@"url"] isKindOfClass:NSString.class] ? e[@"url"] : @"";
+        NSURL *u = us.length ? [NSURL URLWithString:us] : nil;
+        VGTab *t = [self newTab:nil lazy:[NSURLRequest requestWithURL:u ?: [NSURL URLWithString:@"about:blank"]] priv:priv];
         if (!u) t.pending = nil;
+        t.tid = [e[@"id"] isKindOfClass:NSString.class] ? e[@"id"] : NSUUID.UUID.UUIDString;
+        t.savedTitle = [e[@"title"] isKindOfClass:NSString.class] ? e[@"title"] : nil;
+        t.desktop = [e[@"desk"] boolValue];
+        if (t.desktop) t.web.customUserAgent = kDesktopUA;
+        NSString *sp = [tabsDir() stringByAppendingPathComponent:[t.tid stringByAppendingString:@".state"]];
+        NSData *st = [NSData dataWithContentsOfFile:sp];
+        if (st) t.pendingState = st;
+        else {
+            NSData *ka = [NSData dataWithContentsOfFile:[sp stringByAppendingString:@"k"]];
+            if (ka) {
+                NSKeyedUnarchiver *un = [[NSKeyedUnarchiver alloc] initForReadingFromData:ka error:nil];
+                un.requiresSecureCoding = NO;
+                t.pendingState = [un decodeObjectForKey:NSKeyedArchiveRootObjectKey];
+            }
+        }
+        UIImage *img = [UIImage imageWithContentsOfFile:[tabsDir() stringByAppendingPathComponent:[t.tid stringByAppendingString:@".jpg"]]];
+        if (img) { img.accessibilityHint = @"saved"; t.thumb = img; }
         [made addObject:t];
     }
+    if (!made.count) { [self newTab:nil lazy:nil priv:NO]; return; }
+    NSUInteger cur = MIN([s[@"cur"] unsignedIntegerValue], made.count - 1);
     [self switchTo:made[cur]];
+}
+// فتح صفحة محفوظة: نرجع سجلها كاملاً إن وجد، وإلا نحمّل رابطها
+- (void)loadPending:(VGTab *)t {
+    id st = t.pendingState; NSURLRequest *r = t.pending;
+    t.pendingState = nil; t.pending = nil;
+    if (st && [t.web respondsToSelector:@selector(setInteractionState:)]) {
+        @try { t.web.interactionState = st; if (t.web.URL || t.web.isLoading) return; } @catch (NSException *e) {}
+    }
+    if (r) [t.web loadRequest:r];
 }
 - (VGTab *)newTab:(NSURLRequest *)req { return [self newTab:req lazy:nil priv:self.current.priv]; }
 - (VGTab *)newTab:(NSURLRequest *)req lazy:(NSURLRequest *)lazy priv:(BOOL)priv {
@@ -386,6 +464,9 @@ static UIImage *tabsGlyph(NSUInteger n) {
     [w addObserver:self forKeyPath:@"loading" options:NSKeyValueObservingOptionNew context:nil];
     t.web = w;
     [self.tabs addObject:t];
+    t.tid = NSUUID.UUID.UUIDString;
+    [w addObserver:self forKeyPath:@"URL" options:NSKeyValueObservingOptionNew context:nil];
+    [w addObserver:self forKeyPath:@"title" options:NSKeyValueObservingOptionNew context:nil];
     if (lazy) { t.pending = lazy; [self updateTabsItem]; return t; }
     [self switchTo:t];
     if (req) [w loadRequest:req]; else [w loadHTMLString:VGHomeHTML(priv) baseURL:nil];
@@ -403,7 +484,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
     if (!t) return;
     [self.current.web removeFromSuperview];
     self.current = t;
-    if (t.pending) { [t.web loadRequest:t.pending]; t.pending = nil; }
+    if (t.pending || t.pendingState) [self loadPending:t];
     else if (!t.web.URL && !t.web.isLoading) [t.web loadHTMLString:VGHomeHTML(t.priv) baseURL:nil];
     [self.webHost addSubview:t.web];
     [NSLayoutConstraint activateConstraints:@[
@@ -425,12 +506,14 @@ static UIImage *tabsGlyph(NSUInteger n) {
     [t.web stopLoading];
     [t.web removeObserver:self forKeyPath:@"estimatedProgress"];
     [t.web removeObserver:self forKeyPath:@"loading"];
+    [t.web removeObserver:self forKeyPath:@"URL"];
+    [t.web removeObserver:self forKeyPath:@"title"];
     [t.web.configuration.userContentController removeScriptMessageHandlerForName:@"vg"];
     [t.web removeFromSuperview];
     NSUInteger i = [self.tabs indexOfObject:t];
     [self.tabs removeObject:t];
     BOOL anyPriv = NO; for (VGTab *x in self.tabs) if (x.priv) anyPriv = YES;
-    if (!anyPriv) VGForgetPrivateStore();   // آخر صفحة خفية: تُمسح كل بياناتها
+    if (!anyPriv) VGForgetPrivateStore();   // آخر صفحة خفية: تُمسح كوكيزها وبياناتها
     if (!self.tabs.count) { self.current = nil; [self newTab:nil lazy:nil priv:NO]; return; }
     if (self.current == t) {
         self.current = nil;
@@ -504,7 +587,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
     c.snapshotWidth = @(360);
     if (!t.web.window) { if (done) done(); return; }
     [t.web takeSnapshotWithConfiguration:c completionHandler:^(UIImage *img, NSError *e) {
-        if (img) t.thumb = img;
+        if (img) { t.thumb = img; [self saveTabsSoon]; }
         if (done) done();
     }];
 }
@@ -540,6 +623,12 @@ static UIImage *tabsGlyph(NSUInteger n) {
 }
 
 - (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)ctx {
+    // تغيّر الرابط أو العنوان (حتى في المواقع التي لا تعيد تحميل الصفحة مثل يوتيوب): نحفظ
+    if ([k isEqualToString:@"URL"] || [k isEqualToString:@"title"]) {
+        [self saveTabsSoon];
+        if (o == self.current.web && [k isEqualToString:@"URL"]) { [self showAddress]; [self updateNav]; }
+        return;
+    }
     if (o != self.current.web) return;
     float p = self.current.web.estimatedProgress;
     [self.loadBar setProgress:p animated:p > self.loadBar.progress];

@@ -388,10 +388,10 @@ BOOL VGLockOn(void) { return [NSUserDefaults.standardUserDefaults boolForKey:@"v
 - (void)viewDidLoad { [super viewDidLoad]; self.title = L(@"الإعدادات"); }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self.tableView reloadData]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 5; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return [@[@1, @3, @2, @3, @1][s] integerValue]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return [@[@1, @4, @2, @3, @1][s] integerValue]; }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[L(@"الاتصال"), L(@"الخصوصية"), L(@"التصفح"), L(@"مسح البيانات"), L(@"عام")][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 1) return L(@"قفل التطبيق يطلب بصمة الوجه أو رمز الجهاز كلما فتحت التطبيق. إخفاء المحتوى يغطي الصفحات في شاشة التطبيقات المفتوحة.");
+    if (s == 1) return L(@"قفل التطبيق يطلب بصمة الوجه أو رمز الجهاز كلما فتحت التطبيق. إخفاء المحتوى يغطي الصفحات في شاشة التطبيقات المفتوحة. الصفحات العادية تبقى دائماً بعد إغلاق التطبيق، والخفية تبقى إذا فعّلت خيارها (تبقى الصفحات فقط، أما كوكيز وبيانات الدخول فيها فتُمسح).");
     return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -410,6 +410,7 @@ BOOL VGLockOn(void) { return [NSUserDefaults.standardUserDefaults boolForKey:@"v
             c.imageView.image = [UIImage systemImageNamed:@"lock.shield"]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; break;
         case 10: c.textLabel.text = L(@"قفل التطبيق ببصمة الوجه"); c.imageView.image = [UIImage systemImageNamed:@"faceid"]; sw(@"vg_lock", NO); break;
         case 11: c.textLabel.text = L(@"إخفاء المحتوى عند الخروج"); c.imageView.image = [UIImage systemImageNamed:@"eye.slash"]; sw(@"vg_blur", NO); break;
+        case 13: c.textLabel.text = L(@"الإبقاء على الصفحات الخفية بعد إغلاق التطبيق"); c.textLabel.numberOfLines = 0; c.imageView.image = [UIImage systemImageNamed:@"square.on.square"]; sw(@"vg_keep_private", YES); break;
         case 12: c.textLabel.text = L(@"فتح التطبيق بصفحة خفية دائماً"); c.imageView.image = [UIImage systemImageNamed:@"theatermasks"]; sw(@"vg_always_private", NO); break;
         case 20: c.textLabel.text = L(@"محرك البحث"); c.detailTextLabel.text = VGEngineName([d integerForKey:@"vg_engine"]);
             c.imageView.image = [UIImage systemImageNamed:@"magnifyingglass"]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; break;

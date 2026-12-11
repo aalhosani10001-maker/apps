@@ -1,5 +1,5 @@
 # محمّل الفيديو — iPhone (video-downloader-ios)
-Browser + video downloader. Latest: 4.0 (build 7), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
+Browser + video downloader. Latest: 4.1 (build 8), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
 
 ## Files
 - main.m — app delegate, VGRTL container (VGWrapRTL), app lock / hide cover, crash reporter, VGArNum (Western digits), VGSize, localization.
@@ -9,6 +9,9 @@ Browser + video downloader. Latest: 4.0 (build 7), bundle com.abdelaziz.videogra
 - Store.m — favorites/history JSON store, search engine, private data store, proxy (nw_proxy_config via dlsym, iOS 17+), server test via ipwho.is.
 - Downloader.m — jobs, resumable direct + HLS downloads, session rebuilt on proxy change. TSRemuxer.m — TS→MP4. LibraryVC.m — downloads/files.
 
+## Tab persistence (4.1)
+- Application Support/VG/tabs/tabs.json (id, url, title, priv, desktop, cur) + <id>.state (WKWebView interactionState, back/forward history) + <id>.jpg thumbnail. Saved on URL/title KVO (debounced), navigation, snapshot, resign active, terminate. Private tabs kept too unless setting vg_keep_private is off (their cookies still wiped). Old NSUserDefaults vg_tabs migrated.
+
 ## Decisions
 - No UIContextMenu (mirrored Arabic): long-press → action sheets. Panels presented through VGWrapRTL.
 - Private pages: non-persistent store, never saved/restored, wiped when the last one closes.
@@ -16,4 +19,4 @@ Browser + video downloader. Latest: 4.0 (build 7), bundle com.abdelaziz.videogra
 - Owner rule: Western digits only.
 
 ## Open
-- Never run on a device; waiting for his feedback on 4.0 (look, tab grid, menu).
+- Never run on a device. 2026-12-11: he liked 4.0 and asked that pages never disappear after closing the app → 4.1.

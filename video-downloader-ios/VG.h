@@ -103,6 +103,8 @@ BOOL VGLockOn(void);
 @property (nonatomic, copy) NSString *allowOnce;   // رابط وافق عليه المستخدم
 @property (nonatomic, strong) NSURLRequest *pending;  // صفحة محفوظة تُحمَّل عند فتحها
 @property (nonatomic, strong) UIImage *thumb;          // صورة مصغرة لعارض الصفحات
+@property (nonatomic, copy) NSString *tid, *savedTitle;  // معرّف ثابت للحفظ، وآخر عنوان محفوظ
+@property (nonatomic, strong) id pendingState;          // سجل الرجوع والتقدم المحفوظ، يُطبَّق عند فتح الصفحة
 @property (nonatomic) BOOL priv, desktop;
 - (NSString *)displayTitle;
 - (NSString *)host;
