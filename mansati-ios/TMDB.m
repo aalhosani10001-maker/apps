@@ -338,12 +338,17 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     if (q.yearMax && t.year && t.year > q.yearMax) return NO;
     if (q.countries.count && t.origin.count) { BOOL hit = NO; for (NSString *c in t.origin) if ([q.countries containsObject:c]) hit = YES; if (!hit) return NO; }
     NSArray *pk = [self packagesFor:q];
-    if (pk.count) {
-        BOOL hit = NO;
-        for (MNOffer *o in t.offers) if ([pk containsObject:o.pkg] && (MNStore.shared.includeRent || ![@[@"RENT", @"BUY"] containsObject:o.type])) hit = YES;
-        if (!hit) return NO;
+    if (pk.count && ![self onPlatforms:t pk:pk]) {
+        // 3.2.3: البحث بدون اختيار منصة محددة يعرض كل الأعمال بنفس الاسم (مثل أجزاء ديكستر)،
+        // وما ليس على منصاتي يظهر بعدها مع سطر «ليس على منصاتك»
+        if (!q.packages.count) { t.note = t.year ? [NSString stringWithFormat:@"ليس على منصاتك · %ld", (long)t.year] : @"ليس على منصاتك"; return YES; }
+        return NO;
     }
     return YES;
+}
+- (BOOL)onPlatforms:(MNTitle *)t pk:(NSArray *)pk {
+    for (MNOffer *o in t.offers) if ([pk containsObject:o.pkg] && (MNStore.shared.includeRent || ![@[@"RENT", @"BUY"] containsObject:o.type])) return YES;
+    return NO;
 }
 - (void)sortBatch:(NSMutableArray<MNTitle *> *)b q:(MNQuery *)q {
     NSString *s = q.search.length ? @"" : (q.sort ?: @"POPULAR");
@@ -351,6 +356,13 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     else if ([s isEqualToString:@"RELEASE_YEAR"]) [b sortUsingComparator:^NSComparisonResult(MNTitle *x, MNTitle *y) { return [@(y.year) compare:@(x.year)]; }];
     else if ([s isEqualToString:@"ALPHABETICAL"]) [b sortUsingComparator:^NSComparisonResult(MNTitle *x, MNTitle *y) { return [x.title caseInsensitiveCompare:y.title]; }];
     else if (!q.search.length && [self kindsFor:q].count > 1) [b sortUsingComparator:^NSComparisonResult(MNTitle *x, MNTitle *y) { return [@(y.pop) compare:@(x.pop)]; }];
+    // في البحث: ما على منصاتي أولاً، ثم الباقي بنفس ترتيب المصدر
+    if (q.search.length && [self packagesFor:q].count) {
+        NSArray *pk = [self packagesFor:q];
+        NSMutableArray *mine = [NSMutableArray array], *rest = [NSMutableArray array];
+        for (MNTitle *t in b) [([self onPlatforms:t pk:pk] ? mine : rest) addObject:t];
+        [b setArray:[mine arrayByAddingObjectsFromArray:rest]];
+    }
 }
 - (void)fill:(NSMutableDictionary *)f q:(MNQuery *)q need:(NSInteger)need rounds:(int)rounds done:(void (^)(NSString *err))done {
     NSMutableArray *items = f[@"items"];
