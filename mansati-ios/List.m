@@ -187,7 +187,7 @@ static NSString *MNLatnDate(NSDate *d) {
     NSArray *mine = MNStore.shared.platforms;
     NSMutableArray *sel = [NSMutableArray array], *rest = [NSMutableArray array];
     for (NSString *c in mine) { NSDictionary *p = [MNStore.shared packageInfo:c]; if (p) [sel addObject:p]; }
-    for (NSDictionary *p in MNAPI.shared.allPackages) if (![mine containsObject:p[@"shortName"]] && [p[@"types"] containsObject:@"FLATRATE"]) [rest addObject:p];
+    for (NSDictionary *p in MNAPI.shared.allPackages) if (![mine containsObject:p[@"shortName"]]) [rest addObject:p];   // 3.6.1: كانت القائمة فاضية مع المصدر الجديد
     self.packages = [sel arrayByAddingObjectsFromArray:rest];
     [self.tableView reloadData];
 }

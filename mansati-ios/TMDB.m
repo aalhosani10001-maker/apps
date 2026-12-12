@@ -205,7 +205,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
 // 3.6: طلبه — إضافة ستارز بلاي وشاهد وتود لمنصاتي (مرة واحدة)
 - (void)addRequestedPlatformsOnce {
     NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
-    if ([ud boolForKey:@"mn_add36"] || !self.allPackages.count) return;
+    if ([ud boolForKey:@"mn_add362"] || !self.allPackages.count) return;
     NSMutableArray *mine = [MNStore.shared.platforms mutableCopy] ?: [NSMutableArray array];
     for (NSArray *names in @[@[@"starzplay", @"starz play", @"starz"], @[@"shahid vip", @"shahid"], @[@"tod"]]) {
         NSString *pick = nil;
@@ -220,7 +220,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         if (pick && ![mine containsObject:pick]) [mine addObject:pick];
     }
     MNStore.shared.platforms = mine;
-    [ud setBool:YES forKey:@"mn_add36"];
+    [ud setBool:YES forKey:@"mn_add362"];
 }
 // الاختيار الأول: نتفليكس، أو إس إن، أمازون برايم، آبل تي في
 - (NSArray *)defaultPlatforms {

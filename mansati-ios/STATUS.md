@@ -54,3 +54,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Awards.m: MNAwards loads https://raw.githubusercontent.com/aalhosani10001-maker/WEB/awards/awards.json (built weekly by WEB/.github/workflows/awards.yml + awards/build.py from Wikidata: winners only, groups oscars/globes/emmys/bafta/palme/lion/bear/sag/critics; rows [id, group, year, cat]). MNAwardsVC (MNGridVC subclass): filter sheet award/year/type, enrich in chunks of 30 while scrolling. Home row «الفائزون بالجوائز» (follows top switch; page opens with movies+series).
 - absorb now fills title/year/pop/vote/descAr (stubs start with id only).
 - One-time mn_add36: adds STARZPLAY, Shahid VIP, TOD to my platforms if present in AE provider list.
+
+## 3.6.1 (2026-12-12)
+- Settings platform list was only my selected platforms since 3.0 (filter on types FLATRATE, TMDB packages have empty types) → removed filter; «كل المنصات» shows all AE providers again.
+- restore merge: platforms = union (current order first), no longer replaced by the backup's list.
+- add-once flag renamed mn_add362 so StarzPlay/Shahid/TOD are added again after his merge.

@@ -391,6 +391,13 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
     for (NSString *k in backupKeys()) {
         id v = j[k];
         if (!v) continue;
+        // 3.6.1: الدمج لا يحذف منصات أضفتها بعد النسخة — نجمع الاثنين
+        if (merge && [k isEqualToString:@"platforms"] && [v isKindOfClass:NSArray.class]) {
+            NSMutableOrderedSet *u = [NSMutableOrderedSet orderedSetWithArray:self.platforms];
+            [u addObjectsFromArray:v];
+            self.state[k] = u.array;
+            continue;
+        }
         if (merge && [v isKindOfClass:NSDictionary.class] && [self.state[k] isKindOfClass:NSDictionary.class]) {
             NSMutableDictionary *m = [self.state[k] mutableCopy];
             [m addEntriesFromDictionary:v];   // الأحدث من الملف يضاف لما هو موجود
