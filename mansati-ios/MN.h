@@ -10,6 +10,7 @@
 #define MNDim [UIColor colorWithRed:0.541 green:0.576 blue:0.639 alpha:1]
 #define MNListChanged @"MNListChanged"
 #define MNCloudChanged @"MNCloudChanged"
+#define MNAwardsReady @"MNAwardsReady"
 #define MNPlatformsChanged @"MNPlatformsChanged"
 #define MNViewChanged @"MNViewChanged"   // تغيّر اختيار النوع أو المنصات من الشريط العلوي
 #define MNTitlesEnriched @"MNTitlesEnriched"   // اكتملت منصات وتقييمات أعمال معروضة
@@ -275,4 +276,18 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind);
 @interface MNMigrate : NSObject
 + (BOOL)needed;
 + (void)runIfNeeded:(void (^)(BOOL changed))done;
+@end
+
+// 3.6: الفائزون بالجوائز
+@interface MNAwards : NSObject
++ (instancetype)shared;
+@property (nonatomic, readonly) BOOL ready;
+- (void)load;
+- (NSString *)groupName:(NSInteger)g;
+- (NSArray<NSNumber *> *)years:(NSInteger)type group:(NSInteger)g;
+- (NSArray<NSNumber *> *)groupsFor:(NSInteger)type;
+- (NSArray<MNTitle *> *)titles:(NSInteger)type group:(NSInteger)g year:(NSInteger)year;
+@end
+@interface MNAwardsVC : MNGridVC
+- (instancetype)initWithType:(NSInteger)type;
 @end

@@ -49,3 +49,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 ## 3.5 (2026-12-12)
 - Google sign-in + Firestore sync live: Resources/GoogleService-Info.plist from Firebase project movie-10001 (bundle com.abdelaziz.mansati). Firestore doc users/{uid}; rules: owner-only.
 - Settings dates use ar@numbers=latn.
+
+## 3.6 (2026-12-12)
+- Awards.m: MNAwards loads https://raw.githubusercontent.com/aalhosani10001-maker/WEB/awards/awards.json (built weekly by WEB/.github/workflows/awards.yml + awards/build.py from Wikidata: winners only, groups oscars/globes/emmys/bafta/palme/lion/bear/sag/critics; rows [id, group, year, cat]). MNAwardsVC (MNGridVC subclass): filter sheet award/year/type, enrich in chunks of 30 while scrolling. Home row «الفائزون بالجوائز» (follows top switch; page opens with movies+series).
+- absorb now fills title/year/pop/vote/descAr (stubs start with id only).
+- One-time mn_add36: adds STARZPLAY, Shahid VIP, TOD to my platforms if present in AE provider list.

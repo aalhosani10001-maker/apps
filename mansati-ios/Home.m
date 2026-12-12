@@ -108,6 +108,8 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewChanged) name:MNViewChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listChanged) name:MNListChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(loadRows) name:MNRatingsReady object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(loadRows) name:MNAwardsReady object:nil];
+    [MNAwards.shared load];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(enriched) name:MNTitlesEnriched object:nil];
     [self start];
 }
@@ -240,6 +242,14 @@
         MNQuery *b = [MNQuery new]; b.type = shows ? 2 : 1; b.yearMin = y; b.yearMax = y; b.sort = @"IMDB_SCORE"; b.allPlatforms = YES;
         [rows addObject:@{@"key": [NSString stringWithFormat:@"best-%ld", (long)y], @"title": [NSString stringWithFormat:@"أفضل %@ %ld", kindW, (long)y], @"query": b}];
     }
+    if (MNAwards.shared.ready) {
+        NSArray *aw = [MNAwards.shared titles:type group:-1 year:0];
+        if (aw.count > 20) aw = [aw subarrayWithRange:NSMakeRange(0, 20)];
+        if (aw.count) {
+            [rows addObject:@{@"key": @"awards", @"title": @"الفائزون بالجوائز", @"local": aw}];
+            [MNAPI.shared enrich:aw low:NO done:^{ [NSNotificationCenter.defaultCenter postNotificationName:MNTitlesEnriched object:nil]; }];
+        }
+    }
     MNQuery *off = [MNQuery new]; off.type = shows ? 2 : 1; off.notMine = YES; off.imdbMin = 7; off.yearMin = year - 2;
     [rows addObject:@{@"key": @"not-mine", @"title": [NSString stringWithFormat:@"%@ ليست على منصاتك", kindW], @"query": off}];
     self.rows = rows;
@@ -292,6 +302,7 @@
 }
 - (void)showAll:(UIButton *)b {
     NSDictionary *r = self.rows[b.tag];
+    if ([r[@"key"] isEqualToString:@"awards"]) { [self.navigationController pushViewController:[[MNAwardsVC alloc] initWithType:0] animated:YES]; return; }
     if (r[@"local"]) { self.tabBarController.selectedIndex = 2; return; }
     [self.navigationController pushViewController:[[MNGridVC alloc] initWithQuery:r[@"query"] title:r[@"title"]] animated:YES];
 }

@@ -179,6 +179,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         self.allPackages = out;
         [MNStore.shared cachePackages:out];
         if (!MNStore.shared.platforms.count) MNStore.shared.platforms = [self defaultPlatforms];
+        [self addRequestedPlatformsOnce];
         done(nil);
     };
     for (NSString *kind in @[@"movie", @"tv"]) {
@@ -200,6 +201,26 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
             if (--pending == 0) fin();
         }];
     }
+}
+// 3.6: طلبه — إضافة ستارز بلاي وشاهد وتود لمنصاتي (مرة واحدة)
+- (void)addRequestedPlatformsOnce {
+    NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
+    if ([ud boolForKey:@"mn_add36"] || !self.allPackages.count) return;
+    NSMutableArray *mine = [MNStore.shared.platforms mutableCopy] ?: [NSMutableArray array];
+    for (NSArray *names in @[@[@"starzplay", @"starz play", @"starz"], @[@"shahid vip", @"shahid"], @[@"tod"]]) {
+        NSString *pick = nil;
+        for (NSString *n in names) {
+            for (NSDictionary *p in self.allPackages) {
+                NSString *nm = [p[@"name"] lowercaseString];
+                if ([nm containsString:@"store"] || [nm containsString:@"kids"] || [nm containsString:@"channel"] || [nm containsString:@"amazon"]) continue;
+                if ([nm hasPrefix:n]) { pick = p[@"shortName"]; break; }
+            }
+            if (pick) break;
+        }
+        if (pick && ![mine containsObject:pick]) [mine addObject:pick];
+    }
+    MNStore.shared.platforms = mine;
+    [ud setBool:YES forKey:@"mn_add36"];
 }
 // الاختيار الأول: نتفليكس، أو إس إن، أمازون برايم، آبل تي في
 - (NSArray *)defaultPlatforms {
@@ -723,6 +744,11 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
 
 @implementation MNTitle (Fill)
 - (void)absorb:(MNTitle *)x {
+    if (!self.title.length && x.title.length) self.title = x.title;   // 3.6: أعمال الجوائز تبدأ برقم فقط
+    if (!self.year) self.year = x.year;
+    if (!self.pop) self.pop = x.pop;
+    if (!self.vote) self.vote = x.vote;
+    if (!self.descAr) self.descAr = x.descAr;
     if (x.imdbId) self.imdbId = x.imdbId;
     if (x.age) self.age = x.age;
     if (x.runtime) self.runtime = x.runtime;
