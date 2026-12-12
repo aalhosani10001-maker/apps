@@ -45,3 +45,7 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - MNQuery.notMine: only titles NOT on my platforms (packagesFor → all, forces enrich, passes rejects onPlatforms).
 - Home bottom rows (type-aware: series if view type = series, else movies): «أفضل أفلام <year>», «أفضل أفلام <year-1>» (allPlatforms, IMDB_SCORE), «أفلام ليست على منصاتك» (notMine, imdb ≥ 7, last 3 years).
 - Discover filter switch «فقط الأعمال التي ليست على منصاتي».
+
+## 3.5 (2026-12-12)
+- Google sign-in + Firestore sync live: Resources/GoogleService-Info.plist from Firebase project movie-10001 (bundle com.abdelaziz.mansati). Firestore doc users/{uid}; rules: owner-only.
+- Settings dates use ar@numbers=latn.

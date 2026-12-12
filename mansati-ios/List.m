@@ -1,4 +1,9 @@
 #import "MN.h"
+static NSString *MNLatnDate(NSDate *d) {
+    NSDateFormatter *f = [NSDateFormatter new];
+    f.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
+    return [f stringFromDate:d];
+}
 #import <UserNotifications/UserNotifications.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -198,7 +203,7 @@
         if (!cl.available) return @"تسجيل الدخول غير مفعّل في هذه النسخة بعد.";
         if (!cl.signedIn) return @"سجّل الدخول بحسابك في قوقل، فتنحفظ مفضّلتك ومشاهداتك وحلقاتك وتقييماتك في السحابة، وترجع لك لو غيّرت الجوال أو حذفت التطبيق، وتتزامن بين أجهزتك. التطبيق يشتغل عادي بدون تسجيل دخول.";
         NSDate *d = cl.lastSync;
-        return d ? [NSString stringWithFormat:@"تتزامن بياناتك تلقائياً بعد كل تغيير. آخر مزامنة: %@.", [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle]] : @"تتزامن بياناتك تلقائياً بعد كل تغيير.";
+        return d ? [NSString stringWithFormat:@"تتزامن بياناتك تلقائياً بعد كل تغيير. آخر مزامنة: %@.", MNLatnDate(d)] : @"تتزامن بياناتك تلقائياً بعد كل تغيير.";
     }
     if (s > 3) s--;
     if (s == 0) return @"المنصات المختارة تظهر في الرئيسية، ويقتصر البحث عليها. رتّبها بالسحب حسب أهميتها عندك.";
@@ -206,7 +211,7 @@
     if (s == 2) return @"يفحص التطبيق قائمتك من وقت لآخر، وينبهك عند نزول حلقة أو موسم جديد، أو إذا صار عمل متاحاً على منصاتك، أو قبل أن يغادرها.";
     if (s == 3) {
         NSDate *d = MNStore.shared.lastBackup;
-        NSString *last = d ? [NSString stringWithFormat:@"آخر نسخة: %@.", [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle]] : @"";
+        NSString *last = d ? [NSString stringWithFormat:@"آخر نسخة: %@.", MNLatnDate(d)] : @"";
         return [NSString stringWithFormat:@"اختر مجلداً في آي كلاود درايف أو «ملفاتي»، فيحفظ التطبيق نسخة من مفضّلتك وكل ما شاهدته تلقائياً بعد كل تغيير. وإذا حذفت التطبيق أو ثبّت نسخة جديدة، استرجعها من «استرجاع من نسخة». %@", last];
     }
     if (s == 4) {
