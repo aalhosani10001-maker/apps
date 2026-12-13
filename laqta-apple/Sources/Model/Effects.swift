@@ -185,17 +185,19 @@ struct TextItem: Codable, Identifiable, Equatable {
     var fade = true
     var font = "almarai"
     var anim: OverlayAnim = .fade
+    var caption = false   // سطر ترجمة مستخرج من الكلام
 
     init() {}
     var end: Double { start + duration }
 
-    enum CodingKeys: String, CodingKey { case id, text, start, duration, x, y, size, colorHex, style, bold, fade, font, anim }
+    enum CodingKeys: String, CodingKey { case id, text, start, duration, x, y, size, colorHex, style, bold, fade, font, anim, caption }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.v(.id, UUID()); text = c.v(.text, ""); start = c.v(.start, 0); duration = c.v(.duration, 3)
         x = c.v(.x, 0.5); y = c.v(.y, 0.78); size = c.v(.size, 0.07); colorHex = c.v(.colorHex, "FFFFFF")
         style = c.v(.style, TextStyleKind.shadow); bold = c.v(.bold, true); fade = c.v(.fade, true)
         font = c.v(.font, ""); anim = c.v(.anim, fade ? OverlayAnim.fade : OverlayAnim.none)
+        caption = c.v(.caption, false)
     }
 }
 

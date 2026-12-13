@@ -34,6 +34,34 @@ struct ExportSettings: Equatable {
 
     static let fpsOptions: [Int32] = [24, 25, 30, 50, 60]
 
+    /// ماذا نصدّر: كل واحد بروحه
+    enum Kind: String, CaseIterable, Identifiable {
+        case video, audio, captions
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .video: return "فيديو"
+            case .audio: return "صوت"
+            case .captions: return "ترجمة"
+            }
+        }
+    }
+    enum AudioMode: String, CaseIterable, Identifiable {
+        case full, noMusic
+        var id: String { rawValue }
+        var title: String { self == .full ? "الصوت كامل" : "بدون الموسيقى" }
+    }
+    enum CaptionFormat: String, CaseIterable, Identifiable {
+        case srt, txt
+        var id: String { rawValue }
+        var title: String { self == .srt ? "ملف ترجمة بالتوقيت" : "نص فقط" }
+    }
+
+    var kind: Kind = .video
+    var burnCaptions = true
+    var audioMode: AudioMode = .full
+    var captionFormat: CaptionFormat = .srt
+
     var resolution: Resolution = .p1080
     var fps: Int32 = 30
     var codec: Codec = .h264
@@ -54,35 +82,63 @@ final class ExportJob: ObservableObject {
     @Published var state: State = .idle
     private var session: AVAssetExportSession?
 
+    private static func stamp() -> String {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyyMMdd-HHmmss"
+        return df.string(from: Date())
+    }
+
     func start(project: Project, store: ProjectStore, settings: ExportSettings) {
         guard state != .running else { return }
+        if settings.kind == .captions { exportCaptions(project, settings); return }
         state = .running
         progress = 0
         Platform.keepAwake(true)
         Task {
             defer { Platform.keepAwake(false) }
             do {
-                let built = try await CompositionBuilder.make(
-                    project: project, mediaFolder: store.mediaFolder(project.id),
-                    shortSide: CGFloat(settings.resolution.rawValue), fps: settings.fps)
-                let preset = settings.codec == .hevc ? AVAssetExportPresetHEVCHighestQuality
-                                                      : AVAssetExportPresetHighestQuality
-                guard let s = AVAssetExportSession(asset: built.asset, presetName: preset) else {
-                    throw NSError(domain: "laqta", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "الجهاز لا يدعم هذا الإعداد"])
+                let s: AVAssetExportSession
+                let out: URL
+                if settings.kind == .audio {
+                    var p = project
+                    p.texts = []; p.stickers = []
+                    if settings.audioMode == .noMusic { p.audios = p.audios.filter { $0.name.hasPrefix("تعليق") } }
+                    let built = try await CompositionBuilder.build(project: p, mediaFolder: store.mediaFolder(project.id),
+                                                                   render: CGSize(width: 320, height: 320), fps: 30, textImages: [:])
+                    guard let ss = AVAssetExportSession(asset: built.asset, presetName: AVAssetExportPresetAppleM4A) else {
+                        throw NSError(domain: "laqta", code: 1, userInfo: [NSLocalizedDescriptionKey: "تعذّر تصدير الصوت"])
+                    }
+                    out = FileManager.default.temporaryDirectory.appendingPathComponent("لقطة-صوت-\(Self.stamp()).m4a")
+                    try? FileManager.default.removeItem(at: out)
+                    ss.outputURL = out
+                    ss.outputFileType = .m4a
+                    ss.audioMix = built.audioMix
+                    s = ss
+                    Diag.shared.log("تصدير صوت \(settings.audioMode.rawValue)")
+                } else {
+                    var p = project
+                    if !settings.burnCaptions { p.texts.removeAll { $0.caption } }
+                    let built = try await CompositionBuilder.make(
+                        project: p, mediaFolder: store.mediaFolder(project.id),
+                        shortSide: CGFloat(settings.resolution.rawValue), fps: settings.fps)
+                    let preset = settings.codec == .hevc ? AVAssetExportPresetHEVCHighestQuality
+                                                          : AVAssetExportPresetHighestQuality
+                    guard let ss = AVAssetExportSession(asset: built.asset, presetName: preset) else {
+                        throw NSError(domain: "laqta", code: 1,
+                                      userInfo: [NSLocalizedDescriptionKey: "الجهاز لا يدعم هذا الإعداد"])
+                    }
+                    out = FileManager.default.temporaryDirectory.appendingPathComponent("لقطة-\(Self.stamp()).mp4")
+                    try? FileManager.default.removeItem(at: out)
+                    ss.outputURL = out
+                    ss.outputFileType = .mp4
+                    ss.videoComposition = built.videoComposition
+                    ss.audioMix = built.audioMix
+                    ss.shouldOptimizeForNetworkUse = true
+                    s = ss
+                    Diag.shared.log("تصدير \(Int(built.renderSize.width))×\(Int(built.renderSize.height)) \(settings.fps) \(settings.codec.rawValue)")
                 }
-                let df = DateFormatter()
-                df.dateFormat = "yyyyMMdd-HHmmss"
-                let out = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("لقطة-\(df.string(from: Date())).mp4")
-                try? FileManager.default.removeItem(at: out)
-                s.outputURL = out
-                s.outputFileType = .mp4
-                s.videoComposition = built.videoComposition
-                s.audioMix = built.audioMix
-                s.shouldOptimizeForNetworkUse = true
                 session = s
-                Diag.shared.log("تصدير \(Int(built.renderSize.width))×\(Int(built.renderSize.height)) \(settings.fps) \(settings.codec.rawValue)")
 
                 let poll = Task { @MainActor in
                     while !Task.isCancelled {
@@ -110,6 +166,25 @@ final class ExportJob: ObservableObject {
                 Diag.shared.log("فشل التصدير: \(error)")
                 state = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    /// الترجمة: ملف فوري بلا معالجة
+    private func exportCaptions(_ project: Project, _ settings: ExportSettings) {
+        let lines = project.captionLines
+        guard !lines.isEmpty else {
+            state = .failed("لا توجد ترجمة بعد. استخدم «الكلام لنص» في المحرر أولاً")
+            return
+        }
+        do {
+            let srt = settings.captionFormat == .srt
+            let url = try CaptionBuilder.writeFile(srt ? CaptionBuilder.srt(lines) : CaptionBuilder.plain(lines),
+                                                   name: "لقطة-ترجمة-\(Self.stamp())", ext: srt ? "srt" : "txt")
+            Diag.shared.log("تصدير ترجمة \(lines.count) سطر")
+            progress = 1
+            state = .done(url)
+        } catch {
+            state = .failed(error.localizedDescription)
         }
     }
 

@@ -39,12 +39,18 @@ shot 6-color -demoColor
 shot 6b-frame -demoFrame
 shot 6c-textsheet -demoTextSheet
 shot 6d-ai -demoAI
-shot 6e-music -demoMusic
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoMusic -demoMusicRun; sleep 25
-xcrun simctl io "$UDID" screenshot "$SHOTS/6f-music-done.png"; xcrun simctl terminate "$UDID" $BID
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoMusicRender
-for i in $(seq 1 60); do [ -f "$DATA/Documents/music-done.txt" ] && break; sleep 5; done
-cp "$DATA/Documents/"music-* "$SHOTS/" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
+# الكلام لنص: صوت عربي من النظام كتعليق صوتي، ونموذج صغير للمحاكي
+SPEECH_TXT="مرحبا بكم في مدينة الشارقة للخدمات الإنسانية. هذا اختبار لاستخراج الكلام من الفيديو وكتابته ترجمة."
+say -v Majed -o /tmp/speech.aiff "$SPEECH_TXT" 2>/dev/null || say -o /tmp/speech.aiff "Welcome to Laqta. This is a test of speech to text."
+afconvert -f m4af -d aac /tmp/speech.aiff "$DATA/Documents/speech.m4a" 2>/dev/null
+cp "$DATA/Documents/speech.m4a" "$SHOTS/speech-input.m4a" 2>/dev/null
+shot 6e-captions -demoCaptions
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoVoice "$DATA/Documents/speech.m4a" -demoCaptions -demoCaptionsRun -speechModel openai_whisper-base
+for i in $(seq 1 50); do sleep 6; grep -qE "استخراج الكلام" "$DATA/Library/Application Support/Laqta/diag.log" 2>/dev/null && break; done; sleep 3
+xcrun simctl io "$UDID" screenshot "$SHOTS/6f-captions-done.png"; xcrun simctl terminate "$UDID" $BID
+xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoVoice "$DATA/Documents/speech.m4a" -demoExport -demoExportAudio -demoExportRun; sleep 20
+xcrun simctl io "$UDID" screenshot "$SHOTS/6g-export-audio.png"; xcrun simctl terminate "$UDID" $BID
+cp "$DATA/tmp/"*.m4a "$SHOTS/" 2>/dev/null
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

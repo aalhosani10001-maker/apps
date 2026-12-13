@@ -8,10 +8,11 @@ struct ExportView: View {
     @State private var settings = ExportSettings()
     @State private var ratio: CGFloat = 9.0 / 16.0
     @State private var savedNote: String?
+    @State private var showMover = false
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: "تصدير الفيديو") { job.cancel(); dismiss() }
+            SheetHeader(title: "تصدير") { job.cancel(); dismiss() }
             ScrollView {
                 VStack(spacing: 22) {
                     switch job.state {
@@ -25,6 +26,7 @@ struct ExportView: View {
         }
         .task {
             ratio = await CompositionBuilder.firstRatio(project: project, mediaFolder: store.mediaFolder(project.id))
+            if ProcessInfo.processInfo.arguments.contains("-demoExportAudio") { settings.kind = .audio }
             if ProcessInfo.processInfo.arguments.contains("-demoExportRun") {
                 job.start(project: project, store: store, settings: settings)
             }
@@ -39,7 +41,81 @@ struct ExportView: View {
                                       shortSide: CGFloat(settings.resolution.rawValue))
     }
 
+    private var hasCaptions: Bool { !project.captionLines.isEmpty }
+    private var hasBurned: Bool { project.texts.contains { $0.caption } }
+
     private var settingsForm: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            option("ماذا تصدّر؟") {
+                Picker("النوع", selection: $settings.kind) {
+                    ForEach(ExportSettings.Kind.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            switch settings.kind {
+            case .video: videoForm
+            case .audio: audioForm
+            case .captions: captionsForm
+            }
+        }
+    }
+
+    private var audioForm: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            option("المحتوى") {
+                Picker("المحتوى", selection: $settings.audioMode) {
+                    ForEach(ExportSettings.AudioMode.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            infoRow("المدة", formatTime(project.duration))
+            failedNote
+            exportButton("تصدير الصوت")
+            Text("ملف صوت عالي الجودة بكل التعديلات: القص والسرعة ومستوى الصوت والتلاشي. «بدون الموسيقى» يبقي كلام الفيديو والتعليق الصوتي فقط.")
+                .font(.caption).foregroundStyle(Theme.text2)
+        }
+    }
+
+    private var captionsForm: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            option("الشكل") {
+                Picker("الشكل", selection: $settings.captionFormat) {
+                    ForEach(ExportSettings.CaptionFormat.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            infoRow("عدد الأسطر", "\(project.captionLines.count)")
+            failedNote
+            if hasCaptions {
+                exportButton("تصدير الترجمة")
+            } else {
+                Text("لا توجد ترجمة بعد. افتح «الكلام لنص» في المحرر ليكتب كلام الفيديو، ثم ارجع هنا.")
+                    .font(.footnote).foregroundStyle(Theme.text2)
+            }
+            Text("«ملف ترجمة بالتوقيت» يقبله يوتيوب وإنستقرام وبرامج المونتاج. «نص فقط» للنسخ والأرشفة.")
+                .font(.caption).foregroundStyle(Theme.text2)
+        }
+    }
+
+    private func infoRow(_ k: String, _ v: String) -> some View {
+        HStack { Text(k); Spacer(); Text(v).ltr() }
+            .font(.subheadline).padding(14)
+            .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder private var failedNote: some View {
+        if case .failed(let e) = job.state { Text("تعذّر التصدير: \(e)").font(.footnote).foregroundStyle(.red) }
+    }
+
+    private func exportButton(_ title: String) -> some View {
+        Button {
+            job.start(project: project, store: store, settings: settings)
+        } label: {
+            Text(title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(.black)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var videoForm: some View {
         VStack(alignment: .leading, spacing: 22) {
             option("الدقة") {
                 Picker("الدقة", selection: $settings.resolution) {
@@ -79,18 +155,12 @@ struct ExportView: View {
             .padding(14)
             .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 12))
 
-            if case .failed(let e) = job.state {
-                Text("فشل التصدير: \(e)").font(.footnote).foregroundStyle(.red)
+            if hasBurned {
+                Toggle("اطبع الترجمة على الفيديو", isOn: $settings.burnCaptions)
+                    .tint(Theme.accent).font(.subheadline)
             }
-
-            Button {
-                job.start(project: project, store: store, settings: settings)
-            } label: {
-                Text("تصدير").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(.black)
-            }
-            .buttonStyle(.plain)
+            failedNote
+            exportButton("تصدير الفيديو")
             Text("«أصغر حجماً» يعطي نفس الجودة تقريباً بنصف الحجم، لكن بعض الأجهزة والبرامج القديمة لا تشغّله.")
                 .font(.caption).foregroundStyle(Theme.text2)
         }
@@ -135,10 +205,19 @@ struct ExportView: View {
             } label: { wide("حفظ في مجلد…", "folder") }
             .buttonStyle(.plain)
             #endif
-            Button {
-                Task { savedNote = await Platform.saveToPhotos(url) ? "تم الحفظ في الصور" : "تعذر الحفظ في الصور — اسمح للتطبيق بالوصول" }
-            } label: { wide("حفظ في الصور", "photo.on.rectangle") }
-            .buttonStyle(.plain)
+            if isVideo(url) {
+                Button {
+                    Task { savedNote = await Platform.saveToPhotos(url) ? "تم الحفظ في الصور" : "تعذر الحفظ في الصور — اسمح للتطبيق بالوصول" }
+                } label: { wide("حفظ في الصور", "photo.on.rectangle") }
+                .buttonStyle(.plain)
+            }
+            #if os(iOS)
+            Button { showMover = true } label: { wide("حفظ في الملفات", "folder") }
+                .buttonStyle(.plain)
+                .fileMover(isPresented: $showMover, file: url) { r in
+                    if case .success = r { savedNote = "تم الحفظ في الملفات" }
+                }
+            #endif
             ShareLink(item: url) { wide("مشاركة", "square.and.arrow.up") }
                 .buttonStyle(.plain)
             Button("تصدير بإعدادات أخرى") { job.reset(); savedNote = nil }
@@ -146,10 +225,12 @@ struct ExportView: View {
         }
         .task {
             #if os(iOS)
-            if savedNote == nil, await Platform.saveToPhotos(url) { savedNote = "حُفظ تلقائياً في الصور" }
+            if savedNote == nil, isVideo(url), await Platform.saveToPhotos(url) { savedNote = "حُفظ تلقائياً في الصور" }
             #endif
         }
     }
+
+    private func isVideo(_ url: URL) -> Bool { url.pathExtension.lowercased() == "mp4" }
 
     private func wide(_ t: String, _ icon: String) -> some View {
         Label(t, systemImage: icon).frame(maxWidth: .infinity).padding(.vertical, 12)

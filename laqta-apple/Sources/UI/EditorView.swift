@@ -10,7 +10,7 @@ struct EditorView: View {
     private var store: ProjectStore { m.store }
 
     enum SheetKind: Identifiable, Equatable {
-        case speed, volume, aspect, export, color, transform, voice, ai, music
+        case speed, volume, aspect, export, color, transform, voice, ai, music, captions
         case transition(Int), text(UUID), audio(UUID), sticker(UUID)
         var id: String {
             switch self {
@@ -23,6 +23,7 @@ struct EditorView: View {
             case .voice: return "voice"
             case .ai: return "ai"
             case .music: return "music"
+            case .captions: return "captions"
             case .sticker(let u): return "st\(u)"
             case .transition(let i): return "tr\(i)"
             case .text(let u): return "tx\(u)"
@@ -76,6 +77,7 @@ struct EditorView: View {
                 case .sticker(let id): StickerSheet(m: m, id: id).presentationDetents([.height(330)])
                 case .transform: TransformSheet(m: m).presentationDetents([.height(380)])
                 case .ai: AISheet(m: m).presentationDetents([.medium, .large])
+                case .captions: CaptionSheet(m: m).presentationDetents([.large])
                 case .music: MusicSheet(m: m).presentationDetents([.height(440), .large])
                 case .voice: VoiceSheet(m: m).presentationDetents([.height(340)]).interactiveDismissDisabled()
                 case .export: ExportView(project: m.project).environmentObject(store)
@@ -252,6 +254,7 @@ struct EditorView: View {
                     ToolButton(icon: "seal", title: "ملصق", enabled: !m.project.clips.isEmpty) { showStickerChoice = true }
                     ToolButton(icon: "music.note", title: "موسيقى", enabled: !m.project.clips.isEmpty) { showMusicChoice = true }
                     ToolButton(icon: "mic.fill", title: "تعليق صوتي", enabled: !m.project.clips.isEmpty) { m.pause(); sheet = .voice }
+                    ToolButton(icon: "captions.bubble.fill", title: "الكلام لنص", enabled: !m.project.clips.isEmpty) { m.pause(); sheet = .captions }
                     ToolButton(icon: "scissors", title: "تقسيم", enabled: !m.project.clips.isEmpty) { m.split() }
                         .keyboardShortcut("b", modifiers: .command)
                     ToolButton(icon: "aspectratio", title: "المقاس والخلفية") { sheet = .aspect }
@@ -389,6 +392,9 @@ struct EditorView: View {
             m.selectedID = m.project.clips.first?.id
             m.scrub(to: 1.0)
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .color }
+        }
+        if args.contains("-demoCaptions") {
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .captions }
         }
         if args.contains("-demoMusic") {
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); sheet = .music }

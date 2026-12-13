@@ -93,7 +93,7 @@ enum CompositionBuilder {
     static func make(project: Project, mediaFolder: URL, shortSide: CGFloat, fps: Int32) async throws -> BuiltComposition {
         let size = await outputSize(project: project, mediaFolder: mediaFolder, shortSide: shortSide)
         var images: [UUID: CGImage] = [:]
-        for t in project.texts { if let img = TextRender.image(t, renderSize: size) { images[t.id] = img } }
+        for t in project.texts { if let img = TextRender.cached(t, renderSize: size) { images[t.id] = img } }
         return try await build(project: project, mediaFolder: mediaFolder, render: size, fps: fps, textImages: images)
     }
 
@@ -271,6 +271,18 @@ enum CompositionBuilder {
 /// تحويل النص إلى صورة بخطوط النظام (العربي سليم ومتصل)
 @MainActor
 enum TextRender {
+    /// ذاكرة لصور النصوص حتى لا تُعاد مع كل تعديل (مهم مع مئات أسطر الترجمة)
+    @MainActor private static var cache: [String: CGImage] = [:]
+
+    @MainActor static func cached(_ t: TextItem, renderSize: CGSize) -> CGImage? {
+        let key = "\(t.text)|\(t.size)|\(t.colorHex)|\(t.style)|\(t.bold)|\(t.font)|\(Int(renderSize.width))x\(Int(renderSize.height))"
+        if let img = cache[key] { return img }
+        guard let img = image(t, renderSize: renderSize) else { return nil }
+        if cache.count > 600 { cache.removeAll() }
+        cache[key] = img
+        return img
+    }
+
     static func image(_ t: TextItem, renderSize: CGSize) -> CGImage? {
         let short = min(renderSize.width, renderSize.height)
         let fs = max(8, short * CGFloat(t.size))

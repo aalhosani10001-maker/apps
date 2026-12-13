@@ -109,6 +109,11 @@ struct RootView: View {
             p.stickers = [s]
         }
         if let a = try? await store.addAudio(projectID: p.id, from: src, name: "موسيقى تجريبية") { p.audios = [a] }
+        if let j = args.firstIndex(of: "-demoVoice"), j + 1 < args.count,
+           var v = try? await store.addAudio(projectID: p.id, from: URL(fileURLWithPath: args[j + 1]), name: "تعليق صوتي") {
+            v.start = 0.5
+            p.audios.append(v)
+        }
         p.clips = clips
         p.aspect = .portrait
         store.save(p)
