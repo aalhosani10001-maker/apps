@@ -11,7 +11,7 @@ struct EditorView: View {
 
     enum SheetKind: Identifiable, Equatable {
         case speed, volume, aspect, export, color, transform, voice, ai, music, captions
-        case transition(Int), text(UUID), audio(UUID), sticker(UUID)
+        case transition(Int), text(UUID), audio(UUID), sticker(UUID), layer(UUID)
         var id: String {
             switch self {
             case .speed: return "speed"
@@ -25,6 +25,7 @@ struct EditorView: View {
             case .music: return "music"
             case .captions: return "captions"
             case .sticker(let u): return "st\(u)"
+            case .layer(let u): return "ly\(u)"
             case .transition(let i): return "tr\(i)"
             case .text(let u): return "tx\(u)"
             case .audio(let u): return "au\(u)"
@@ -32,7 +33,7 @@ struct EditorView: View {
         }
     }
     /// ما الذي نستورده الآن: مقاطع أو موسيقى
-    enum ImportMode { case clips, audio, sticker }
+    enum ImportMode { case clips, audio, sticker, layer }
 
     @State private var sheet: SheetKind?
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -43,6 +44,7 @@ struct EditorView: View {
     @State private var showMusicChoice = false
     @State private var showDeleteConfirm = false
     @State private var showStickerChoice = false
+    @State private var showLayerChoice = false
     @State private var dropTargeted = false
 
     init(project: Project, store: ProjectStore, onClose: @escaping () -> Void) {
@@ -57,9 +59,9 @@ struct EditorView: View {
             preview
             controls
             TimelineView(m: m) { i in m.pause(); sheet = .transition(i) }
-                .frame(height: 199)
+                .frame(height: 226)
                 .background(Theme.panel)
-            toolbar
+            toolbar.background(shortcuts)
         }
         .background(Theme.bg.ignoresSafeArea())
         .overlay { if m.busy { BusyOverlay(text: "جارٍ الإضافة…") } }
@@ -74,6 +76,7 @@ struct EditorView: View {
                 case .transition(let i): TransitionSheet(m: m, index: i).presentationDetents([.height(330)])
                 case .text(let id): TextSheet(m: m, id: id).presentationDetents([.medium, .large])
                 case .audio(let id): AudioSheet(m: m, id: id).presentationDetents([.height(330)])
+                case .layer(let id): LayerSheet(m: m, id: id).presentationDetents([.height(360)])
                 case .sticker(let id): StickerSheet(m: m, id: id).presentationDetents([.height(330)])
                 case .transform: TransformSheet(m: m).presentationDetents([.height(380)])
                 case .ai: AISheet(m: m).presentationDetents([.medium, .large])
@@ -110,6 +113,11 @@ struct EditorView: View {
             Button("ألّف موسيقى جديدة (مجاناً)") { m.pause(); sheet = .music }
             Button("ملف صوتي من الملفات") { importMode = .audio; showFiles = true }
             Button("صوت فيديو من الصور") { importMode = .audio; showPicker = true }
+            Button("إلغاء", role: .cancel) {}
+        }
+        .confirmationDialog("إضافة طبقة فوق المشهد", isPresented: $showLayerChoice) {
+            Button("فيديو أو صورة من الصور") { importMode = .layer; showPicker = true }
+            Button("من الملفات") { importMode = .layer; showFiles = true }
             Button("إلغاء", role: .cancel) {}
         }
         .confirmationDialog("إضافة ملصق أو شعار", isPresented: $showStickerChoice) {
@@ -185,6 +193,7 @@ struct EditorView: View {
                     }
                     if !m.isPlaying, let t = m.selectedText { OverlayHandle(m: m, id: t.id, x: t.x, y: t.y) }
                     if !m.isPlaying, let s = m.selectedSticker { OverlayHandle(m: m, id: s.id, x: s.x, y: s.y) }
+                    if !m.isPlaying, let l = m.selectedLayer { OverlayHandle(m: m, id: l.id, x: l.x, y: l.y) }
                 }
                 .aspectRatio(m.renderRatio, contentMode: .fit)
             }
@@ -196,7 +205,7 @@ struct EditorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture { if m.selectedText == nil && m.selectedSticker == nil { m.togglePlay() } }
+        .onTapGesture { if m.selectedText == nil && m.selectedSticker == nil && m.selectedLayer == nil { m.togglePlay() } }
     }
 
     private var controls: some View {
@@ -226,12 +235,24 @@ struct EditorView: View {
                     clipTools(c)
                 } else if let t = m.selectedText {
                     ToolButton(icon: "textformat", title: "تعديل النص") { sheet = .text(t.id) }
+                    editTools
                     ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelectedText() }
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedText() }
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
                 } else if let st = m.selectedSticker {
                     ToolButton(icon: "slider.horizontal.3", title: "تعديل") { sheet = .sticker(st.id) }
+                    editTools
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedSticker() }
+                    ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
+                } else if let l = m.selectedLayer {
+                    ToolButton(icon: "slider.horizontal.3", title: "الحجم والشفافية") { sheet = .layer(l.id) }
+                    editTools
+                    ToolButton(icon: "arrow.up.left.and.arrow.down.right", title: "ملء الشاشة") {
+                        m.updateLayer(l.id) { $0.scale = 1; $0.x = 0.5; $0.y = 0.5 }
+                    }
+                    ToolButton(icon: "rectangle.stack", title: "إلى المسار الرئيسي") { m.layerToMain() }
+                    ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelection() }
+                    ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedLayer() }
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
                 } else if let a = m.selectedAudio {
                     ToolButton(icon: "slider.horizontal.3", title: "الصوت") { sheet = .audio(a.id) }
@@ -242,7 +263,7 @@ struct EditorView: View {
                             m.updateAudio(a.id) { if let o = $0.originalFile { $0.fileName = o; $0.originalFile = nil } }
                         }
                     }
-                    ToolButton(icon: "scissors", title: "تقسيم") { m.splitSelectedAudio() }
+                    editTools
                     ToolButton(icon: "trash", title: "حذف", tint: .red) { m.deleteSelectedAudio() }
                     ToolButton(icon: "checkmark", title: "تم") { m.sel = nil }
                 } else {
@@ -255,8 +276,11 @@ struct EditorView: View {
                     ToolButton(icon: "music.note", title: "موسيقى", enabled: !m.project.clips.isEmpty) { showMusicChoice = true }
                     ToolButton(icon: "mic.fill", title: "تعليق صوتي", enabled: !m.project.clips.isEmpty) { m.pause(); sheet = .voice }
                     ToolButton(icon: "captions.bubble.fill", title: "الكلام لنص", enabled: !m.project.clips.isEmpty) { m.pause(); sheet = .captions }
-                    ToolButton(icon: "scissors", title: "تقسيم", enabled: !m.project.clips.isEmpty) { m.split() }
-                        .keyboardShortcut("b", modifiers: .command)
+                    ToolButton(icon: "scissors", title: "تقسيم", enabled: !m.project.clips.isEmpty) { m.splitAtPlayhead() }
+                    ToolButton(icon: "arrow.left.to.line", title: "حذف اليسار", enabled: !m.project.clips.isEmpty) { m.trimToPlayhead(left: true) }
+                    ToolButton(icon: "arrow.right.to.line", title: "حذف اليمين", enabled: !m.project.clips.isEmpty) { m.trimToPlayhead(left: false) }
+                    ToolButton(icon: "rectangle.on.rectangle", title: "طبقة", enabled: !m.project.clips.isEmpty) { m.pause(); showLayerChoice = true }
+                    if m.canPaste { ToolButton(icon: "doc.on.clipboard", title: "لصق") { m.paste() } }
                     ToolButton(icon: "aspectratio", title: "المقاس والخلفية") { sheet = .aspect }
                 }
             }
@@ -269,8 +293,7 @@ struct EditorView: View {
     @ViewBuilder
     private func clipTools(_ c: Clip) -> some View {
         let i = m.selectedIndex ?? 0
-        ToolButton(icon: "scissors", title: "تقسيم") { m.split() }
-            .keyboardShortcut("b", modifiers: .command)
+        editTools
         ToolButton(icon: "wand.and.stars", title: "الذكاء", tint: Theme.accent) { m.pause(); sheet = .ai }
         ToolButton(icon: "camera.filters", title: "الألوان") { m.pause(); sheet = .color }
         ToolButton(icon: "crop.rotate", title: "تعديل الإطار") { m.pause(); sheet = .transform }
@@ -283,11 +306,50 @@ struct EditorView: View {
         }
         ToolButton(icon: c.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                    title: c.fill ? "ملاءمة" : "ملء الإطار") { m.updateSelected { $0.fill.toggle() } }
+        if !c.isPhoto, c.volume > 0 {
+            ToolButton(icon: "waveform", title: "فصل الصوت") { m.extractClipAudio() }
+        }
         ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelected() }
         ToolButton(icon: "arrow.left", title: "نقل يساراً", enabled: i > 0) { m.moveSelected(-1) }
         ToolButton(icon: "arrow.right", title: "نقل يميناً", enabled: i < m.project.clips.count - 1) { m.moveSelected(1) }
         ToolButton(icon: "trash", title: "حذف", tint: .red) { showDeleteConfirm = true }
             .keyboardShortcut(.delete, modifiers: [])
+    }
+
+    /// أدوات مشتركة لأي عنصر محدد: تقسيم، حذف اليسار واليمين، نسخ
+    @ViewBuilder private var editTools: some View {
+        ToolButton(icon: "scissors", title: "تقسيم") { m.splitAtPlayhead() }
+        ToolButton(icon: "arrow.left.to.line", title: "حذف اليسار") { m.trimToPlayhead(left: true) }
+        ToolButton(icon: "arrow.right.to.line", title: "حذف اليمين") { m.trimToPlayhead(left: false) }
+        ToolButton(icon: "doc.on.doc", title: "نسخ") { m.copySelection() }
+        if m.canPaste { ToolButton(icon: "doc.on.clipboard", title: "لصق") { m.paste() } }
+    }
+
+    /// اختصارات لوحة المفاتيح (الماك ولوحات مفاتيح الآيباد)
+    private var shortcuts: some View {
+        ZStack {
+            Button("") { m.splitAtPlayhead() }.keyboardShortcut("b", modifiers: .command)
+            Button("") { m.trimToPlayhead(left: true) }.keyboardShortcut("q", modifiers: [])
+            Button("") { m.trimToPlayhead(left: false) }.keyboardShortcut("w", modifiers: [])
+            Button("") { m.copySelection() }.keyboardShortcut("c", modifiers: .command)
+            Button("") { m.paste() }.keyboardShortcut("v", modifiers: .command)
+            Button("") { m.duplicateSelection() }.keyboardShortcut("d", modifiers: .command)
+            Button("") { m.step(-1.0 / 30) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { m.step(1.0 / 30) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { m.step(-1) }.keyboardShortcut(.leftArrow, modifiers: .shift)
+            Button("") { m.step(1) }.keyboardShortcut(.rightArrow, modifiers: .shift)
+            Button("") { m.zoomTimeline(1.4) }.keyboardShortcut("=", modifiers: .command)
+            Button("") { m.zoomTimeline(1 / 1.4) }.keyboardShortcut("-", modifiers: .command)
+            Button("") { m.scrub(to: 0) }.keyboardShortcut(.home, modifiers: [])
+            Button("") { m.scrub(to: m.project.duration) }.keyboardShortcut(.end, modifiers: [])
+            if m.selectedClip == nil, m.sel != nil {
+                Button("") { m.deleteSelection() }.keyboardShortcut(.delete, modifiers: [])
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     // MARK: الاستيراد
@@ -307,7 +369,7 @@ struct EditorView: View {
                 if a.isEmpty { m.errorText = "لم يُعثر على صوت في الفيديو" }
             } else {
                 let r = await MediaImport.clips(from: items, projectID: m.project.id, store: store)
-                m.addClips(r.clips)
+                if mode == .layer { m.addLayers(r.clips) } else { m.addClips(r.clips) }
                 if r.failed > 0 { m.errorText = "تعذر استيراد \(r.failed) من الملفات" }
             }
             m.busy = false
@@ -326,7 +388,7 @@ struct EditorView: View {
                 if a.count < urls.count { m.errorText = "تعذر استيراد بعض الملفات الصوتية" }
             } else {
                 let r = await MediaImport.clips(from: urls, projectID: m.project.id, store: store)
-                m.addClips(r.clips)
+                if mode == .layer { m.addLayers(r.clips) } else { m.addClips(r.clips) }
                 if r.failed > 0 { m.errorText = "تعذر استيراد \(r.failed) من الملفات" }
             }
             m.busy = false
@@ -362,6 +424,9 @@ struct EditorView: View {
     /// أوامر التجربة للقطات المحاكي فقط
     private func demoHooks() {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demoLayer"), let l = m.project.layers.first {
+            Task { try? await Task.sleep(nanoseconds: 1_200_000_000); m.scrub(to: 1.5); m.sel = .layer(l.id) }
+        }
         if args.contains("-demoSelect") {
             m.selectedID = m.project.clips.first?.id
             m.scrub(to: 1.2)

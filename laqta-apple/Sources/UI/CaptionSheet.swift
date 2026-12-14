@@ -51,11 +51,12 @@ final class CaptionJob: ObservableObject {
     @Published var progress = 0.0
     @Published var error: String?
     private var task: Task<Void, Never>?
+    private var listenStart: Date?
 
     func run(project: Project, mediaFolder: URL, language: SpeechLanguage, vocabulary: String, maxChars: Int,
              done: @escaping ([CaptionLine]) -> Void) {
         guard !running else { return }
-        running = true; error = nil; progress = 0; status = "يجهّز صوت الفيديو…"
+        running = true; error = nil; progress = 0; status = "يجهّز صوت الفيديو…"; listenStart = nil
         Platform.keepAwake(true)
         let t0 = Date()
         task = Task {
@@ -93,8 +94,10 @@ final class CaptionJob: ObservableObject {
             status = "تجهيز النموذج…"
             progress = max(progress, 0.5)
         case .listening(let p):
-            status = "يستمع ويكتب… \(Int(p * 100))%"
-            progress = SpeechEngine.isDownloaded ? max(progress, 0.55 + p * 0.45) : 0.55 + p * 0.45
+            if listenStart == nil { listenStart = Date() }
+            let sec = Int(Date().timeIntervalSince(listenStart ?? Date()))
+            status = p > 0.01 ? "يستمع ويكتب… \(Int(p * 100))%" : "يستمع ويكتب… \(sec) ثانية"
+            progress = max(progress, 0.55 + p * 0.45)
         }
     }
 

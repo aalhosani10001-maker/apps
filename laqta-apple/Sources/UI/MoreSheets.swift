@@ -171,3 +171,57 @@ struct VoiceSheet: View {
         }
     }
 }
+
+/// إعدادات الطبقة فوق المشهد: الحجم والشفافية والصوت والموضع
+struct LayerSheet: View {
+    @ObservedObject var m: EditorModel
+    let id: UUID
+    @Environment(\.dismiss) private var dismiss
+    @State private var l: LayerClip?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SheetHeader(title: "الطبقة") { dismiss() }
+            if let cur = l {
+                VStack(spacing: 12) {
+                    LabeledSlider(title: "الحجم", value: bind(\.scale), range: 0.1...1,
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
+                    LabeledSlider(title: "الشفافية", value: bind(\.opacity), range: 0.1...1,
+                                  format: { "\(Int($0 * 100))%" }, onCommit: commit)
+                    if !cur.isPhoto {
+                        LabeledSlider(title: "الصوت", value: Binding(get: { Double(l?.volume ?? 1) }, set: { l?.volume = Float($0) }),
+                                      range: 0...1, format: { "\(Int($0 * 100))%" }, onCommit: commit)
+                    }
+                    HStack(spacing: 8) {
+                        place("أعلى", 0.5, 0.25)
+                        place("الوسط", 0.5, 0.5)
+                        place("أسفل", 0.5, 0.75)
+                        place("زاوية", 0.75, 0.2)
+                    }
+                    .font(.footnote)
+                    Text("اسحب الطبقة فوق المعاينة لتغيير مكانها، واسحب شريطها الأزرق لتغيير وقتها أو قصها.")
+                        .font(.caption).foregroundStyle(Theme.text2)
+                }
+                .padding(.horizontal, 18)
+            }
+            Spacer(minLength: 0)
+        }
+        .onAppear { l = m.project.layers.first { $0.id == id } }
+        .onDisappear { commit() }
+        .rtl()
+    }
+
+    private func place(_ title: String, _ x: Double, _ y: Double) -> some View {
+        Button(title) { l?.x = x; l?.y = y; commit() }
+            .buttonStyle(.bordered).frame(maxWidth: .infinity)
+    }
+
+    private func bind(_ kp: WritableKeyPath<LayerClip, Double>) -> Binding<Double> {
+        Binding(get: { l?[keyPath: kp] ?? 0 }, set: { l?[keyPath: kp] = $0 })
+    }
+
+    private func commit() {
+        guard let v = l else { return }
+        m.updateLayer(id) { $0 = v }
+    }
+}

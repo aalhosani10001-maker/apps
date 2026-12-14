@@ -25,6 +25,15 @@ struct LayerSpec {
     var flip = false
 }
 
+/// طبقة فيديو أو صورة فوق المشهد الرئيسي
+struct LayerOverlay {
+    let trackID: CMPersistentTrackID
+    let transform: CGAffineTransform   // من إطار المصدر إلى موضعها في الإخراج
+    let opacity: Double
+    let start: Double
+    let end: Double
+}
+
 /// نص جاهز كصورة مع توقيته وموضعه
 struct OverlaySpec {
     let image: CGImage
@@ -49,17 +58,20 @@ final class LaqtaInstruction: NSObject, AVVideoCompositionInstructionProtocol {
     let overlays: [OverlaySpec]
     let background: BackgroundKind
     let bgColor: CIColor
+    let layers: [LayerOverlay]
 
     init(range: CMTimeRange, a: LayerSpec?, b: LayerSpec?, transition: TransitionKind, overlays: [OverlaySpec],
-         background: BackgroundKind, bgColor: CIColor) {
+         background: BackgroundKind, bgColor: CIColor, layers: [LayerOverlay] = []) {
         timeRange = range
+        self.layers = layers
         self.background = background
         self.bgColor = bgColor
         self.a = a
         self.b = b
         self.transition = transition
         self.overlays = overlays
-        requiredSourceTrackIDs = [a, b].compactMap { $0 }.map { NSNumber(value: $0.trackID) }
+        let ids = [a, b].compactMap { $0 }.map(\.trackID) + layers.map(\.trackID)
+        requiredSourceTrackIDs = Array(Set(ids)).map { NSNumber(value: $0) }
     }
 }
 
@@ -120,6 +132,14 @@ final class LaqtaCompositor: NSObject, AVVideoCompositing {
                     img = Effects.transition(ins.transition, from: ia, to: ib, progress: p, frame: frame).composited(over: img)
                 } else if let one = ia ?? ib {
                     img = one.composited(over: img)
+                }
+
+                // الطبقات فوق المشهد الرئيسي (بترتيب إضافتها)
+                for l in ins.layers where t >= l.start && t < l.end {
+                    guard let pb = req.sourceFrame(byTrackID: l.trackID) else { continue }
+                    var li = CIImage(cvPixelBuffer: pb).transformed(by: l.transform)
+                    if l.opacity < 0.999 { li = Effects.withAlpha(li, l.opacity) }
+                    img = li.composited(over: img)
                 }
 
                 for o in ins.overlays where t >= o.start && t < o.end {

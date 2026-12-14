@@ -140,10 +140,12 @@ struct Project: Codable, Identifiable, Equatable {
     var backgroundHex = "1C1C1E"
     /// النص المستخرج من الكلام (مصدر ملف الترجمة)
     var captions: [CaptionLine] = []
+    /// طبقات فوق المشهد الرئيسي
+    var layers: [LayerClip] = []
 
     init(name: String) { self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips, texts, audios, stickers, background, backgroundHex, captions }
+    enum CodingKeys: String, CodingKey { case id, name, created, modified, aspect, clips, texts, audios, stickers, background, backgroundHex, captions, layers }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -159,6 +161,7 @@ struct Project: Codable, Identifiable, Equatable {
         background = c.v(.background, BackgroundKind.black)
         backgroundHex = c.v(.backgroundHex, "1C1C1E")
         captions = c.v(.captions, [])
+        layers = c.v(.layers, [])
     }
 
     /// مواضع المقاطع مع الانتقالات: كل انتقال يُدخل بداية المقطع التالي داخل نهاية الحالي

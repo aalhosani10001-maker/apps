@@ -178,9 +178,57 @@ enum CompositionBuilder {
             layers.append(spec)
         }
 
+        // الطبقات: كل طبقة في مسار، والطبقات غير المتداخلة تتشارك المسار نفسه
+        var textSizes: [UUID: CGSize] = [:]
+        var layerSpecs: [LayerOverlay] = []
+        var layerParams: [AVMutableAudioMixInputParameters] = []
+        var lvTracks: [(track: AVMutableCompositionTrack, busy: Double)] = []
+        var laTracks: [(track: AVMutableCompositionTrack, busy: Double, params: AVMutableAudioMixInputParameters)] = []
+        let mainEnd = ps.last?.end ?? 0
+        for L in project.layers where L.start < mainEnd - 0.05 {
+            let url = mediaFolder.appendingPathComponent(L.fileName)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            guard let sv = try await asset.loadTracks(withMediaType: .video).first else { continue }
+            let (natural, pref) = try await sv.load(.naturalSize, .preferredTransform)
+            let len = min(L.duration, mainEnd - L.start)
+            guard len > 0.05 else { continue }
+            let vi: Int
+            if let f = lvTracks.firstIndex(where: { $0.busy <= L.start + 0.001 }) { vi = f } else {
+                let nt = try newTrack(.video)
+                lvTracks.append((nt, 0)); vi = lvTracks.count - 1
+            }
+            let range = CMTimeRange(start: cm(L.srcStart), duration: cm(len))
+            do { try lvTracks[vi].track.insertTimeRange(range, of: sv, at: cm(L.start)) } catch { continue }
+            lvTracks[vi].busy = L.start + len
+            let o = orientedSize(natural, pref)
+            let fit = min(render.width / o.width, render.height / o.height)
+            let fw = o.width * fit, fh = o.height * fit
+            let k = CGFloat(L.scale) * render.width / max(1, fw)
+            let tr = ciPlacement(natural: natural, pref: pref, render: render, fill: false, rotation: 0, flip: false)
+                .concatenating(CGAffineTransform(translationX: -render.width / 2, y: -render.height / 2))
+                .concatenating(CGAffineTransform(scaleX: k, y: k))
+                .concatenating(CGAffineTransform(translationX: CGFloat(L.x) * render.width, y: render.height - CGFloat(L.y) * render.height))
+            layerSpecs.append(LayerOverlay(trackID: lvTracks[vi].track.trackID, transform: tr, opacity: L.opacity,
+                                           start: L.start, end: L.start + len))
+            textSizes[L.id] = CGSize(width: CGFloat(L.scale), height: fh * k / render.height)
+            // صوت الطبقة
+            if !L.isPhoto, L.volume > 0.001, let sa = try? await asset.loadTracks(withMediaType: .audio).first {
+                let ai: Int
+                if let f = laTracks.firstIndex(where: { $0.busy <= L.start + 0.001 }) { ai = f } else {
+                    let t = try newTrack(.audio)
+                    laTracks.append((t, 0, AVMutableAudioMixInputParameters(track: t))); ai = laTracks.count - 1
+                }
+                if (try? laTracks[ai].track.insertTimeRange(range, of: sa, at: cm(L.start))) != nil {
+                    laTracks[ai].busy = L.start + len
+                    laTracks[ai].params.setVolume(L.volume, at: cm(L.start))
+                }
+            }
+        }
+        layerParams = laTracks.map(\.params)
+
         // النصوص
         var overlays: [OverlaySpec] = []
-        var textSizes: [UUID: CGSize] = [:]
         for t in project.texts {
             guard let img = textImages[t.id] else { continue }
             overlays.append(OverlaySpec(image: img, start: t.start, end: t.end,
@@ -212,7 +260,8 @@ enum CompositionBuilder {
             let e = CMTimeMinimum(end, total)
             guard CMTimeCompare(e, cursor) > 0 else { return }
             instrs.append(LaqtaInstruction(range: CMTimeRange(start: cursor, end: e), a: a, b: b, transition: kind,
-                                           overlays: overlays, background: project.background, bgColor: bgColor))
+                                           overlays: overlays, background: project.background, bgColor: bgColor,
+                                           layers: layerSpecs))
             cursor = e
         }
         for i in project.clips.indices {
@@ -263,7 +312,7 @@ enum CompositionBuilder {
         vc.instructions = instrs
 
         let mix = AVMutableAudioMix()
-        mix.inputParameters = aParams + musicParams
+        mix.inputParameters = aParams + layerParams + musicParams
         return BuiltComposition(asset: comp, videoComposition: vc, audioMix: mix, renderSize: render, textSizes: textSizes)
     }
 }

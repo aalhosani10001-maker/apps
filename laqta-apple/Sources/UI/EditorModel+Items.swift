@@ -49,7 +49,7 @@ extension EditorModel {
         guard itemOrigin == nil else { return }
         undoStack.append(project)
         redoStack.removeAll()
-        itemOrigin = (selectedText, nil, selectedSticker)
+        itemOrigin = (selectedText, nil, selectedSticker, selectedLayer)
     }
 
     func overlayDragged(to p: CGPoint) {
@@ -58,6 +58,8 @@ extension EditorModel {
         case .text(let id): updateText(id, rebuild: false) { $0.x = x; $0.y = y }
         case .sticker(let id):
             if let i = project.stickers.firstIndex(where: { $0.id == id }) { project.stickers[i].x = x; project.stickers[i].y = y }
+        case .layer(let id):
+            if let i = project.layers.firstIndex(where: { $0.id == id }) { project.layers[i].x = p.x; project.layers[i].y = p.y }
         default: break
         }
     }
@@ -154,14 +156,25 @@ extension EditorModel {
             redoStack.removeAll()
             pause()
             switch s {
-            case .text(let id): itemOrigin = (project.texts.first { $0.id == id }, nil, nil)
-            case .audio(let id): itemOrigin = (nil, project.audios.first { $0.id == id }, nil)
-            case .sticker(let id): itemOrigin = (nil, nil, project.stickers.first { $0.id == id })
+            case .text(let id): itemOrigin = (project.texts.first { $0.id == id }, nil, nil, nil)
+            case .audio(let id): itemOrigin = (nil, project.audios.first { $0.id == id }, nil, nil)
+            case .sticker(let id): itemOrigin = (nil, nil, project.stickers.first { $0.id == id }, nil)
+            case .layer(let id): itemOrigin = (nil, nil, nil, project.layers.first { $0.id == id })
             case .clip: return
             }
         }
-        let d = Double(dx / pps)
+        var d = Double(dx / pps)
         let total = project.duration
+        // التصاق بالمؤشر وحواف المقاطع (مثل المغناطيس)
+        if let o = itemOrigin {
+            let anchor: Double? = {
+                switch edge {
+                case .move, .leading: return o.text?.start ?? o.audio?.start ?? o.sticker?.start ?? o.layer?.start
+                case .trailing: return o.text?.end ?? o.audio?.end ?? o.sticker?.end ?? o.layer?.end
+                }
+            }()
+            if let a = anchor { d = snapped(a + d) - a }
+        }
         if let o = itemOrigin?.text, let i = project.texts.firstIndex(where: { $0.id == o.id }) {
             var t = o
             switch edge {
@@ -193,6 +206,18 @@ extension EditorModel {
             case .trailing: a.sourceEnd = max(o.sourceStart + 0.3, min(o.sourceDuration, o.sourceEnd + d))
             }
             project.audios[i] = a
+        } else if let o = itemOrigin?.layer, let i = project.layers.firstIndex(where: { $0.id == o.id }) {
+            var l = o
+            switch edge {
+            case .move: l.start = min(max(0, o.start + d), max(0, total - 0.3))
+            case .leading:
+                let lo = o.isPhoto ? -o.start : -o.srcStart
+                let dd = min(max(lo, d), o.duration - 0.2)
+                l.start = max(0, o.start + dd)
+                if o.isPhoto { l.srcEnd = o.srcEnd - dd } else { l.srcStart = o.srcStart + dd }
+            case .trailing: l.srcEnd = max(l.srcStart + 0.2, min(o.sourceDuration, o.srcEnd + d))
+            }
+            project.layers[i] = l
         }
     }
 

@@ -45,12 +45,10 @@ say -v Majed -o /tmp/speech.aiff "$SPEECH_TXT" 2>/dev/null || say -o /tmp/speech
 afconvert -f m4af -d aac /tmp/speech.aiff "$DATA/Documents/speech.m4a" 2>/dev/null
 cp "$DATA/Documents/speech.m4a" "$SHOTS/speech-input.m4a" 2>/dev/null
 shot 6e-captions -demoCaptions
-xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoVoice "$DATA/Documents/speech.m4a" -demoCaptions -demoCaptionsRun -speechModel openai_whisper-base
-for i in $(seq 1 50); do sleep 6; grep -qE "استخراج الكلام" "$DATA/Library/Application Support/Laqta/diag.log" 2>/dev/null && break; done; sleep 3
-xcrun simctl io "$UDID" screenshot "$SHOTS/6f-captions-done.png"; xcrun simctl terminate "$UDID" $BID
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoVoice "$DATA/Documents/speech.m4a" -demoExport -demoExportAudio -demoExportRun; sleep 20
 xcrun simctl io "$UDID" screenshot "$SHOTS/6g-export-audio.png"; xcrun simctl terminate "$UDID" $BID
 cp "$DATA/tmp/"*.m4a "$SHOTS/" 2>/dev/null
+shot 6h-layer -demoLayer
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

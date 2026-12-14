@@ -7,7 +7,7 @@ final class EditorModel: ObservableObject {
     @Published var project: Project
     @Published var currentTime: Double = 0
     @Published var isPlaying = false
-    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID), sticker(UUID) }
+    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID), sticker(UUID), layer(UUID) }
     @Published var sel: Selection?
     /// المقطع المحدد (اختصار)
     var selectedID: UUID? {
@@ -34,7 +34,7 @@ final class EditorModel: ObservableObject {
     let store: ProjectStore
     var undoStack: [Project] = []
     var redoStack: [Project] = []
-    var itemOrigin: (text: TextItem?, audio: AudioItem?, sticker: StickerItem?)?
+    var itemOrigin: (text: TextItem?, audio: AudioItem?, sticker: StickerItem?, layer: LayerClip?)?
     private var trimOrigin: Clip?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -212,6 +212,7 @@ final class EditorModel: ObservableObject {
         case .text(let id): if !project.texts.contains(where: { $0.id == id }) { sel = nil }
         case .audio(let id): if !project.audios.contains(where: { $0.id == id }) { sel = nil }
         case .sticker(let id): if !project.stickers.contains(where: { $0.id == id }) { sel = nil }
+        case .layer(let id): if !project.layers.contains(where: { $0.id == id }) { sel = nil }
         case .none: break
         }
     }
@@ -307,6 +308,18 @@ final class EditorModel: ObservableObject {
             leadTrim = (id, o)
         } else {
             c.end = max(min(o.sourceDuration, o.end + ds), o.start + minLen)
+        }
+        // التصاق الطرف بالمؤشر
+        if i < project.placements.count {
+            let st = project.placements[i].start
+            let tol = Double(10 / pps)
+            if leading {
+                let edge = st + (c.start - o.start) / o.speed
+                if abs(edge - currentTime) < tol { c.start = min(max(0, o.start + (currentTime - st) * o.speed), o.end - minLen) }
+            } else {
+                let edge = st + (c.end - c.start) / o.speed
+                if abs(edge - currentTime) < tol { c.end = max(min(o.sourceDuration, c.start + (currentTime - st) * o.speed), o.start + minLen) }
+            }
         }
         project.clips[i] = c
     }

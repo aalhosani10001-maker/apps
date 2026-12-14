@@ -38,8 +38,9 @@ struct TimelineView: View {
     private let clipTop: CGFloat = 32
     private let clipH: CGFloat = 58
     private let handleW: CGFloat = 14
-    private var textTop: CGFloat { clipTop + clipH + 8 }
     private let rowH: CGFloat = 22
+    private var layerTop: CGFloat { clipTop + clipH + 8 }
+    private var textTop: CGFloat { layerTop + rowH + 5 }
     private var stickerTop: CGFloat { textTop + rowH + 5 }
     private var audioTop: CGFloat { stickerTop + rowH + 5 }
 
@@ -66,6 +67,16 @@ struct TimelineView: View {
                     }
                     .onEnded { _ in pinchStart = nil }
             )
+            .background(ScrollWheelCatcher { dx, dy, cmd in
+                // عجلة الماوس أو لوحة اللمس: تنقّل بدون ضغط، ومع زر الأوامر تكبير وتصغير
+                if cmd {
+                    m.zoomTimeline(1 + max(-0.3, min(0.3, dy * 0.01)))
+                } else {
+                    let d = abs(dx) > abs(dy) ? dx : dy
+                    m.pause()
+                    m.scrub(to: min(max(0, m.currentTime - Double(d / m.pps)), m.project.duration))
+                }
+            })
             .task(id: tiles.map(\.key).joined(separator: ",")) { thumbs.request(tiles) }
         }
         .overlay(alignment: .bottomLeading) { zoomButtons }
@@ -232,6 +243,17 @@ struct TimelineView: View {
                 return .trim(sel.clip.id, leading)
             }
         }
+        // سحب طرف أي مقطع مباشرة (يحدده ويقصه بدون خطوة تحديد منفصلة)
+        if p.y >= clipTop - 4, p.y <= clipTop + clipH + 4 {
+            for b in boxes {
+                if p.x >= b.rect.minX - 2, p.x <= b.rect.minX + 12, b.rect.width > 30 {
+                    m.sel = .clip(b.clip.id); return .trim(b.clip.id, true)
+                }
+                if p.x <= b.rect.maxX + 2, p.x >= b.rect.maxX - 12, b.rect.width > 30 {
+                    m.sel = .clip(b.clip.id); return .trim(b.clip.id, false)
+                }
+            }
+        }
         if let it = items.first(where: { $0.sel == m.sel }) {
             let r = it.rect
             if CGRect(x: r.minX - 16, y: r.minY - 4, width: 22, height: r.height + 8).contains(p) { return .item(it.sel, .leading) }
@@ -271,6 +293,11 @@ struct TimelineView: View {
             out.append(ItemBox(sel: .sticker(s.id),
                                rect: CGRect(x: ox + CGFloat(s.start) * m.pps, y: stickerTop, width: max(6, CGFloat(s.duration) * m.pps), height: rowH),
                                title: "▣ ملصق", color: Color(red: 0.95, green: 0.55, blue: 0.15)))
+        }
+        for l in m.project.layers {
+            out.append(ItemBox(sel: .layer(l.id),
+                               rect: CGRect(x: ox + CGFloat(l.start) * m.pps, y: layerTop, width: max(6, CGFloat(l.duration) * m.pps), height: rowH),
+                               title: "▤ طبقة " + l.name, color: Color(red: 0.2, green: 0.45, blue: 0.95)))
         }
         for a in m.project.audios {
             out.append(ItemBox(sel: .audio(a.id),

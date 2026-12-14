@@ -115,6 +115,11 @@ struct RootView: View {
             p.audios.append(v)
         }
         p.clips = clips
+        if args.contains("-demoLayer"), let c = clips.first(where: { !$0.isPhoto }) {
+            var l = LayerClip(fileName: c.fileName, isPhoto: false, sourceDuration: c.sourceDuration, start: 0)
+            l.srcEnd = min(c.sourceDuration, 6); l.scale = 0.42; l.x = 0.7; l.y = 0.28; l.volume = 0
+            p.layers = [l]
+        }
         p.aspect = .portrait
         store.save(p)
         Diag.shared.log("تجربة: حُفظ \(p.clips.count) مقاطع، المخزن فيه \(store.project(p.id)?.clips.count ?? -1)")
