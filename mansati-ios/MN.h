@@ -212,6 +212,7 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 - (void)show:(MNTitle *)t;
 @end
 UICollectionViewFlowLayout *MNRowLayout(void);
+void MNRTLStart(UIScrollView *s);
 // حاوية تجعل اتجاه الواجهة من اليمين لليسار عبر خصائص الواجهة (مثل جوال لغته عربي)
 // بدل فرضه على كل عنصر، حتى لا تنقلب حروف قوائم النظام
 UIViewController *MNRTL(UIViewController *child);

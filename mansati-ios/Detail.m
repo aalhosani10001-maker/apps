@@ -220,7 +220,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 
     // التصنيفات: الضغط على تصنيف يعرض أعمالاً منه
     if (t.genres.count) {
-        UIScrollView *gs = [UIScrollView new]; gs.showsHorizontalScrollIndicator = NO;
+        UIScrollView *gs = [UIScrollView new]; gs.showsHorizontalScrollIndicator = NO; MNRTLStart(gs);
         UIStackView *gst = [UIStackView new]; gst.spacing = 8; gst.translatesAutoresizingMaskIntoConstraints = NO;
         [gs addSubview:gst];
         [NSLayoutConstraint activateConstraints:@[[gst.topAnchor constraintEqualToAnchor:gs.contentLayoutGuide.topAnchor], [gst.bottomAnchor constraintEqualToAnchor:gs.contentLayoutGuide.bottomAnchor],
@@ -273,7 +273,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     // المواسم والحلقات
     if (t.isShow && self.seasons.count) {
         [self.stack addArrangedSubview:[self padded:[self section:@"المواسم"]]];
-        UIScrollView *ss = [UIScrollView new]; ss.showsHorizontalScrollIndicator = NO;
+        UIScrollView *ss = [UIScrollView new]; ss.showsHorizontalScrollIndicator = NO; MNRTLStart(ss);
         UIStackView *sst = [UIStackView new]; sst.spacing = 8; sst.translatesAutoresizingMaskIntoConstraints = NO;
         [ss addSubview:sst];
         [NSLayoutConstraint activateConstraints:@[[sst.topAnchor constraintEqualToAnchor:ss.contentLayoutGuide.topAnchor], [sst.bottomAnchor constraintEqualToAnchor:ss.contentLayoutGuide.bottomAnchor],
@@ -407,7 +407,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 - (void)addCast {
     if (!self.cast.count) return;
     [self.stack addArrangedSubview:[self padded:[self section:@"الممثلون"]]];
-    UIScrollView *cs = [UIScrollView new]; cs.showsHorizontalScrollIndicator = NO;
+    UIScrollView *cs = [UIScrollView new]; cs.showsHorizontalScrollIndicator = NO; MNRTLStart(cs);
     UIStackView *row = [UIStackView new]; row.spacing = 14; row.alignment = UIStackViewAlignmentTop; row.translatesAutoresizingMaskIntoConstraints = NO;
     [cs addSubview:row];
     [NSLayoutConstraint activateConstraints:@[[row.topAnchor constraintEqualToAnchor:cs.contentLayoutGuide.topAnchor], [row.bottomAnchor constraintEqualToAnchor:cs.contentLayoutGuide.bottomAnchor],
@@ -445,7 +445,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     [cv.heightAnchor constraintEqualToConstant:118 * 1.5 + 44].active = YES;
     __weak typeof(self) ws = self;
     MNAttachLongPress(cv, ^NSArray *{ return ws.similar; }, ^UIViewController *{ return ws; });
-    [self.stack addArrangedSubview:cv];
+    [self.stack addArrangedSubview:cv]; MNRTLStart(cv);
 }
 - (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)s { return self.similar.count; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {

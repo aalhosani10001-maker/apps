@@ -59,3 +59,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Settings platform list was only my selected platforms since 3.0 (filter on types FLATRATE, TMDB packages have empty types) → removed filter; «كل المنصات» shows all AE providers again.
 - restore merge: platforms = union (current order first), no longer replaced by the backup's list.
 - add-once flag renamed mn_add362 so StarzPlay/Shahid/TOD are added again after his merge.
+
+## 3.7 (2026-12-14)
+- Horizontal rows started at the LEFT end (contentOffset 0) although the flow layout is flipped RTL, so the first items were hidden off the right edge. MNRTLStart(scroll) (Views.m, swizzled layoutSubviews for flagged scroll views) pins the start at the right edge, re-pins when content changes while the user is still at the start. Used on home/list rows, detail similar/genres/seasons/cast. Discover chips and platform bar already did this by hand.

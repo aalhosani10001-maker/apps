@@ -18,7 +18,7 @@
         _cv.backgroundColor = MNBg; _cv.showsHorizontalScrollIndicator = NO;
         _cv.dataSource = self; _cv.delegate = self;
         [_cv registerClass:MNPosterCell.class forCellWithReuseIdentifier:@"c"];
-        [self.contentView addSubview:_cv];
+        [self.contentView addSubview:_cv]; MNRTLStart(_cv);
         __weak typeof(self) ws = self;
         MNAttachLongPress(_cv, ^NSArray *{ return ws.items; }, ^UIViewController *{
             UIResponder *r = ws; while (r && ![r isKindOfClass:UIViewController.class]) r = r.nextResponder; return (UIViewController *)r; });
@@ -45,7 +45,7 @@
     self.spin.center = self.cv.center;
     self.note.frame = CGRectInset(self.cv.frame, 30, 40);
 }
-- (void)setItems:(NSArray<MNTitle *> *)items { _items = items; [self.cv reloadData]; [self.cv setContentOffset:CGPointZero]; }
+- (void)setItems:(NSArray<MNTitle *> *)items { _items = items; [self.cv reloadData]; MNRTLStart(self.cv); }
 - (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)s { return self.items.count; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {
     MNPosterCell *c = [cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip];

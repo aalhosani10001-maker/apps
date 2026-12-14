@@ -1,4 +1,34 @@
 #import "MN.h"
+#import <objc/runtime.h>
+
+// 3.7: الأشرطة الأفقية تبدأ من اليمين (العربي): أول عنصر عند الحافة اليمنى والسحب لليمين يكشف الباقي
+static char kMNRTL, kMNRTLW;
+void MNRTLStart(UIScrollView *s) {
+    if (!s) return;
+    objc_setAssociatedObject(s, &kMNRTL, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(s, &kMNRTLW, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [s setNeedsLayout];
+}
+@implementation UIScrollView (MNRTLStart)
++ (void)load {
+    Method a = class_getInstanceMethod(self, @selector(layoutSubviews)), b = class_getInstanceMethod(self, @selector(mn_layoutSubviews));
+    method_exchangeImplementations(a, b);
+}
+- (void)mn_layoutSubviews {
+    [self mn_layoutSubviews];
+    if (!objc_getAssociatedObject(self, &kMNRTL) || self.bounds.size.width < 1) return;
+    CGFloat maxX = MAX(0, self.contentSize.width + self.contentInset.left + self.contentInset.right - self.bounds.size.width) - self.contentInset.left;
+    NSNumber *last = objc_getAssociatedObject(self, &kMNRTLW);
+    if (last && fabs(last.doubleValue - self.contentSize.width) < 0.5) return;
+    // أول مرة، أو المستخدم ما زال عند البداية والمحتوى تغيّر: نثبّت على البداية (اليمين)
+    BOOL atStart = !last || fabs(self.contentOffset.x - [objc_getAssociatedObject(self, @selector(mn_layoutSubviews)) doubleValue]) < 2;
+    objc_setAssociatedObject(self, &kMNRTLW, @(self.contentSize.width), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (atStart && !self.isDragging && !self.isDecelerating) {
+        self.contentOffset = CGPointMake(maxX, self.contentOffset.y);
+        objc_setAssociatedObject(self, @selector(mn_layoutSubviews), @(maxX), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+@end
 
 #pragma mark - خلية الملصق
 
