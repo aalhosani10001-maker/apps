@@ -25,8 +25,11 @@ struct TimelineView: View {
     /// لمس أيقونة الانتقال بين مقطعين
     var onJunction: (Int) -> Void = { _ in }
     @StateObject private var thumbs = ThumbStore()
+    @StateObject private var waves = WaveStore()
+    @State private var moveDX: CGFloat = 0
+    @State private var tlWidth: CGFloat = 390
 
-    enum DragMode { case scrub(Double), trim(UUID, Bool), item(EditorModel.Selection, EditorModel.ItemEdge), marquee(CGPoint) }
+    enum DragMode { case scrub(Double), trim(UUID, Bool), item(EditorModel.Selection, EditorModel.ItemEdge), marquee(CGPoint), moveClip(UUID) }
     @State private var drag: DragMode?
     @State private var pinchStart: CGFloat?
     @State private var marquee: CGRect?
@@ -55,7 +58,8 @@ struct TimelineView: View {
             let joints = junctions(boxes: boxes)
             Canvas { ctx, size in
                 draw(ctx: ctx, size: size, boxes: boxes, tiles: tiles)
-                drawExtras(ctx: ctx, items: items, joints: joints)
+                drawExtras(ctx: ctx, items: items, joints: joints, width: size.width)
+                drawMoveGhost(ctx: ctx, boxes: boxes)
                 drawPlayhead(ctx: ctx, size: size)
                 if let r = marquee {
                     ctx.fill(Path(r), with: .color(Theme.accent.opacity(0.15)))
@@ -83,11 +87,52 @@ struct TimelineView: View {
                 }
             })
             .task(id: tiles.map(\.key).joined(separator: ",")) { thumbs.request(tiles) }
+            .task(id: waveFiles.joined(separator: ",")) { waves.request(waveFiles.map { m.mediaURL($0) }) }
+            .onAppear { tlWidth = width }
+            .onChange(of: width) { tlWidth = $0 }
         }
         .overlay(alignment: .bottomLeading) { zoomButtons }
     }
 
     // MARK: الحساب
+
+    /// ملفات الصوت التي نرسم موجتها
+    private var waveFiles: [String] {
+        var f = m.project.clips.filter { !$0.isPhoto }.map { $0.audioFile ?? $0.fileName }
+        f += m.project.audios.map(\.fileName)
+        return Array(Set(f)).sorted()
+    }
+
+    /// يرسم موجة الصوت داخل مستطيل: x ← زمن داخل الملف
+    private func drawWave(ctx: GraphicsContext, peaks: [Float], rect: CGRect, srcStart: Double, speed: Double, width: CGFloat) {
+        guard !peaks.isEmpty, rect.width > 2 else { return }
+        var path = Path()
+        let x0 = max(rect.minX, 0), x1 = min(rect.maxX, width)
+        guard x1 > x0 else { return }
+        var x = x0
+        while x < x1 {
+            let t = srcStart + Double((x - rect.minX) / m.pps) * speed
+            let i = Int(t * WaveformCache.rate)
+            if i >= 0, i < peaks.count {
+                let h = max(1, CGFloat(peaks[i]) * rect.height)
+                path.addRect(CGRect(x: x, y: rect.maxY - h, width: 1.4, height: h))
+            }
+            x += 2
+        }
+        ctx.fill(path, with: .color(.white.opacity(0.75)))
+    }
+
+    /// شبح المقطع أثناء سحبه لإعادة الترتيب + مكان الإفلات
+    private func drawMoveGhost(ctx: GraphicsContext, boxes: [Box]) {
+        guard case .moveClip(let id) = drag, abs(moveDX) > 3, let b = boxes.first(where: { $0.clip.id == id }) else { return }
+        let g = b.rect.offsetBy(dx: moveDX, dy: -5)
+        ctx.fill(Path(roundedRect: g, cornerRadius: 5), with: .color(.white.opacity(0.35)))
+        ctx.stroke(Path(roundedRect: g, cornerRadius: 5), with: .color(Theme.accent), lineWidth: 2)
+        let others = boxes.filter { $0.clip.id != id }
+        let k = others.filter { $0.rect.midX < g.midX }.count
+        let x = k == 0 ? (others.first?.rect.minX ?? g.minX) : others[k - 1].rect.maxX
+        ctx.fill(Path(CGRect(x: x - 1.5, y: clipTop - 4, width: 3, height: clipH + 8)), with: .color(Theme.accent))
+    }
 
     private func originX(_ width: CGFloat) -> CGFloat { width / 2 - CGFloat(m.currentTime) * m.pps }
 
@@ -134,6 +179,11 @@ struct TimelineView: View {
             for t in tiles where t.rect.intersects(b.rect) {
                 guard let img = thumbs.images[t.key] else { continue }
                 clipCtx.draw(Image(decorative: img, scale: 1), in: fillRect(image: img, into: t.rect))
+            }
+            if !b.clip.isPhoto, b.clip.volume > 0, let pk = waves.peaks[b.clip.audioFile ?? b.clip.fileName] {
+                let strip = CGRect(x: b.rect.minX, y: b.rect.maxY - 16, width: b.rect.width, height: 16)
+                clipCtx.fill(Path(strip), with: .color(.black.opacity(0.45)))
+                drawWave(ctx: clipCtx, peaks: pk, rect: strip.insetBy(dx: 0, dy: 1), srcStart: b.clip.start, speed: b.clip.speed, width: size.width)
             }
             var tags: [String] = []
             if abs(b.clip.speed - 1) > 0.001 { tags.append(String(format: "×%g", b.clip.speed)) }
@@ -226,6 +276,8 @@ struct TimelineView: View {
                     m.trimChanged(id: id, leading: leading, dx: v.translation.width)
                 case .item(let s, let edge):
                     m.itemDragChanged(s, edge: edge, dx: v.translation.width)
+                case .moveClip:
+                    moveDX = v.translation.width
                 case .marquee(let s):
                     marquee = CGRect(x: min(s.x, v.location.x), y: min(s.y, v.location.y),
                                      width: abs(v.location.x - s.x), height: abs(v.location.y - s.y))
@@ -236,6 +288,15 @@ struct TimelineView: View {
                 switch drag {
                 case .trim: m.trimEnded()
                 case .item: m.itemDragEnded()
+                case .moveClip(let id):
+                    if abs(v.translation.width) < 4, abs(v.translation.height) < 4 {
+                        tap(v.location, boxes: boxes, items: items, joints: joints)
+                    } else if let b = boxes.first(where: { $0.clip.id == id }) {
+                        let mid = b.rect.midX + v.translation.width
+                        let others = boxes.filter { $0.clip.id != id }
+                        m.moveClip(id, to: others.filter { $0.rect.midX < mid }.count)
+                    }
+                    moveDX = 0
                 case .marquee:
                     if let r = marquee, r.width > 6 || r.height > 6 {
                         // تحديد كل ما يلمسه المستطيل
@@ -263,6 +324,11 @@ struct TimelineView: View {
             where handleRect(sel.rect, leading: leading).insetBy(dx: -10, dy: -6).contains(p) {
                 return .trim(sel.clip.id, leading)
             }
+        }
+        // سحب المقطع المحدد من وسطه = تغيير ترتيبه
+        if let sel = boxes.first(where: { $0.clip.id == m.selectedID }), m.multi.isEmpty, sel.rect.contains(p),
+           p.x > sel.rect.minX + 12, p.x < sel.rect.maxX - 12 {
+            return .moveClip(sel.clip.id)
         }
         // سحب طرف أي مقطع مباشرة (يحدده ويقصه بدون خطوة تحديد منفصلة)
         if p.y >= clipTop - 4, p.y <= clipTop + clipH + 4 {
@@ -356,7 +422,7 @@ struct TimelineView: View {
         return out
     }
 
-    private func drawExtras(ctx: GraphicsContext, items: [ItemBox], joints: [(Int, CGRect)]) {
+    private func drawExtras(ctx: GraphicsContext, items: [ItemBox], joints: [(Int, CGRect)], width: CGFloat) {
         for (i, r) in joints {
             let kind = m.project.clips[i].transition.kind
             ctx.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(kind == .none ? .white.opacity(0.85) : Theme.accent))
@@ -369,6 +435,9 @@ struct TimelineView: View {
             ctx.fill(path, with: .color(it.color.opacity(0.85)))
             var c = ctx
             c.clip(to: path)
+            if case .audio(let aid) = it.sel, let a = m.project.audios.first(where: { $0.id == aid }), let pk = waves.peaks[a.fileName] {
+                drawWave(ctx: c, peaks: pk, rect: it.rect.insetBy(dx: 0, dy: 2), srcStart: a.sourceStart, speed: 1, width: width)
+            }
             c.draw(Text(it.title).font(.system(size: 10, weight: .semibold)).foregroundColor(.white),
                    at: CGPoint(x: it.rect.minX + 6, y: it.rect.midY), anchor: .leading)
             if m.multi.contains(it.sel) {
@@ -388,6 +457,9 @@ struct TimelineView: View {
         HStack(spacing: 14) {
             Button { m.pps = max(8, m.pps / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
             Button { m.pps = min(600, m.pps * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
+            Button { m.pps = min(600, max(8, tlWidth * 0.85 / CGFloat(max(1, m.project.duration)))) } label: {
+                Image(systemName: "arrow.left.and.right.square")
+            }
         }
         .buttonStyle(.plain)
         .font(.system(size: 14))

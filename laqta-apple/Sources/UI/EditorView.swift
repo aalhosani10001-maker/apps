@@ -321,6 +321,9 @@ struct EditorView: View {
         if !c.isPhoto, c.volume > 0 {
             ToolButton(icon: "waveform", title: "فصل الصوت") { m.extractClipAudio() }
         }
+        if !c.isPhoto {
+            ToolButton(icon: "snowflake", title: "تجميد الإطار") { m.freezeFrame() }
+        }
         ToolButton(icon: "plus.square.on.square", title: "تكرار") { m.duplicateSelected() }
         ToolButton(icon: "arrow.left", title: "نقل يساراً", enabled: i > 0) { m.moveSelected(-1) }
         ToolButton(icon: "arrow.right", title: "نقل يميناً", enabled: i < m.project.clips.count - 1) { m.moveSelected(1) }
@@ -355,6 +358,8 @@ struct EditorView: View {
             Button("") { m.scrub(to: 0) }.keyboardShortcut(.home, modifiers: [])
             Button("") { m.scrub(to: m.project.duration) }.keyboardShortcut(.end, modifiers: [])
             Button("") { m.selectAll() }.keyboardShortcut("a", modifiers: .command)
+            Button("") { m.jumpToCut(next: false) }.keyboardShortcut(.upArrow, modifiers: [])
+            Button("") { m.jumpToCut(next: true) }.keyboardShortcut(.downArrow, modifiers: [])
             Button("") { m.clearSelection() }.keyboardShortcut(.escape, modifiers: [])
             if m.selectedClip == nil, m.sel != nil || !m.multi.isEmpty {
                 Button("") { m.deleteSelection() }.keyboardShortcut(.delete, modifiers: [])

@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import ImageIO
 
 /// الحافظة الداخلية للنسخ واللصق بين أجزاء المشروع
 @MainActor
@@ -331,6 +333,81 @@ extension EditorModel {
             p.clips.insert(c, at: min(at, p.clips.count))
         }
         sel = .clip(c.id)
+    }
+
+    // MARK: إعادة ترتيب المقاطع بالسحب
+
+    func moveClip(_ id: UUID, to target: Int) {
+        guard let i = project.clips.firstIndex(where: { $0.id == id }) else { return }
+        var clips = project.clips
+        let c = clips.remove(at: i)
+        let t = min(max(0, target), clips.count)
+        guard t != i else { return }
+        clips.insert(c, at: t)
+        mutate { $0.clips = clips }
+        sel = .clip(id)
+        if t < project.placements.count { currentTime = project.placements[t].start; seekNow(currentTime) }
+    }
+
+    // MARK: تجميد الإطار
+
+    /// يقسم المقطع عند المؤشر ويضع صورة ثابتة من نفس اللحظة لمدة 3 ثوانٍ
+    func freezeFrame() {
+        guard let loc = project.locate(currentTime) else { return }
+        let i = loc.index
+        let c = project.clips[i]
+        guard !c.isPhoto else { errorText = "المقطع صورة ثابتة أصلاً"; return }
+        let src = c.start + loc.local * c.speed
+        pause()
+        busy = true
+        let url = mediaURL(c.fileName)
+        let pid = project.id
+        Task {
+            defer { busy = false }
+            do {
+                let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+                gen.appliesPreferredTrackTransform = true
+                gen.requestedTimeToleranceBefore = .zero
+                gen.requestedTimeToleranceAfter = .zero
+                let img = try await gen.image(at: CMTime(seconds: src, preferredTimescale: 600)).image
+                let png = FileManager.default.temporaryDirectory.appendingPathComponent("freeze-\(UUID().uuidString).png")
+                guard let dest = CGImageDestinationCreateWithURL(png as CFURL, "public.png" as CFString, 1, nil) else { return }
+                CGImageDestinationAddImage(dest, img, nil)
+                CGImageDestinationFinalize(dest)
+                var f = try await store.addPhoto(projectID: pid, from: png)
+                try? FileManager.default.removeItem(at: png)
+                f.end = min(3, f.sourceDuration)
+                f.color = c.color; f.fill = c.fill; f.zoom = c.zoom; f.offsetX = c.offsetX; f.offsetY = c.offsetY
+                f.flip = c.flip; f.rotation = c.rotation
+                guard let j = project.clips.firstIndex(where: { $0.id == c.id }) else { return }
+                let cur = project.clips[j]
+                if src > cur.start + 0.1, src < cur.end - 0.1 {
+                    var a = cur, b = cur.copyWithNewID()
+                    a.end = src; b.start = src
+                    mutate { p in p.clips[j] = a; p.clips.insert(f, at: j + 1); p.clips.insert(b, at: j + 2) }
+                } else {
+                    let at = src <= cur.start + 0.1 ? j : j + 1
+                    mutate { $0.clips.insert(f, at: at) }
+                }
+                sel = .clip(f.id)
+            } catch {
+                errorText = "تعذّر تجميد الإطار"
+                Diag.shared.log("تجميد الإطار: \(error)")
+            }
+        }
+    }
+
+    // MARK: القفز بين القصّات
+
+    /// ينتقل إلى القصّة التالية أو السابقة (حواف المقاطع والعناصر)
+    func jumpToCut(next: Bool) {
+        var pts = project.placements.flatMap { [$0.start, $0.end] }
+        pts += project.texts.flatMap { [$0.start, $0.end] } + project.audios.flatMap { [$0.start, $0.end] }
+        pts += project.layers.flatMap { [$0.start, $0.end] } + project.stickers.flatMap { [$0.start, $0.end] }
+        pts = pts.filter { $0 >= 0 && $0 <= project.duration }
+        let t = currentTime
+        let target = next ? pts.filter { $0 > t + 0.02 }.min() : pts.filter { $0 < t - 0.02 }.max()
+        if let target { pause(); scrub(to: target) }
     }
 
     // MARK: التنقل الدقيق
