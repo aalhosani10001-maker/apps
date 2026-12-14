@@ -231,7 +231,15 @@ struct EditorView: View {
     private var toolbar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                if let c = m.selectedClip {
+                if !m.multi.isEmpty {
+                    Text("\(m.multi.count) محدد").font(.footnote.bold()).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 10)
+                    ToolButton(icon: "doc.on.doc", title: "نسخ") { m.copySelection() }
+                    if m.canPaste { ToolButton(icon: "doc.on.clipboard", title: "لصق") { m.paste() } }
+                    ToolButton(icon: "checklist", title: "تحديد الكل") { m.selectAll() }
+                    ToolButton(icon: "trash", title: "حذف المحدد", tint: .red) { m.deleteMulti() }
+                    ToolButton(icon: "xmark", title: "إلغاء التحديد") { m.clearSelection() }
+                } else if let c = m.selectedClip {
                     clipTools(c)
                 } else if let t = m.selectedText {
                     ToolButton(icon: "textformat", title: "تعديل النص") { sheet = .text(t.id) }
@@ -281,6 +289,10 @@ struct EditorView: View {
                     ToolButton(icon: "arrow.right.to.line", title: "حذف اليمين", enabled: !m.project.clips.isEmpty) { m.trimToPlayhead(left: false) }
                     ToolButton(icon: "rectangle.on.rectangle", title: "طبقة", enabled: !m.project.clips.isEmpty) { m.pause(); showLayerChoice = true }
                     if m.canPaste { ToolButton(icon: "doc.on.clipboard", title: "لصق") { m.paste() } }
+                    ToolButton(icon: m.multiMode ? "checkmark.circle.fill" : "checkmark.circle", title: m.multiMode ? "إنهاء التحديد" : "تحديد عدة",
+                               tint: m.multiMode ? Theme.accent : .white, enabled: !m.project.clips.isEmpty) {
+                        if m.multiMode { m.clearSelection() } else { m.multiMode = true }
+                    }
                     ToolButton(icon: "aspectratio", title: "المقاس والخلفية") { sheet = .aspect }
                 }
             }
@@ -342,7 +354,9 @@ struct EditorView: View {
             Button("") { m.zoomTimeline(1 / 1.4) }.keyboardShortcut("-", modifiers: .command)
             Button("") { m.scrub(to: 0) }.keyboardShortcut(.home, modifiers: [])
             Button("") { m.scrub(to: m.project.duration) }.keyboardShortcut(.end, modifiers: [])
-            if m.selectedClip == nil, m.sel != nil {
+            Button("") { m.selectAll() }.keyboardShortcut("a", modifiers: .command)
+            Button("") { m.clearSelection() }.keyboardShortcut(.escape, modifiers: [])
+            if m.selectedClip == nil, m.sel != nil || !m.multi.isEmpty {
                 Button("") { m.deleteSelection() }.keyboardShortcut(.delete, modifiers: [])
             }
         }
@@ -424,6 +438,9 @@ struct EditorView: View {
     /// أوامر التجربة للقطات المحاكي فقط
     private func demoHooks() {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demoMulti") {
+            Task { try? await Task.sleep(nanoseconds: 1_200_000_000); m.scrub(to: 1.5); m.selectAll() }
+        }
         if args.contains("-demoLayer"), let l = m.project.layers.first {
             Task { try? await Task.sleep(nanoseconds: 1_200_000_000); m.scrub(to: 1.5); m.sel = .layer(l.id) }
         }

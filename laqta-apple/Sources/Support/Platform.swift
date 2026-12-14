@@ -9,6 +9,15 @@ import AppKit
 #endif
 
 enum Platform {
+    /// زر الأوامر مضغوط الآن (الماك) لإضافة عناصر إلى التحديد
+    static var commandHeld: Bool {
+        #if os(macOS)
+        return NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.shift)
+        #else
+        return false
+        #endif
+    }
+
     static func keepAwake(_ on: Bool) {
         #if os(iOS)
         DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }

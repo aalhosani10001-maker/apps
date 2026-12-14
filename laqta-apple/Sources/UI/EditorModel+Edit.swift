@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 enum EditClipboard {
     enum Item { case clip(Clip), text(TextItem), sticker(StickerItem), audio(AudioItem), layer(LayerClip) }
-    static var item: Item?
+    static var items: [Item] = []
     static var projectID: UUID?
 }
 
@@ -107,6 +107,7 @@ extension EditorModel {
     // MARK: الحذف الشامل
 
     func deleteSelection() {
+        if !multi.isEmpty { deleteMulti(); return }
         switch sel {
         case .clip: deleteSelected()
         case .text: deleteSelectedText()
@@ -119,48 +120,126 @@ extension EditorModel {
 
     // MARK: النسخ واللصق
 
-    var canPaste: Bool { EditClipboard.item != nil && EditClipboard.projectID == project.id }
+    var canPaste: Bool { !EditClipboard.items.isEmpty && EditClipboard.projectID == project.id }
 
-    func copySelection() {
-        switch sel {
-        case .clip: if let c = selectedClip { EditClipboard.item = .clip(c) }
-        case .text: if let t = selectedText { EditClipboard.item = .text(t) }
-        case .sticker: if let s = selectedSticker { EditClipboard.item = .sticker(s) }
-        case .audio: if let a = selectedAudio { EditClipboard.item = .audio(a) }
-        case .layer: if let l = selectedLayer { EditClipboard.item = .layer(l) }
-        case .none: return
+    private func clipboardItem(_ s: Selection) -> EditClipboard.Item? {
+        switch s {
+        case .clip(let id): return project.clips.first { $0.id == id }.map { .clip($0) }
+        case .text(let id): return project.texts.first { $0.id == id }.map { .text($0) }
+        case .sticker(let id): return project.stickers.first { $0.id == id }.map { .sticker($0) }
+        case .audio(let id): return project.audios.first { $0.id == id }.map { .audio($0) }
+        case .layer(let id): return project.layers.first { $0.id == id }.map { .layer($0) }
         }
+    }
+
+    /// ينسخ العنصر المحدد أو كل العناصر المحددة معاً
+    func copySelection() {
+        var sels: [Selection] = Array(multi)
+        if sels.isEmpty, let s = sel { sels = [s] }
+        // المقاطع بترتيبها في الفيديو
+        let order = Dictionary(uniqueKeysWithValues: project.clips.enumerated().map { ($0.element.id, $0.offset) })
+        sels.sort { a, b in
+            if case .clip(let x) = a, case .clip(let y) = b { return (order[x] ?? 0) < (order[y] ?? 0) }
+            return false
+        }
+        let items = sels.compactMap { clipboardItem($0) }
+        guard !items.isEmpty else { return }
+        EditClipboard.items = items
         EditClipboard.projectID = project.id
         objectWillChange.send()
     }
 
-    /// يلصق عند المؤشر (والمقطع بعد المقطع الذي تحت المؤشر)
+    /// يلصق عند المؤشر: المقاطع بعد المقطع الذي تحت المؤشر، والعناصر الأخرى بنفس المسافات بينها
     func paste() {
-        guard canPaste, let item = EditClipboard.item else { return }
+        guard canPaste else { return }
         let t = currentTime
-        switch item {
-        case .clip(let c):
-            let copy = c.copyWithNewID()
-            let at = project.locate(t).map { $0.index + 1 } ?? project.clips.count
-            mutate { $0.clips.insert(copy, at: min(at, $0.clips.count)) }
-            sel = .clip(copy.id)
-        case .text(var x):
-            x.id = UUID(); x.start = t; x.caption = false
-            mutate { $0.texts.append(x) }
-            sel = .text(x.id)
-        case .sticker(var x):
-            x.id = UUID(); x.start = t
-            mutate { $0.stickers.append(x) }
-            sel = .sticker(x.id)
-        case .audio(var x):
-            x.id = UUID(); x.start = t
-            mutate { $0.audios.append(x) }
-            sel = .audio(x.id)
-        case .layer(var x):
-            x.id = UUID(); x.start = t
-            mutate { $0.layers.append(x) }
-            sel = .layer(x.id)
+        let items = EditClipboard.items
+        let base = items.compactMap { item -> Double? in
+            switch item {
+            case .clip: return nil
+            case .text(let x): return x.start
+            case .sticker(let x): return x.start
+            case .audio(let x): return x.start
+            case .layer(let x): return x.start
+            }
+        }.min() ?? 0
+        var newSel: [Selection] = []
+        mutate { p in
+            var at = p.locate(t).map { $0.index + 1 } ?? p.clips.count
+            for item in items {
+                switch item {
+                case .clip(let c):
+                    let copy = c.copyWithNewID()
+                    p.clips.insert(copy, at: min(at, p.clips.count)); at += 1
+                    newSel.append(.clip(copy.id))
+                case .text(var x):
+                    x.id = UUID(); x.start = t + x.start - base; x.caption = false
+                    p.texts.append(x); newSel.append(.text(x.id))
+                case .sticker(var x):
+                    x.id = UUID(); x.start = t + x.start - base
+                    p.stickers.append(x); newSel.append(.sticker(x.id))
+                case .audio(var x):
+                    x.id = UUID(); x.start = t + x.start - base
+                    p.audios.append(x); newSel.append(.audio(x.id))
+                case .layer(var x):
+                    x.id = UUID(); x.start = t + x.start - base
+                    p.layers.append(x); newSel.append(.layer(x.id))
+                }
+            }
         }
+        if newSel.count == 1 { multi = []; sel = newSel[0] } else { sel = nil; multi = Set(newSel) }
+    }
+
+    // MARK: التحديد المتعدد
+
+    /// يضيف العنصر إلى التحديد أو يزيله منه
+    func toggleInMulti(_ s: Selection) {
+        if multi.isEmpty, let cur = sel, cur != s { multi.insert(cur) }
+        if multi.contains(s) { multi.remove(s) } else { multi.insert(s) }
+        normalizeMulti()
+    }
+
+    func setMulti(_ items: [Selection], adding: Bool) {
+        var set = adding ? multi : []
+        if adding, let cur = sel { set.insert(cur) }
+        set.formUnion(items)
+        multi = set
+        normalizeMulti()
+    }
+
+    /// عنصر واحد = تحديد عادي، أكثر = تحديد متعدد
+    private func normalizeMulti() {
+        if multi.count == 1, let only = multi.first { multi = []; sel = only }
+        else if multi.count > 1 { sel = nil }
+        else { sel = nil }
+    }
+
+    func selectAll() {
+        var all: [Selection] = project.clips.map { .clip($0.id) }
+        all += project.layers.map { .layer($0.id) }
+        all += project.texts.map { .text($0.id) }
+        all += project.stickers.map { .sticker($0.id) }
+        all += project.audios.map { .audio($0.id) }
+        multi = Set(all)
+        normalizeMulti()
+    }
+
+    func clearSelection() { multi = []; sel = nil; multiMode = false }
+
+    func deleteMulti() {
+        let s = multi
+        guard !s.isEmpty else { return }
+        mutate { p in
+            p.clips.removeAll { s.contains(.clip($0.id)) }
+            p.texts.removeAll { s.contains(.text($0.id)) }
+            p.stickers.removeAll { s.contains(.sticker($0.id)) }
+            p.audios.removeAll { s.contains(.audio($0.id)) }
+            p.layers.removeAll { s.contains(.layer($0.id)) }
+        }
+        multi = []
+        sel = nil
+        currentTime = min(currentTime, project.duration)
+        seekNow(currentTime)
     }
 
     /// تكرار العنصر المحدد مباشرة بعده

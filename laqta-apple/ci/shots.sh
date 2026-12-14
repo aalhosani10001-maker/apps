@@ -49,6 +49,7 @@ xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoVoice "$DATA/Documents/spe
 xcrun simctl io "$UDID" screenshot "$SHOTS/6g-export-audio.png"; xcrun simctl terminate "$UDID" $BID
 cp "$DATA/tmp/"*.m4a "$SHOTS/" 2>/dev/null
 shot 6h-layer -demoLayer
+shot 6i-multi -demoLayer -demoMulti
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

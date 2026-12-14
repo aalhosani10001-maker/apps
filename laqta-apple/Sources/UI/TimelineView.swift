@@ -26,9 +26,10 @@ struct TimelineView: View {
     var onJunction: (Int) -> Void = { _ in }
     @StateObject private var thumbs = ThumbStore()
 
-    enum DragMode { case scrub(Double), trim(UUID, Bool), item(EditorModel.Selection, EditorModel.ItemEdge) }
+    enum DragMode { case scrub(Double), trim(UUID, Bool), item(EditorModel.Selection, EditorModel.ItemEdge), marquee(CGPoint) }
     @State private var drag: DragMode?
     @State private var pinchStart: CGFloat?
+    @State private var marquee: CGRect?
 
     struct Tile { let key: String; let url: URL; let time: Double; let rect: CGRect }
     struct Box { let clip: Clip; let rect: CGRect }
@@ -56,6 +57,10 @@ struct TimelineView: View {
                 draw(ctx: ctx, size: size, boxes: boxes, tiles: tiles)
                 drawExtras(ctx: ctx, items: items, joints: joints)
                 drawPlayhead(ctx: ctx, size: size)
+                if let r = marquee {
+                    ctx.fill(Path(r), with: .color(Theme.accent.opacity(0.15)))
+                    ctx.stroke(Path(r), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                }
             }
             .contentShape(Rectangle())
             .gesture(dragGesture(boxes: boxes, items: items, joints: joints))
@@ -145,7 +150,10 @@ struct TimelineView: View {
                              at: CGPoint(x: b.rect.minX + 5, y: b.rect.maxY - 4), anchor: .bottomLeading)
             }
             let selected = m.selectedID == b.clip.id
-            ctx.stroke(shape, with: .color(selected ? .white : .black.opacity(0.6)), lineWidth: selected ? 2 : 1)
+            let inMulti = m.multi.contains(.clip(b.clip.id))
+            if inMulti { ctx.fill(shape, with: .color(Theme.accent.opacity(0.22))) }
+            ctx.stroke(shape, with: .color(selected || inMulti ? (inMulti ? Theme.accent : .white) : .black.opacity(0.6)),
+                       lineWidth: selected || inMulti ? 2.5 : 1)
             if selected {
                 for leading in [true, false] {
                     let r = handleRect(b.rect, leading: leading)
@@ -218,6 +226,9 @@ struct TimelineView: View {
                     m.trimChanged(id: id, leading: leading, dx: v.translation.width)
                 case .item(let s, let edge):
                     m.itemDragChanged(s, edge: edge, dx: v.translation.width)
+                case .marquee(let s):
+                    marquee = CGRect(x: min(s.x, v.location.x), y: min(s.y, v.location.y),
+                                     width: abs(v.location.x - s.x), height: abs(v.location.y - s.y))
                 case .none: break
                 }
             }
@@ -225,6 +236,16 @@ struct TimelineView: View {
                 switch drag {
                 case .trim: m.trimEnded()
                 case .item: m.itemDragEnded()
+                case .marquee:
+                    if let r = marquee, r.width > 6 || r.height > 6 {
+                        // تحديد كل ما يلمسه المستطيل
+                        var picked: [EditorModel.Selection] = boxes.filter { $0.rect.intersects(r) }.map { .clip($0.clip.id) }
+                        picked += items.filter { $0.rect.intersects(r) }.map(\.sel)
+                        m.setMulti(picked, adding: Platform.commandHeld)
+                    } else {
+                        tap(v.location, boxes: boxes, items: items, joints: joints)
+                    }
+                    marquee = nil
                 case .scrub:
                     // لمسة بدون سحب = تحديد عنصر أو فتح انتقال
                     if abs(v.translation.width) < 4, abs(v.translation.height) < 4 {
@@ -260,6 +281,17 @@ struct TimelineView: View {
             if CGRect(x: r.maxX - 6, y: r.minY - 4, width: 22, height: r.height + 8).contains(p) { return .item(it.sel, .trailing) }
             if r.contains(p) { return .item(it.sel, .move) }
         }
+        // سحب في مكان فارغ = مستطيل تحديد (على الماك دائماً، وعلى الجوال في وضع التحديد)
+        #if os(macOS)
+        let canMarquee = true
+        #else
+        let canMarquee = m.multiMode
+        #endif
+        if canMarquee, p.y > rulerH,
+           !boxes.contains(where: { $0.rect.contains(p) }), !items.contains(where: { $0.rect.contains(p) }) {
+            return .marquee(p)
+        }
+        if m.multiMode, p.y > rulerH { return .marquee(p) }
         return .scrub(m.currentTime)
     }
 
@@ -268,13 +300,19 @@ struct TimelineView: View {
             onJunction(j.0)
             return
         }
+        let adding = Platform.commandHeld || m.multiMode
         if let it = items.first(where: { $0.rect.contains(p) }) {
+            if adding { m.toggleInMulti(it.sel); return }
+            m.multi = []
             m.sel = m.sel == it.sel ? nil : it.sel
             return
         }
         if let hit = boxes.last(where: { $0.rect.contains(p) }) {
+            if adding { m.toggleInMulti(.clip(hit.clip.id)); return }
+            m.multi = []
             m.selectedID = m.selectedID == hit.clip.id ? nil : hit.clip.id
-        } else {
+        } else if !adding {
+            m.multi = []
             m.sel = nil
         }
     }
@@ -333,6 +371,9 @@ struct TimelineView: View {
             c.clip(to: path)
             c.draw(Text(it.title).font(.system(size: 10, weight: .semibold)).foregroundColor(.white),
                    at: CGPoint(x: it.rect.minX + 6, y: it.rect.midY), anchor: .leading)
+            if m.multi.contains(it.sel) {
+                ctx.stroke(path, with: .color(Theme.accent), lineWidth: 2.5)
+            }
             if it.sel == m.sel {
                 ctx.stroke(path, with: .color(.white), lineWidth: 2)
                 for r in [CGRect(x: it.rect.minX - 8, y: it.rect.minY, width: 8, height: it.rect.height),

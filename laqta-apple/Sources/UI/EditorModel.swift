@@ -7,7 +7,10 @@ final class EditorModel: ObservableObject {
     @Published var project: Project
     @Published var currentTime: Double = 0
     @Published var isPlaying = false
-    enum Selection: Equatable { case clip(UUID), text(UUID), audio(UUID), sticker(UUID), layer(UUID) }
+    enum Selection: Hashable { case clip(UUID), text(UUID), audio(UUID), sticker(UUID), layer(UUID) }
+    /// تحديد عدة عناصر معاً (زر الأوامر أو السحب بالماوس أو وضع التحديد)
+    @Published var multi: Set<Selection> = []
+    @Published var multiMode = false
     @Published var sel: Selection?
     /// المقطع المحدد (اختصار)
     var selectedID: UUID? {
