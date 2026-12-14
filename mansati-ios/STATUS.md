@@ -62,3 +62,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 3.7 (2026-12-14)
 - Horizontal rows started at the LEFT end (contentOffset 0) although the flow layout is flipped RTL, so the first items were hidden off the right edge. MNRTLStart(scroll) (Views.m, swizzled layoutSubviews for flagged scroll views) pins the start at the right edge, re-pins when content changes while the user is still at the start. Used on home/list rows, detail similar/genres/seasons/cast. Discover chips and platform bar already did this by hand.
+
+## 3.8 (2026-12-14)
+- «مسلسلاتي» order (home + My list): shows with unwatched aired episodes sorted by last activity (last episode marked first = right edge), then next-episode-within-14-days by countdown. Fresh-new no longer jumps ahead (badge still shows).

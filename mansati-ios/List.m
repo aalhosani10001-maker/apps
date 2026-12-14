@@ -599,14 +599,14 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
             BOOL fresh = freshest <= kFresh || [st hasNew:t.jwid] || finished;
             c.badge = fresh ? (finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen)) : nil;
             c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
-            // الجديد أولاً (الأحدث نزولاً)، ثم ما توقفت فيه (آخر ما شاهدته أولاً)
-            [mine addObject:fresh ? @[@0, @(freshest), c] : @[@1, @(-[st activity:t.jwid]), c]];
+            // 3.8: آخر ما شاهدته أولاً (يمين الشريط) — أي حلقة تعلّم عليها تنقل المسلسل للبداية
+            [mine addObject:@[@0, @(-[st activity:t.jwid]), c]];
             return;
         }
         if (hasUp) {
             c.badge = MNCountdown(ud); c.badgeSoon = YES;
             c.note = [up[@"n"] integerValue] == 1 ? [@"موسم جديد · " stringByAppendingString:shortCode(up)] : [shortCode(up) stringByAppendingString:finaleNote(st, t.jwid, up)];
-            if (ud <= kNear) [mine addObject:@[@2, @(ud), c]];
+            if (ud <= kNear) [mine addObject:@[@1, @(ud), c]];   // بعدها: الحلقات القادمة، الأقرب أولاً
             else if (ud <= 730) [soon addObject:@[@(ud), c]];
             return;
         }
