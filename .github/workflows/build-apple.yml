@@ -49,7 +49,16 @@ jobs:
           xcodebuild -version | head -1 | tee dist-xcode.txt
 
       - name: Tools
-        run: brew install xcodegen > /dev/null 2>&1 || true
+        run: |
+          for i in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null 2>&1 && break; sleep 15; done
+          if ! command -v xcodegen >/dev/null; then
+            curl -sL -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+            unzip -q -o /tmp/xg.zip -d /tmp/xg
+            sudo mkdir -p /usr/local/bin /usr/local/share
+            sudo cp /tmp/xg/xcodegen/bin/xcodegen /usr/local/bin/
+            sudo cp -R /tmp/xg/xcodegen/share/xcodegen /usr/local/share/ 2>/dev/null || true
+          fi
+          xcodegen --version
 
       - name: Build
         run: |
