@@ -13,11 +13,25 @@ print(c[-1] if c else '')")
 [ -n "$UDID" ] || { echo "لا يوجد محاكي"; exit 1; }
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Khatwati.app
-shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@"; sleep 8; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png"; xcrun simctl terminate "$UDID" $BID; }
-shot 1-gallery -gallery
+# ينتظر حتى ترسم الشاشة، ويأخذ عينة من العملية إن تأخرت
+shot() {
+  local n=$1; shift
+  xcrun simctl launch "$UDID" $BID "$@"; sleep 15
+  xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png"
+  local P=$(pgrep -f "Khatwati.app/Khatwati" | head -1)
+  echo "$n pid=$P" >> "$SHOTS/state.txt"
+  if [ "$n" = 1-home ]; then
+    [ -n "$P" ] && sample "$P" 2 -file "$SHOTS/sample.txt" > /dev/null 2>&1
+    sleep 20; xcrun simctl io "$UDID" screenshot "$SHOTS/1-home-later.png"
+  fi
+  xcrun simctl terminate "$UDID" $BID; sleep 2
+}
+sleep 20
+shot 0-gallery -gallery
+shot 1-home -demo
 shot 2-gallery-bottom -gallery -bottom
-shot 3-home -demo
+shot 3-real
 xcrun simctl ui "$UDID" appearance dark
-shot 4-gallery-dark -gallery
 shot 5-home-dark -demo
+cp ~/Library/Logs/DiagnosticReports/Khatwati* "$SHOTS/" 2>/dev/null
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

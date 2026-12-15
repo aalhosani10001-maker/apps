@@ -55,14 +55,15 @@ struct StepsView: View {
             Spacer(minLength: 4)
             bar(8)
             Spacer(minLength: 8)
-            HStack(alignment: .top, spacing: 4) {
-                ForEach(metrics) { m in
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(metrics.enumerated()), id: \.element.id) { i, m in
+                    if i > 0 { Spacer(minLength: 6) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(m.value).font(.system(size: 16, weight: .semibold)).minimumScaleFactor(0.7)
-                        Text(m.unit).font(.system(size: 12)).foregroundStyle(Color.soft).minimumScaleFactor(0.8)
+                        Text(m.value).font(.system(size: 16, weight: .semibold))
+                        Text(m.unit).font(.system(size: 12)).foregroundStyle(Color.soft)
                     }
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumScaleFactor(0.8)
                 }
             }
         }

@@ -63,7 +63,7 @@ struct HomeView: View {
         .task(id: phase) {
             guard phase == .active else { return }
             await refresh()
-            WidgetCenter.shared.reloadAllTimelines()
+            reloadWidgets()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 if Task.isCancelled { return }
@@ -71,8 +71,13 @@ struct HomeView: View {
             }
         }
         .onChange(of: phase) { _, p in
-            if p == .background { WidgetCenter.shared.reloadAllTimelines() }
+            if p == .background { reloadWidgets() }
         }
+    }
+
+    /// خارج الخيط الرئيسي: قد ينتظر خدمة الودجت في النظام
+    private func reloadWidgets() {
+        Task.detached(priority: .utility) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     private func refresh() async {
