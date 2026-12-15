@@ -65,3 +65,11 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 3.8 (2026-12-14)
 - «مسلسلاتي» order (home + My list): shows with unwatched aired episodes sorted by last activity (last episode marked first = right edge), then next-episode-within-14-days by countdown. Fresh-new no longer jumps ahead (badge still shows).
+
+## 3.9 (2026-12-16) — widget
+- Widget source: public WEB repo mansati-widget/ (SwiftUI + WidgetKit + AppIntents, iOS 17), built by WEB/.github/workflows/mansati-widget.yml on GitHub macOS (dispatch input os; arm64 queue was full, macos-13 retired — macos-14/15-intel/26 work) → branch widget-build (MansatiWidget.appex.zip, build.log, errors.txt).
+- Vendored here: mansati-ios/Widget/MansatiWidget.appex; post-build.sh copies it into PlugIns and ldid-signs with widget-entitlements.plist; main app signed with entitlements.plist (app group group.com.abdelaziz.mansati).
+- Widget.m: MNWidgetSave writes <group>/widget.json {mine:[id,title,poster,badge,note,soon,unseen:[{id,code}]], soon:[...]} on MNListChanged (1.5s debounce), launch, active, background. MNWidgetApplyPending applies <group>/pending.json [{ep,show}] written by the widget's MarkSeen intent.
+- Deep link mansati://open?id=<jwid> (CFBundleURLTypes) → My list tab + detail.
+- Widget refresh: intent reload is immediate; app-side changes reach the widget on its 15-min timeline (WidgetCenter not callable from ObjC).
+- Sizes: small = first «مسلسلاتي» item + «شاهدت» button; medium = 4 posters with ✓ buttons; large = 4 posters + «قريباً» list.

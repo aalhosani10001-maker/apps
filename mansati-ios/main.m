@@ -88,6 +88,7 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
     [MNRatings refreshIfNeeded];   // تقييمات آي إم دي بي الرسمية
     [MNStore.shared repairFutureSeen];
     NSSetUncaughtExceptionHandler(&crashHandler);
+    MNWidgetStart();
     NSString *crash = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_crash"];
     if (crash) {
         [NSUserDefaults.standardUserDefaults removeObjectForKey:@"mn_crash"];
@@ -120,13 +121,34 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (![MNMigrate needed]) [MNAPI.shared checkUpdates:nil]; });
     }
     app.applicationIconBadgeNumber = 0;
+    MNWidgetApplyPending(); MNWidgetSave();
 }
-- (void)applicationDidEnterBackground:(UIApplication *)app { [self schedule]; [MNStore.shared backupNow]; }
+- (void)applicationDidEnterBackground:(UIApplication *)app { [self schedule]; [MNStore.shared backupNow]; MNWidgetSave(); }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c willPresentNotification:(UNNotification *)n withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done {
     if (@available(iOS 14.0, *)) done(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound);
     else done(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
 }
+// 3.9: الضغط على مسلسل في الودجت يفتح صفحته
+- (BOOL)application:(UIApplication *)app openURL:(NSURL *)url options:(NSDictionary *)o {
+    if (![url.scheme isEqualToString:@"mansati"]) return NO;
+    NSString *jwid = nil;
+    for (NSURLQueryItem *q in [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].queryItems) if ([q.name isEqualToString:@"id"]) jwid = q.value;
+    MNWidgetApplyPending();
+    MNTabs *tabs = (MNTabs *)[(id)self.window.rootViewController childViewControllers].firstObject;
+    if (![tabs isKindOfClass:MNTabs.class]) return YES;
+    tabs.selectedIndex = 2;
+    UINavigationController *n = tabs.viewControllers[2];
+    [n popToRootViewControllerAnimated:NO];
+    if (jwid.length) {
+        MNTitle *t = nil;
+        for (MNTitle *x in [[MNStore.shared list:NO] arrayByAddingObjectsFromArray:[MNStore.shared list:YES]]) if ([x.jwid isEqualToString:jwid]) { t = x; break; }
+        if (!t) { t = [MNTitle new]; t.jwid = jwid; t.kind = [jwid hasPrefix:@"s:"] ? @"SHOW" : @"MOVIE"; }
+        [n pushViewController:[[MNDetailVC alloc] initWithTitle:t] animated:NO];
+    }
+    return YES;
+}
+
 // الضغط على التنبيه يفتح صفحة العمل
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))done {
     NSString *jwid = r.notification.request.content.userInfo[@"jwid"];
