@@ -50,6 +50,10 @@ xcrun simctl io "$UDID" screenshot "$SHOTS/6g-export-audio.png"; xcrun simctl te
 cp "$DATA/tmp/"*.m4a "$SHOTS/" 2>/dev/null
 shot 6h-layer -demoLayer
 shot 6i-multi -demoLayer -demoMulti
+cp "$SAMPLE" "$DATA/Documents/compress-src.mp4" 2>/dev/null
+xcrun simctl launch "$UDID" $BID -demoCompress -demoCompressFile "$DATA/Documents/compress-src.mp4" -demoCompressRun; sleep 25
+xcrun simctl io "$UDID" screenshot "$SHOTS/6j-compress.png"; xcrun simctl terminate "$UDID" $BID
+ls -la "$DATA/Documents/" > "$SHOTS/compress-ls.txt" 2>&1
 shot 7-export -demoExport
 xcrun simctl launch "$UDID" $BID -demo "$SAMPLE" -demoPhoto "$PHOTO" -demoExport -demoExportRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/8-exported.png"

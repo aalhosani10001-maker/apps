@@ -5,6 +5,7 @@ struct HomeView: View {
     @EnvironmentObject var store: ProjectStore
     @Binding var path: [UUID]
     @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var showCompress = false
     @State private var showFiles = false
     @State private var busy = false
     @State private var actionFor: Project?
@@ -21,6 +22,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 newButtons
+                compressButton
                 if store.projects.isEmpty {
                     Text("لا توجد مشاريع بعد. ابدأ بمشروع جديد من الأعلى.")
                         .foregroundStyle(Theme.text2).frame(maxWidth: .infinity).padding(.top, 40)
@@ -67,6 +69,13 @@ struct HomeView: View {
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("حسناً", role: .cancel) {}
         }
+        .task { if ProcessInfo.processInfo.arguments.contains("-demoCompress") { showCompress = true } }
+        .sheet(isPresented: $showCompress) {
+            CompressView().presentationDetents([.large])
+            #if os(macOS)
+                .frame(minWidth: 520, minHeight: 640)
+            #endif
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(store).preferredColorScheme(.dark)
                 #if os(macOS)
@@ -102,6 +111,24 @@ struct HomeView: View {
             Button { showFiles = true } label: { bigButton("من الملفات", "folder", filled: false) }
                 .buttonStyle(.plain)
         }
+    }
+
+    /// أداة ضغط الفيديو (عدة فيديوهات مرة واحدة)
+    private var compressButton: some View {
+        Button { showCompress = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.down.right.and.arrow.up.left.circle.fill").font(.system(size: 28)).foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("ضغط الفيديو").font(.headline)
+                    Text("صغّر حجم فيديوهاتك دفعة واحدة بدون فرق ملحوظ في الجودة").font(.caption).foregroundStyle(Theme.text2)
+                }
+                Spacer()
+                Image(systemName: "chevron.left").foregroundStyle(Theme.text2)
+            }
+            .padding(14)
+            .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
     }
 
     private func bigButton(_ t: String, _ icon: String, filled: Bool) -> some View {
