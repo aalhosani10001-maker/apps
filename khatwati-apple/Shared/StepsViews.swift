@@ -28,7 +28,7 @@ struct StepsView: View {
     let data: Snapshot
     let size: StepsSize
     var goal = 10_000
-    var weight = 105.0
+    var weight = 80.0
     var refresh = true
 
     private var share: Double { min(1, Double(data.steps) / Double(max(goal, 1))) }

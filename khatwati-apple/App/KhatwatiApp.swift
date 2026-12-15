@@ -19,7 +19,7 @@ struct KhatwatiApp: App {
 struct HomeView: View {
     let demo: Bool
     @AppStorage("goal") private var goal = 10_000
-    @AppStorage("weight") private var weight = 105
+    @AppStorage("weight") private var weight = 80
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @State private var data: Snapshot?

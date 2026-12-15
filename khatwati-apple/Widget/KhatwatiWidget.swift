@@ -9,7 +9,7 @@ struct StepsConfig: WidgetConfigurationIntent {
     @Parameter(title: "هدف الخطوات", default: 10000, inclusiveRange: (1000, 60000))
     var goal: Int
 
-    @Parameter(title: "الوزن بالكيلو", default: 105, inclusiveRange: (30, 250))
+    @Parameter(title: "الوزن بالكيلو", default: 80, inclusiveRange: (30, 250))
     var weight: Int
 }
 
@@ -22,7 +22,7 @@ struct StepsEntry: TimelineEntry {
 
 struct StepsProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> StepsEntry {
-        StepsEntry(date: .now, data: .demo(), goal: 10_000, weight: 105)
+        StepsEntry(date: .now, data: .demo(), goal: 10_000, weight: 80)
     }
 
     func snapshot(for c: StepsConfig, in context: Context) async -> StepsEntry {
