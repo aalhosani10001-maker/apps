@@ -89,6 +89,8 @@ final class Model: ObservableObject {
     @Published var weighDay: Int { didSet { UserDefaults.standard.set(weighDay, forKey: "weighDay"); remind() } }
 
     let demo: Bool
+    private var vitalsAt = Date.distantPast
+    private var healthDetail = ""
     private let cal = Calendar.current
     private let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("khatwati.json")
 
@@ -165,9 +167,10 @@ final class Model: ObservableObject {
         do {
             let list = all ? try await StepsReader.days() : [try await StepsReader.today()]
             update { $0.absorb(list) }
-            problem = nil
+            if problem != nil { problem = nil }
         } catch {
-            problem = "\((error as NSError).domain) \((error as NSError).code)"
+            let p = "\((error as NSError).domain) \((error as NSError).code)"
+            if problem != p { problem = p }
         }
     }
 
@@ -177,8 +180,10 @@ final class Model: ObservableObject {
         do {
             let list = try await limited(all ? 25 : 6) { try await HealthSource.records(from: from, to: Date()) }
             update { $0.absorb(list) }
-            healthProblem = nil
+            if healthProblem != nil { healthProblem = nil }
         } catch { healthProblem = "\((error as NSError).domain) \((error as NSError).code)"; return }
+        guard all || Date().timeIntervalSince(vitalsAt) > 60 else { return }
+        vitalsAt = Date()
         if let v = try? await limited(8, { await HealthSource.vitals() }), v != vitals { vitals = v }
         guard all else { return }
         if let w = try? await limited(10, { await HealthSource.weights() }) { update { $0.absorb(weights: w) } }
@@ -198,7 +203,14 @@ final class Model: ObservableObject {
 
     func connectHealth() async {
         do {
-            try await HealthSource.connect()
+            // خدمة الصحة قد لا تكون جاهزة لحظة الطلب: نعيد ما عدا رفض التوقيع
+            for attempt in 1... {
+                do { try await HealthSource.connect(); break } catch {
+                    healthDetail = (error as NSError).localizedDescription
+                    if (error as NSError).code == 4 || attempt == 4 { throw error }
+                    try await Task.sleep(for: .seconds(2))
+                }
+            }
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-seedHealth") { try await HealthSource.seed() }
             #endif
@@ -356,7 +368,7 @@ final class Model: ObservableObject {
         خطواتي \(v)
         النظام: \(UIDevice.current.systemVersion)
         الحساس: \(StepsReader.deniedByUser ? "مرفوض" : "غير مرفوض")، خطأ: \(problem ?? "لا يوجد")
-        الصحة: \(healthOn ? "مربوطة" : "غير مربوطة")، التوقيع: \(SharedBox.healthInProfile)، خطأ: \(healthProblem ?? "لا يوجد")
+        الصحة: \(healthOn ? "مربوطة" : "غير مربوطة")، التوقيع: \(SharedBox.healthInProfile)، خطأ: \(healthProblem ?? "لا يوجد") \(healthDetail)
         الساعة: \(vitals.watch ?? "لا بيانات")
         الأيام: \(book.days.count)، الأوزان: \(book.weights.count)
         القنوات: \(SharedBox.channels)

@@ -43,21 +43,25 @@ struct TodayView: View {
                 Text("مربوط بالصحة. بيانات القلب والنوم تظهر هنا إذا كانت عندك ساعة.")
                     .font(.system(size: 15)).foregroundStyle(Color.soft)
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], alignment: .leading, spacing: 16) {
-                    ForEach(facts, id: \.0) { Fact(name: $0.0, value: $0.1, unit: $0.2) }
-                }
+                TileGrid(items: facts, columns: 2, spacing: 16) { Fact(name: $0.name, value: $0.value, unit: $0.unit) }
             }
         }
         .card()
     }
 
-    private func list(_ v: Vitals) -> [(String, String, String)] {
-        var f: [(String, String, String)] = []
-        if let h = v.heart { f.append(("نبض القلب\(v.heartAt.map { " \(Fmt.time($0))" } ?? "")", "\(h)", "نبضة")) }
-        if let r = v.resting { f.append(("النبض وقت الراحة", "\(r)", "نبضة")) }
-        if let s = v.sleepMinutes { f.append(("نوم آخر ليلة", Fmt.duration(s), "")) }
-        if let o = v.oxygen { f.append(("أكسجين الدم", "\(o)%", "")) }
-        if model.versusYesterday != nil, let m = model.today.minutes { f.append(("دقائق التمرين", "\(m)", "د")) }
+    private struct Reading: Identifiable {
+        let name: String, value: String, unit: String
+        var id: String { name }
+        init(_ n: String, _ v: String, _ u: String) { name = n; value = v; unit = u }
+    }
+
+    private func list(_ v: Vitals) -> [Reading] {
+        var f: [Reading] = []
+        if let h = v.heart { f.append(Reading("نبض القلب\(v.heartAt.map { " \(Fmt.time($0))" } ?? "")", "\(h)", "نبضة")) }
+        if let r = v.resting { f.append(Reading("النبض وقت الراحة", "\(r)", "نبضة")) }
+        if let s = v.sleepMinutes { f.append(Reading("نوم آخر ليلة", Fmt.duration(s), "")) }
+        if let o = v.oxygen { f.append(Reading("أكسجين الدم", "\(o)%", "")) }
+        if model.versusYesterday != nil, let m = model.today.minutes { f.append(Reading("دقائق التمرين", "\(m)", "د")) }
         return f
     }
 
@@ -75,7 +79,7 @@ struct TodayView: View {
             }
             .disabled(connecting)
             if let p = model.healthProblem {
-                Text("ما تم الربط. غالباً توقيع التطبيق لا يسمح بالصحة. التطبيق يكمل بحساس الآيفون. (\(p))")
+                Text(p.hasSuffix(" 4") ? "توقيع التطبيق لا يسمح بالصحة، فيكمل بحساس الآيفون." : "ما تم الربط. جرّب مرة ثانية. (رمز \(p.split(separator: " ").last ?? ""))")
                     .font(.system(size: 14)).foregroundStyle(Color.soft)
             }
         }

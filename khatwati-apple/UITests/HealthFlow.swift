@@ -24,8 +24,9 @@ final class HealthFlow: XCTestCase {
         if sb.buttons["Allow"].waitForExistence(timeout: 25) { sb.buttons["Allow"].tap() }
         sleep(6); snap("h0-first")
         app.swipeUp(); sleep(1)
+        sleep(20)
         tap("ربط الصحة")
-        sleep(10); snap("h1-sheet")
+        sleep(20); snap("h1-sheet"); try? app.debugDescription.write(to: out.appendingPathComponent("sheet.txt"), atomically: true, encoding: .utf8)
         tap("Turn On All", wait: 30); sleep(2)
         tap("Allow"); sleep(25)
         snap("h2-connected")

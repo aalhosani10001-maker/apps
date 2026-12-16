@@ -130,6 +130,26 @@ struct IconButton: View {
     }
 }
 
+/// شبكة مباشرة غير كسولة: العناصر قليلة، والكسولة تعيد حساب ارتفاعها داخل التمرير
+struct TileGrid<Item: Identifiable, Tile: View>: View {
+    let items: [Item], columns: Int
+    var spacing: CGFloat = 10
+    @ViewBuilder let tile: (Item) -> Tile
+
+    var body: some View {
+        VStack(spacing: spacing) {
+            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
+                HStack(alignment: .top, spacing: spacing) {
+                    ForEach(0..<columns, id: \.self) { c in
+                        if start + c < items.count { tile(items[start + c]).frame(maxWidth: .infinity) }
+                        else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// رقم مع وصفه
 struct Fact: View {
     let name: String, value: String

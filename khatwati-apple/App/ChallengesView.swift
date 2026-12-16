@@ -37,9 +37,9 @@ struct Badge: Identifiable, Equatable {
 
     static let all: [Badge] = [
         Badge(id: "goal1", title: "أول هدف", detail: "صل هدفك يوماً واحداً", icon: "flag.fill", points: 10) { Double($0.goalDays) },
-        Badge(id: "streak3", title: "3 أيام متتالية", detail: "صل هدفك 3 أيام ورا بعض", icon: "bolt.fill", points: 20) { Double($0.bestStreak) / 3 },
-        Badge(id: "streak7", title: "أسبوع كامل", detail: "صل هدفك 7 أيام ورا بعض", icon: "calendar", points: 50) { Double($0.bestStreak) / 7 },
-        Badge(id: "streak30", title: "شهر كامل", detail: "صل هدفك 30 يوماً ورا بعض", icon: "crown.fill", points: 200) { Double($0.bestStreak) / 30 },
+        Badge(id: "streak3", title: "3 أيام متتالية", detail: "صل هدفك 3 أيام متتالية", icon: "bolt.fill", points: 20) { Double($0.bestStreak) / 3 },
+        Badge(id: "streak7", title: "أسبوع كامل", detail: "صل هدفك 7 أيام متتالية", icon: "calendar", points: 50) { Double($0.bestStreak) / 7 },
+        Badge(id: "streak30", title: "شهر كامل", detail: "صل هدفك 30 يوماً متتالياً", icon: "crown.fill", points: 200) { Double($0.bestStreak) / 30 },
         Badge(id: "day15", title: "يوم 15 ألف", detail: "امشِ 15,000 خطوة في يوم", icon: "figure.walk", points: 30) { Double($0.bestSteps) / 15_000 },
         Badge(id: "day20", title: "يوم 20 ألف", detail: "امشِ 20,000 خطوة في يوم", icon: "figure.run", points: 60) { Double($0.bestSteps) / 20_000 },
         Badge(id: "km10", title: "10 كم في يوم", detail: "اقطع 10 كيلومترات في يوم", icon: "map.fill", points: 40) { $0.bestKm / 10 },
@@ -81,9 +81,7 @@ struct ChallengesView: View {
             }
             .card()
             Text("الأوسمة").font(.system(size: 20, weight: .semibold)).padding(.top, 8)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                ForEach(Badge.all) { b in BadgeTile(badge: b, earned: model.book.badges[b.id] != nil, progress: b.progress(s)) }
-            }
+            TileGrid(items: Badge.all, columns: 3) { b in BadgeTile(badge: b, earned: model.book.badges[b.id] != nil, progress: b.progress(s)) }
         }
     }
 

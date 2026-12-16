@@ -83,8 +83,8 @@ struct WeightView: View {
     }
 
     private func history(_ all: [WeightEntry]) -> some View {
-        LazyVStack(spacing: 0) {
-            ForEach(Array(all.reversed().prefix(60))) { w in
+        VStack(spacing: 0) {
+            ForEach(Array(all.reversed().prefix(30))) { w in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Fmt.fullDay(w.date)).font(.system(size: 16))

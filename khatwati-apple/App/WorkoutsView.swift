@@ -11,7 +11,7 @@ struct WorkoutsView: View {
             let list = Array(model.workouts.prefix(50))
             if !list.isEmpty {
                 Text("تمارينك السابقة").font(.system(size: 20, weight: .semibold)).padding(.top, 8)
-                LazyVStack(spacing: 0) { ForEach(list) { row($0) } }
+                VStack(spacing: 0) { ForEach(list) { row($0) } }
                     .padding(.horizontal, 20).padding(.vertical, 6).background(Color.card, in: .rect(cornerRadius: 28))
             }
         }
@@ -27,8 +27,7 @@ struct WorkoutsView: View {
     }
 
     private var choices: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-            ForEach(WorkoutKind.allCases) { k in
+        TileGrid(items: WorkoutKind.allCases, columns: 3) { k in
                 Button { withAnimation { model.start(k) } } label: {
                     VStack(spacing: 8) {
                         Image(systemName: k.icon).font(.system(size: 26, weight: .medium)).foregroundStyle(Color.move).frame(height: 32)
@@ -38,7 +37,6 @@ struct WorkoutsView: View {
                     .background(Color.card, in: .rect(cornerRadius: 22))
                 }
                 .buttonStyle(.plain)
-            }
         }
     }
 
