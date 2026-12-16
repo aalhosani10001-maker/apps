@@ -14,36 +14,49 @@ final class WidgetOnHome: XCTestCase {
         try? sb.debugDescription.write(to: out.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
     }
 
+    /// بحث في لقطة واحدة من الشجرة ونقر بالإحداثيات: لا يفشل إن تحركت العناصر
+    func find(_ match: (XCUIElementSnapshot) -> Bool) -> CGRect? {
+        guard let root = try? sb.snapshot() else { return nil }
+        var hit: CGRect?, stack: [XCUIElementSnapshot] = [root]
+        while let n = stack.popLast() {
+            if n.frame.width > 4, n.frame.height > 4, match(n) { hit = n.frame }
+            stack.append(contentsOf: n.children)
+        }
+        return hit
+    }
+
     @discardableResult
-    func tap(_ labels: [String], wait: Double = 12) -> Bool {
-        let any = sb.descendants(matching: .any).matching(NSPredicate(format: "label IN %@ AND (elementType == 9 OR elementType == 56 OR elementType == 48)", labels))
-        guard any.firstMatch.waitForExistence(timeout: wait) else { return false }
-        let hit = any.allElementsBoundByIndex.last { $0.isHittable } ?? any.firstMatch
-        hit.tap()
-        return true
+    func tap(wait: Double = 20, _ match: (XCUIElementSnapshot) -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            if let f = find(match) {
+                sb.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+                return true
+            }
+            sleep(1)
+        } while Date() < end
+        return false
     }
 
     func testAdd() {
-        continueAfterFailure = true
-        let app = XCUIApplication()
-        app.launch()
-        tap(["Allow"], wait: 15)
+        XCUIApplication().launch()
+        tap { $0.label == "Allow" && $0.elementType == .button }
         sleep(6); snap("w0-app")
         XCUIDevice.shared.press(.home); sleep(3)
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 3)
-        sleep(3); snap("w1-edit")
-        tap(["Edit"]); sleep(2)
-        tap(["Add Widget"]); sleep(6); snap("w2-gallery")
-        let search = sb.searchFields.firstMatch
-        if search.waitForExistence(timeout: 15) { search.tap(); sleep(2); search.typeText("خطواتي"); sleep(5) }
+        sleep(3)
+        tap { $0.label == "Edit" && $0.elementType == .button }
+        sleep(4); snap("w1-menu"); dump("w1-menu")
+        tap { $0.label == "Add Widget" }
+        sleep(8); snap("w2-gallery"); dump("w2-gallery")
+        if tap({ $0.elementType == .searchField }) { sleep(3); sb.typeText("خطواتي"); sleep(6) }
         snap("w3-search"); dump("w3-search")
-        let cell = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType != 49 AND elementType != 45", "خطواتي"))
-        if let c = cell.allElementsBoundByIndex.last(where: { $0.isHittable && $0.frame.height < 400 && $0.frame.minY > 120 }) { c.tap() }
-        sleep(5); sb.swipeLeft(); sleep(3); snap("w4-sizes"); dump("w4-sizes")
-        tap(["Add Widget", " Add Widget"]); sleep(4)
-        tap(["Done"]); sleep(3)
-        XCUIDevice.shared.press(.home)
-        sleep(15); snap("w5-home"); dump("w5-home")
-        sleep(25); snap("w6-home-later")
+        tap { $0.label.contains("خطواتي") && $0.frame.minY > 110 && $0.frame.height < 260 && $0.elementType != .key && $0.elementType != .searchField && $0.elementType != .icon }
+        sleep(6); sb.swipeLeft(); sleep(3); snap("w4-sizes"); dump("w4-sizes")
+        tap { $0.label.contains("Add Widget") && $0.elementType == .button && $0.frame.minY > 400 }
+        sleep(5); snap("w5-added")
+        tap { $0.label == "Done" && $0.elementType == .button }
+        sleep(20); snap("w6-home"); dump("w6-home")
+        sleep(20); snap("w7-home-later")
     }
 }

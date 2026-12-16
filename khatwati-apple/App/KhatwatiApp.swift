@@ -128,8 +128,10 @@ struct HomeView: View {
         VStack(spacing: 16) {
             Image(systemName: "figure.walk").font(.system(size: 44, weight: .semibold)).foregroundStyle(Color.move)
             Text("اسمح للتطبيق بقراءة الحركة واللياقة حتى تظهر خطواتك").font(.system(size: 17, weight: .medium)).multilineTextAlignment(.center)
-            Button("افتح إعدادات الآيفون") {
+            Button {
                 if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+            } label: {
+                Text("افتح إعدادات الآيفون").fontWeight(.semibold).foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent).tint(Color(red: 0.145, green: 0.388, blue: 0.922)).controlSize(.large)
         }
