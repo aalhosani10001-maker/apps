@@ -39,7 +39,7 @@ struct HomeView: View {
                     .accessibilityLabel("الإعدادات")
                 }
                 if let data {
-                    StepsView(data: data, size: .large, goal: goal, weight: Double(weight), refresh: false)
+                    StepsView(data: data, size: .large, goal: goal, weight: Double(weight))
                         .frame(height: 370).padding(20).background(Color.card, in: .rect(cornerRadius: 28))
                     summary(data)
                 } else if problem != nil {
@@ -63,21 +63,28 @@ struct HomeView: View {
         .task(id: phase) {
             guard phase == .active else { return }
             await refresh()
-            reloadWidgets()
+            share()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 if Task.isCancelled { return }
+                let first = data == nil
                 await refresh()
+                if first && data != nil { share() }
             }
         }
         .onChange(of: phase) { _, p in
-            if p == .background { reloadWidgets() }
+            if p == .background { share() }
         }
+        .onChange(of: [goal, weight]) { share() }
     }
 
     /// خارج الخيط الرئيسي: قد ينتظر خدمة الودجت في النظام
-    private func reloadWidgets() {
-        Task.detached(priority: .utility) { WidgetCenter.shared.reloadAllTimelines() }
+    private func share() {
+        let info = SharedInfo(goal: goal, weight: weight, snapshot: data, savedAt: Date())
+        Task.detached(priority: .utility) {
+            SharedBox.save(info)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     private func refresh() async {
@@ -144,7 +151,7 @@ struct SettingsView: View {
                     Stepper("الهدف: \(Fmt.int(goal)) خطوة", value: $goal, in: 1000...60000, step: 500)
                     Stepper("الوزن: \(weight) كيلو", value: $weight, in: 30...250)
                 } footer: {
-                    Text("الوزن لحساب الحرق فقط. لتغيير الهدف أو الوزن في الودجت: اضغط عليه مطولاً ثم اختر تعديل الودجت.")
+                    Text("الوزن لحساب الحرق فقط.")
                 }
                 Section {
                     Button(copied ? "تم النسخ" : "نسخ سجل التشخيص") {
@@ -163,9 +170,14 @@ struct SettingsView: View {
         .presentationDetents([.medium, .large])
     }
 
+    private var widgetLine: String {
+        guard let r = SharedBox.report() else { return "لا تقرير" }
+        return "\(r.text) — \(Fmt.time(r.date))"
+    }
+
     private var report: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        return "خطواتي \(v)\nالنظام: \(UIDevice.current.systemVersion)\nالإذن: \(StepsReader.deniedByUser ? "مرفوض" : "غير مرفوض")\nآخر خطأ: \(problem ?? "لا يوجد")"
+        return "خطواتي \(v)\nالنظام: \(UIDevice.current.systemVersion)\nالإذن: \(StepsReader.deniedByUser ? "مرفوض" : "غير مرفوض")\nآخر خطأ: \(problem ?? "لا يوجد")\nالقنوات: \(SharedBox.channels)\nالودجت: \(widgetLine)"
     }
 }
 

@@ -6,8 +6,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0.1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -53,3 +53,30 @@ targets:
         NSMotionUsageDescription: لقراءة خطواتك والطوابق والمسافة وعرضها في الودجت
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  KhatwatiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Khatwati
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.khatwati.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Khatwati:
+    build:
+      targets:
+        Khatwati: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  KhatwatiUI:
+    build:
+      targets:
+        Khatwati: all
+        KhatwatiUITests: [test]
+    test:
+      config: Debug
+      targets: [KhatwatiUITests]

@@ -28,10 +28,13 @@ shot() {
 }
 sleep 20
 shot 0-gallery -gallery
-shot 1-home -demo
 shot 2-gallery-bottom -gallery -bottom
-shot 3-real
-xcrun simctl ui "$UDID" appearance dark
-shot 5-home-dark -demo
+# الودجت على الشاشة الرئيسية فعلياً
+rm -rf /tmp/khatwati-ui
+xcodebuild test -project Khatwati.xcodeproj -scheme KhatwatiUI -destination "id=$UDID" -derivedDataPath build/ui \
+  CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO > "$ROOT/dist/$APP-ui.log" 2>&1
+grep -E "error:|Test Case|TEST" "$ROOT/dist/$APP-ui.log" | tail -8
+cp /tmp/khatwati-ui/* "$SHOTS/" 2>/dev/null
+xcrun simctl spawn "$UDID" log show --last 4m --predicate 'process == "KhatwatiWidget" OR (process == "chronod" AND eventMessage CONTAINS "khatwati")' --style compact 2>/dev/null | tail -150 > "$SHOTS/widget-log.txt"
 cp ~/Library/Logs/DiagnosticReports/Khatwati* "$SHOTS/" 2>/dev/null
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

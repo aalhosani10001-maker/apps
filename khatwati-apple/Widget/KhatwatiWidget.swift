@@ -1,50 +1,56 @@
-import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct StepsConfig: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "خطواتي"
-    static var description = IntentDescription("الهدف والوزن المستخدم لحساب الحرق")
-
-    @Parameter(title: "هدف الخطوات", default: 10000, inclusiveRange: (1000, 60000))
-    var goal: Int
-
-    @Parameter(title: "الوزن بالكيلو", default: 80, inclusiveRange: (30, 250))
-    var weight: Int
-}
-
 struct StepsEntry: TimelineEntry {
     let date: Date
-    let data: Snapshot?
-    let goal: Int
-    let weight: Int
+    var data: Snapshot?
+    var goal = 10_000
+    var weight = 80
+    var asOf: Date?
+    var code: String?
 }
 
-struct StepsProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> StepsEntry {
-        StepsEntry(date: .now, data: .demo(), goal: 10_000, weight: 80)
+/// ودجت ثابت عمداً: النوع القابل للتعديل يعلق على الشكل المؤقت بعد التوقيع الخارجي
+struct StepsProvider: TimelineProvider {
+    func placeholder(in context: Context) -> StepsEntry { StepsEntry(date: .now, data: .demo()) }
+
+    func getSnapshot(in context: Context, completion: @escaping (StepsEntry) -> Void) {
+        if context.isPreview { completion(placeholder(in: context)); return }
+        Task { completion(await entry()) }
     }
 
-    func snapshot(for c: StepsConfig, in context: Context) async -> StepsEntry {
-        let data = context.isPreview ? Snapshot.demo() : await load()
-        return StepsEntry(date: .now, data: data, goal: c.goal, weight: c.weight)
-    }
-
-    func timeline(for c: StepsConfig, in context: Context) async -> Timeline<StepsEntry> {
-        let now = Date(), data = await load()
-        var entries = [StepsEntry(date: now, data: data, goal: c.goal, weight: c.weight)]
-        // عند منتصف الليل يبدأ اليوم من الصفر حتى لو تأخر تحديث النظام
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
-        if let data {
-            entries.append(StepsEntry(date: midnight, data: data.nextDay(midnight), goal: c.goal, weight: c.weight))
+    func getTimeline(in context: Context, completion: @escaping (Timeline<StepsEntry>) -> Void) {
+        Task {
+            let first = await entry()
+            var entries = [first]
+            // عند منتصف الليل يبدأ اليوم من الصفر حتى لو تأخر تحديث النظام
+            let cal = Calendar.current
+            let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: first.date))!
+            if let data = first.data {
+                entries.append(StepsEntry(date: midnight, data: data.nextDay(midnight), goal: first.goal, weight: first.weight))
+            }
+            let next = min(first.date.addingTimeInterval(15 * 60), midnight.addingTimeInterval(60))
+            completion(Timeline(entries: entries, policy: .after(next)))
         }
-        let next = min(now.addingTimeInterval(15 * 60), midnight.addingTimeInterval(60))
-        return Timeline(entries: entries, policy: .after(next))
     }
 
-    private func load() async -> Snapshot? {
-        if let s = try? await StepsReader.read() { return s }
-        return StepsReader.cached()
+    private func entry() async -> StepsEntry {
+        let shared = SharedBox.load()
+        var e = StepsEntry(date: .now, goal: shared?.goal ?? 10_000, weight: shared?.weight ?? 80)
+        do {
+            e.data = try await StepsReader.read()
+            SharedBox.save(WidgetReport(date: .now, text: "الحساس يعمل"))
+        } catch {
+            e.code = StepsReader.code(error)
+            if let s = shared, let snap = s.snapshot, Calendar.current.isDateInToday(snap.day) {
+                e.data = snap
+                e.asOf = s.savedAt
+            } else if let c = StepsReader.cached() {
+                e.data = c
+            }
+            SharedBox.save(WidgetReport(date: .now, text: "الحساس رمز \(e.code ?? "؟")، من التطبيق: \(shared == nil ? "لا" : "نعم")"))
+        }
+        return e
     }
 }
 
@@ -57,9 +63,9 @@ struct StepsWidgetView: View {
             if let data = entry.data {
                 StepsView(data: data,
                           size: family == .systemSmall ? .small : family == .systemMedium ? .medium : .large,
-                          goal: entry.goal, weight: Double(entry.weight))
+                          goal: entry.goal, weight: Double(entry.weight), asOf: entry.asOf)
             } else {
-                NeedsAccessView()
+                NeedsAccessView(code: entry.code)
             }
         }
         .containerBackground(Color.card, for: .widget)
@@ -69,7 +75,7 @@ struct StepsWidgetView: View {
 @main
 struct KhatwatiWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "KhatwatiSteps", intent: StepsConfig.self, provider: StepsProvider()) {
+        StaticConfiguration(kind: "KhatwatiStepsStatic", provider: StepsProvider()) {
             StepsWidgetView(entry: $0)
         }
         .configurationDisplayName("خطواتي")

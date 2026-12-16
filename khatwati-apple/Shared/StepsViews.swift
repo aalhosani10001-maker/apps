@@ -1,12 +1,5 @@
-import AppIntents
 import SwiftUI
 import WidgetKit
-
-struct RefreshIntent: AppIntent {
-    static var title: LocalizedStringResource = "تحديث الخطوات"
-    static var isDiscoverable: Bool = false
-    func perform() async throws -> some IntentResult { .result() }
-}
 
 extension Color {
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -29,7 +22,8 @@ struct StepsView: View {
     let size: StepsSize
     var goal = 10_000
     var weight = 80.0
-    var refresh = true
+    /// وقت القراءة حين تأتي من التطبيق لا من الحساس مباشرة
+    var asOf: Date?
 
     private var share: Double { min(1, Double(data.steps) / Double(max(goal, 1))) }
 
@@ -100,22 +94,7 @@ struct StepsView: View {
     // الكبير
     private var large: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                title
-                Spacer()
-                if refresh {
-                    Button(intent: RefreshIntent()) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.soft)
-                            .frame(width: 36, height: 36, alignment: .topTrailing)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("تحديث")
-                    .frame(height: 18, alignment: .top)
-                }
-            }
+            title
             number(52)
             status
             bar(12).padding(.top, 10)
@@ -138,7 +117,7 @@ struct StepsView: View {
     }
 
     private var title: some View {
-        Text("خطوات اليوم").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.soft).lineLimit(1)
+        Text(asOf.map { "خطوات اليوم حتى \(Fmt.time($0))" } ?? "خطوات اليوم").minimumScaleFactor(0.7).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.soft).lineLimit(1)
     }
 
     private func number(_ size: CGFloat) -> some View {
@@ -231,6 +210,7 @@ struct WeekBars: View {
 }
 
 struct NeedsAccessView: View {
+    var code: String?
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "figure.walk").font(.system(size: 30, weight: .semibold)).foregroundStyle(Color.move)
@@ -238,6 +218,9 @@ struct NeedsAccessView: View {
                 .font(.system(size: 14, weight: .medium))
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
+            if let code {
+                Text("رمز \(code)").font(.system(size: 12)).foregroundStyle(Color.soft)
+            }
         }
         .fontDesign(.rounded)
         .foregroundStyle(Color.ink)

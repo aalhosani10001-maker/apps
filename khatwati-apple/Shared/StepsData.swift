@@ -39,13 +39,36 @@ enum StepsReader {
     private static let pedometer = CMPedometer()
     private static let cacheKey = "lastSnapshot"
 
-    private static func query(_ from: Date, _ to: Date) async throws -> CMPedometerData {
+    /// يرجع دائماً: إن لم يرد الحساس خلال المهلة نرمي خطأ بدل أن يعلق الودجت
+    private static func query(_ from: Date, _ to: Date, timeout: Double = 4) async throws -> CMPedometerData {
         try await withCheckedThrowingContinuation { c in
+            let once = Once()
             pedometer.queryPedometerData(from: from, to: to) { data, error in
+                guard once.first() else { return }
                 if let data { c.resume(returning: data) }
                 else { c.resume(throwing: error ?? CocoaError(.featureUnsupported)) }
             }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                if once.first() { c.resume(throwing: CocoaError(.userCancelled)) }
+            }
         }
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var used = false
+        func first() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if used { return false }
+            used = true
+            return true
+        }
+    }
+
+    static func code(_ error: Error) -> String {
+        let e = error as NSError
+        if e.domain == NSCocoaErrorDomain && e.code == CocoaError.userCancelled.rawValue { return "مهلة" }
+        return "\(e.code)"
     }
 
     static func read() async throws -> Snapshot {
@@ -58,7 +81,7 @@ enum StepsReader {
         for back in stride(from: 6, to: 0, by: -1) {
             let from = cal.date(byAdding: .day, value: -back, to: today)!
             let to = cal.date(byAdding: .day, value: 1 - back, to: today)!
-            let n = (try? await query(from, to))?.numberOfSteps.intValue ?? 0
+            let n = (try? await query(from, to, timeout: 1))?.numberOfSteps.intValue ?? 0
             s.week.append(DayStat(date: from, steps: n))
         }
         s.week.append(DayStat(date: today, steps: s.steps))
@@ -92,6 +115,13 @@ enum Fmt {
         f.dateFormat = "EEEE"
         return f
     }()
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "h:mm"
+        return f
+    }()
+    static func time(_ d: Date) -> String { clock.string(from: d) }
     static func int(_ n: Int) -> String { grouped.string(from: n as NSNumber) ?? "\(n)" }
     static func km(_ m: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US"), m / 1000) }
     static func day(_ d: Date) -> String {
