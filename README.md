@@ -5,6 +5,7 @@
 | mushafi-ios | مُصحفي (المصحف) |
 | mansati-ios | منصّاتي |
 | remoti-ios | ريموتي (ريموت التلفزيون) |
+| sawwaq-ios | سوّاق (لعبة سيارات للأطفال) |
 | tilfaz-ios | تلفاز للآيفون |
 | tilfaz-appletv | تلفاز لأبل تي في |
 | cinema-ios | سينما |

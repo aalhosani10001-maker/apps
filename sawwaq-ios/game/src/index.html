@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>سوّاق</title><meta name="claude:search" content="لعبة سيارات ثلاثية الأبعاد للأطفال: اختيار سيارة وتعديلها، ثم القيادة في مدينة أو ريف أو صحراء بسكان وبنزين وبريك، مع راديو وسباق وتوصيل وجمع نجوم. Kids 3D driving game with garage customization."><style>/*CSS*/</style></head>
+<body data-s="garage"><canvas id="c"></canvas>
+<div class="scr" id="s-garage"><div id="spin"></div>
+ <section id="side"><nav id="tabs"></nav><div id="panel" class="scroll"></div><div class="ft"><button class="cta" id="toTrip">اختر المكان وانطلق</button></div></section>
+ <div class="top"><span class="logo">سوّاق</span><div id="stars"></div><button class="round" id="gset" aria-label="الإعدادات" data-i="gear"></button></div>
+ <div class="name"><button class="round arr" data-d="-1" aria-label="السيارة السابقة" data-i="right"></button><div id="cname"></div><button class="round arr" data-d="1" aria-label="السيارة التالية" data-i="left"></button></div></div>
+<div class="scr" id="s-trip" hidden><header><button class="round" id="back" aria-label="رجوع للكراج" data-i="right"></button><h2>وين بتسوق اليوم؟</h2><button class="cta" id="go">انطلق</button></header><div id="tripBody" class="scroll"></div></div>
+<div class="scr" id="s-play" hidden></div>
+<div id="hud" hidden>
+ <div id="tl"><canvas id="map" width="220" height="220"></canvas><div id="sc"><span data-i="star"></span><b>0</b></div></div>
+ <div id="mid"><button id="rad"></button><div id="hudMode"></div><div id="hint" hidden></div></div>
+ <div id="tr"><button class="btn" id="resc" aria-label="رجّعني للطريق" data-i="back"></button><button class="btn" id="lamp" aria-label="الليتات" data-i="lamp"></button><button class="btn" id="cam" aria-label="الكاميرا" data-i="cam"></button><button class="btn" id="pause" aria-label="إيقاف مؤقت" data-i="pause"></button></div>
+ <div id="steer"><div id="wheel" class="ctl" role="slider" aria-label="السكان"></div><div id="arrows"><button class="btn" id="aL" aria-label="يسار" data-i="left"></button><button class="btn" id="aR" aria-label="يمين" data-i="right"></button></div></div>
+ <div id="dash"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="58" fill="rgba(16,22,30,.6)"/><circle cx="66" cy="66" r="56" fill="none" stroke="#3b4b5a" stroke-width="8" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 66 66)" stroke-linecap="round"/><circle id="arc" cx="66" cy="66" r="56" fill="none" stroke="#ffb41f" stroke-width="8" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(135 66 66)"/></svg><div class="v" id="kmh">0</div><div class="u">كم/س</div><div id="gn">D1</div></div>
+ <div id="ped"><div id="mini"><button class="btn" id="horn" aria-label="الهرن" data-i="horn"></button><button class="btn" id="hb" aria-label="بريك اليد" data-i="hb"></button><button id="gear" data-g="d" aria-label="القير: أمام أو خلف"><i>R</i><i>D</i></button></div><button class="pd" id="brake">بريك</button><button class="pd" id="gas">بنزين</button></div>
+ <div id="msg" role="status"></div><div id="count"></div><div id="radio" hidden></div></div>
+<div class="mod" id="menu" hidden><div class="box"><h2>استراحة</h2><button class="cta" id="resume">كمّل السواقة</button><div class="duo"><button class="b2" id="restart">من البداية</button><button class="b2" id="pset">الإعدادات</button></div><button class="b2" id="quit">رجوع للكراج</button></div></div>
+<div class="mod" id="over" hidden><div class="box"><h2 id="overT"></h2><p id="overS"></p><div id="overB"></div><button class="cta" id="again">مرة ثانية</button><div class="duo"><button class="b2" id="toT">غيّر المكان</button><button class="b2" id="toG">الكراج</button></div></div></div>
+<div class="mod" id="set" hidden><div class="box"><header><h2>الإعدادات</h2><button class="cta" id="setX">تم</button></header><div id="setB" class="scroll"></div></div></div>
+<div id="load" hidden><b></b><i></i></div>
+<script>/*JS*/</script></body></html>

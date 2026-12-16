@@ -32,6 +32,9 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - MPVKit libavformat has NO hls/webvtt muxers and no ac3/eac3 encoders (mp4, mpegts muxers and aac encoder exist) — cinema AirPlay.m cuts fMP4 HLS segments by hand.
 - Not yet verified on CI: mushafi-ios (patchsdk hook), tilfaz-appletv (custom clang build).
 
+- builds-ios branch also carries the .ipa (<60 MB): `git fetch --depth 1 origin builds-ios && git checkout FETCH_HEAD -- X.ipa` style read.
+- sawwaq-ios = three.js web game (game/ → web/) in a WKWebView shell; see its STATUS.md.
+
 ## Swift apps (*-apple, iPhone + Mac from one SwiftUI codebase)
 - .github/workflows/build-apple.yml on macos-15: xcodegen + xcodebuild via <app>/ci/build.sh → release <Name>-<ver> with .ipa + -mac.zip.
 - Dispatch with inputs {"app":"laqta-apple","shots":"yes"} for simulator screenshots. Results (ipa, mac zip, shots/, logs) are force-pushed to branch `builds` — fetch with `git fetch --depth 1 origin builds` (release assets and artifacts are NOT downloadable from the session: 403 / blob host blocked). macOS minutes cost 10x — use shots only for UI changes.

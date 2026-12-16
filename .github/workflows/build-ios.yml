@@ -95,6 +95,7 @@ jobs:
         run: |
           mkdir -p /tmp/out
           cp dist/*.log dist/summary.txt /tmp/out/ 2>/dev/null || true
+          find dist -name '*.ipa' -size -60M -exec cp {} /tmp/out/ \; # ملف التثبيت نفسه ليُقرأ من الجلسة
           cp /opt/mpv/info.txt /tmp/out/mpv-info.txt 2>/dev/null || true
           cd /tmp/out
           git init -q && git checkout -q -b builds-ios
