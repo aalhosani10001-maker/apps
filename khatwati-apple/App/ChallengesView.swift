@@ -125,7 +125,7 @@ struct NewBadgesView: View {
             Image(systemName: badges.count == 1 ? badges[0].icon : "trophy.fill").font(.system(size: 48, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 112, height: 112).background(Color.solid, in: .circle)
                 .symbolEffect(.bounce, value: badges.count)
-            Text(badges.count == 1 ? "وسام جديد: \(badges[0].title)" : "حصلت على \(badges.count) أوسمة").font(.system(size: 24, weight: .bold)).multilineTextAlignment(.center)
+            Text(badges.count == 1 ? "وسام جديد: \(badges[0].title)" : badges.count == 2 ? "حصلت على وسامين" : "حصلت على \(badges.count) أوسمة").font(.system(size: 24, weight: .bold)).multilineTextAlignment(.center)
             if badges.count > 1 {
                 Text(badges.map(\.title).joined(separator: "، ")).font(.system(size: 16)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
             }
