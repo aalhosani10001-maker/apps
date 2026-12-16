@@ -1,211 +1,172 @@
 import SwiftUI
-import WidgetKit
+
+/// يحفظ سبب آخر عطل ليظهر في سجل التشخيص
+func installCrashNote() {
+    NSSetUncaughtExceptionHandler { e in
+        UserDefaults.standard.set("\(e.name.rawValue): \(e.reason ?? "")", forKey: "lastCrash")
+        UserDefaults.standard.synchronize()
+    }
+}
 
 @main
 struct KhatwatiApp: App {
-    private let args = ProcessInfo.processInfo.arguments
+    private static let args = ProcessInfo.processInfo.arguments
+    @StateObject private var model = Model(demo: args.contains("-demo"))
+
+    init() { installCrashNote() }
+
     var body: some Scene {
         WindowGroup {
             Group {
-                if args.contains("-gallery") { GalleryView() } else { HomeView(demo: args.contains("-demo")) }
+                if Self.args.contains("-gallery") { GalleryView() } else { RootView() }
             }
-            .environment(\.layoutDirection, .rightToLeft)
-            .environment(\.locale, Locale(identifier: "ar@numbers=latn"))
-            .fontDesign(.rounded)
+            .environmentObject(model)
+            .arabicScreen()
         }
     }
 }
 
-struct HomeView: View {
-    let demo: Bool
-    @AppStorage("goal") private var goal = 10_000
-    @AppStorage("weight") private var weight = 80
+extension View {
+    /// اتجاه ولغة شاشاتنا فقط، دون لغة الجهاز
+    func arabicScreen() -> some View {
+        environment(\.layoutDirection, .rightToLeft)
+            .environment(\.locale, Locale(identifier: "ar@numbers=latn"))
+            .fontDesign(.rounded)
+    }
+
+    func card(_ padding: CGFloat = 20) -> some View {
+        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: .rect(cornerRadius: 28))
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject private var model: Model
     @Environment(\.scenePhase) private var phase
-    @Environment(\.openURL) private var openURL
-    @State private var data: Snapshot?
-    @State private var problem: String?
-    @State private var showSettings = false
+    @State private var tab = ProcessInfo.processInfo.arguments.firstIndex(of: "-tab").flatMap { i in
+        ProcessInfo.processInfo.arguments.indices.contains(i + 1) ? Int(ProcessInfo.processInfo.arguments[i + 1]) : nil
+    } ?? 0
+
+    var body: some View {
+        TabView(selection: $tab) {
+            TodayView(tab: $tab).tabItem { Label("اليوم", systemImage: "figure.walk") }.tag(0)
+            HistoryView().tabItem { Label("السجل", systemImage: "chart.bar.fill") }.tag(1)
+            WorkoutsView().tabItem { Label("التمارين", systemImage: "stopwatch.fill") }.tag(2)
+            WeightView().tabItem { Label("الوزن", systemImage: "scalemass.fill") }.tag(3)
+            ChallengesView().tabItem { Label("التحديات", systemImage: "trophy.fill") }.tag(4)
+        }
+        .tint(Color.move)
+        .task(id: phase) {
+            guard phase == .active else { return }
+            await model.refreshAll()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                if Task.isCancelled { return }
+                await model.refreshToday()
+            }
+        }
+        .onChange(of: phase) { _, p in if p == .background { model.share() } }
+        .sheet(isPresented: Binding(get: { !model.newBadges.isEmpty }, set: { if !$0 { model.newBadges = [] } })) {
+            NewBadgesView(badges: model.newBadges).arabicScreen()
+        }
+    }
+}
+
+/// إطار موحد: عنوان كبير وأزرار جانبية
+struct Screen<Content: View, Side: View>: View {
+    let title: String
+    @ViewBuilder let side: Side
+    @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("خطواتي").font(.system(size: 30, weight: .bold))
+                    Text(title).font(.system(size: 30, weight: .bold))
                     Spacer()
-                    Button { showSettings = true } label: {
-                        Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Color.ink).frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("الإعدادات")
+                    side
                 }
-                if let data {
-                    StepsView(data: data, size: .large, goal: goal, weight: Double(weight))
-                        .frame(height: 370).padding(20).background(Color.card, in: .rect(cornerRadius: 28))
-                    summary(data)
-                } else if problem != nil {
-                    access
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 300)
-                }
-                Text("لإضافة الودجت: اضغط مطولاً على الشاشة الرئيسية، ثم تعديل، ثم إضافة ودجت، وابحث عن خطواتي.")
-                    .font(.system(size: 14)).foregroundStyle(Color.soft).padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                content
             }
             .padding(20)
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Color.ink)
         .background(Color.page.ignoresSafeArea())
-        .sheet(isPresented: $showSettings) {
-            SettingsView(goal: $goal, weight: $weight, problem: problem)
-                .environment(\.layoutDirection, .rightToLeft)
-        }
-        .task(id: phase) {
-            guard phase == .active else { return }
-            await refresh()
-            share()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                if Task.isCancelled { return }
-                let first = data == nil
-                await refresh()
-                if first && data != nil { share() }
-            }
-        }
-        .onChange(of: phase) { _, p in
-            if p == .background { share() }
-        }
-        .onChange(of: [goal, weight]) { share() }
-    }
-
-    /// خارج الخيط الرئيسي: قد ينتظر خدمة الودجت في النظام
-    private func share() {
-        let info = SharedInfo(goal: goal, weight: weight, snapshot: data, savedAt: Date())
-        Task.detached(priority: .utility) {
-            SharedBox.save(info)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-    }
-
-    private func refresh() async {
-        if demo { data = .demo(); return }
-        do {
-            let s = try await StepsReader.read()
-            withAnimation { data = s }
-            problem = nil
-        } catch {
-            let e = error as NSError
-            problem = "\(e.domain) \(e.code)"
-            if StepsReader.deniedByUser { data = nil }
-        }
-    }
-
-    private func summary(_ d: Snapshot) -> some View {
-        let past = d.week.dropLast().map(\.steps).filter { $0 > 0 }
-        let average = past.isEmpty ? 0 : past.reduce(0, +) / past.count
-        let best = d.week.max { $0.steps < $1.steps }
-        return VStack(spacing: 0) {
-            line("متوسط الأيام السابقة", average == 0 ? "—" : Fmt.int(average))
-            Divider()
-            line("أفضل يوم", best.map { $0.steps == 0 ? "—" : "\(Fmt.day($0.date))  \(Fmt.int($0.steps))" } ?? "—")
-            Divider()
-            line("أيام وصلت فيها الهدف", "\(d.week.filter { $0.steps >= goal }.count) من 7")
-        }
-        .padding(.horizontal, 20).padding(.vertical, 4)
-        .background(Color.card, in: .rect(cornerRadius: 28))
-    }
-
-    private func line(_ name: String, _ value: String) -> some View {
-        HStack {
-            Text(name).foregroundStyle(Color.soft)
-            Spacer()
-            Text(value).fontWeight(.semibold)
-        }
-        .font(.system(size: 16)).padding(.vertical, 14)
-    }
-
-    private var access: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "figure.walk").font(.system(size: 44, weight: .semibold)).foregroundStyle(Color.move)
-            Text("اسمح للتطبيق بقراءة الحركة واللياقة حتى تظهر خطواتك").font(.system(size: 17, weight: .medium)).multilineTextAlignment(.center)
-            Button {
-                if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
-            } label: {
-                Text("افتح إعدادات الآيفون").fontWeight(.semibold).foregroundStyle(.white)
-            }
-            .buttonStyle(.borderedProminent).tint(Color(red: 0.145, green: 0.388, blue: 0.922)).controlSize(.large)
-        }
-        .padding(28).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: 28))
     }
 }
 
-struct SettingsView: View {
-    @Binding var goal: Int
-    @Binding var weight: Int
-    let problem: String?
-    @Environment(\.dismiss) private var dismiss
-    @State private var copied = false
-
+struct MainButton: View {
+    let title: String
+    var icon: String?
+    let action: () -> Void
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Stepper("الهدف: \(Fmt.int(goal)) خطوة", value: $goal, in: 1000...60000, step: 500)
-                    Stepper("الوزن: \(weight) كيلو", value: $weight, in: 30...250)
-                } footer: {
-                    Text("الوزن لحساب الحرق فقط.")
-                }
-                Section {
-                    Button(copied ? "تم النسخ" : "نسخ سجل التشخيص") {
-                        UIPasteboard.general.string = report
-                        copied = true
-                    }
-                } footer: {
-                    Text("الأرقام من حساس الآيفون، فتُحسب والجوال معك. الحرق تقديري.")
-                }
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon) }
+                Text(title)
             }
-            .navigationTitle("الإعدادات")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(Color.solid, in: .capsule)
         }
-        .fontDesign(.rounded)
-        .presentationDetents([.medium, .large])
-    }
-
-    private var widgetLine: String {
-        guard let r = SharedBox.report() else { return "لا تقرير" }
-        return "\(r.text) — \(Fmt.time(r.date))"
-    }
-
-    private var report: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        return "خطواتي \(v)\nالنظام: \(UIDevice.current.systemVersion)\nالإذن: \(StepsReader.deniedByUser ? "مرفوض" : "غير مرفوض")\nآخر خطأ: \(problem ?? "لا يوجد")\nالقنوات: \(SharedBox.channels)\nالودجت: \(widgetLine)"
+        .buttonStyle(.plain)
     }
 }
 
-/// معرض للقطات المحاكي فقط: الودجت بمقاساته الحقيقية وحالاته
-struct GalleryView: View {
+struct IconButton: View {
+    let icon: String, label: String
+    let action: () -> Void
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    tile(StepsView(data: .demo(), size: .small), 158, 158)
-                    tile(StepsView(data: .demo(steps: 23456, floors: 118, meters: 17820), size: .small), 158, 158)
-                }
-                tile(StepsView(data: .demo(), size: .medium), 338, 158)
-                tile(StepsView(data: .demo(), size: .large), 338, 354)
-                tile(StepsView(data: .demo(steps: 23456, floors: 118, meters: 17820), size: .medium), 338, 158)
-                HStack(spacing: 14) {
-                    tile(StepsView(data: .demo(steps: 0, floors: 0, meters: 0), size: .small), 158, 158)
-                    tile(NeedsAccessView(), 158, 158)
-                }
-            }
-            .padding(.vertical, 8).frame(maxWidth: .infinity)
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.ink)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-bottom") ? .bottom : .top)
-        .background(Color.page.ignoresSafeArea())
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
-    private func tile(_ v: some View, _ w: CGFloat, _ h: CGFloat) -> some View {
-        v.padding(16).frame(width: w, height: h).background(Color.card, in: .rect(cornerRadius: 24))
+}
+
+/// رقم مع وصفه
+struct Fact: View {
+    let name: String, value: String
+    var unit = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.system(size: 14)).foregroundStyle(Color.soft)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.system(size: 22, weight: .semibold)).contentTransition(.numericText())
+                if !unit.isEmpty { Text(unit).font(.system(size: 14)).foregroundStyle(Color.soft) }
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
+}
+
+struct ProgressLine: View {
+    let value: Double
+    var height: CGFloat = 10
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.ink.opacity(0.1))
+                if value > 0 { Capsule().fill(Color.move).frame(width: max(height, g.size.width * min(1, value))) }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+struct ShareItem: Identifiable { let id = UUID(); let value: Any }
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let item: Any
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [item], applicationActivities: nil) }
+    func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }

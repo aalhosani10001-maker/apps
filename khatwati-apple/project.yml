@@ -6,8 +6,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.0.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -21,6 +21,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.khatwati
         TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: ci/app.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Generated/Info-app.plist
@@ -34,6 +35,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSMotionUsageDescription: لقراءة خطواتك والطوابق والمسافة وعرضها في الودجت
+        NSHealthShareUsageDescription: لعرض خطواتك ووزنك ونبضك ونومك وتمارين ساعتك
+        NSHealthUpdateUsageDescription: لحفظ وزنك وتمارينك في تطبيق الصحة
         ITSAppUsesNonExemptEncryption: false
   KhatwatiWidget:
     type: app-extension
@@ -42,6 +45,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.khatwati.widget
+        CODE_SIGN_ENTITLEMENTS: ci/app.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: Generated/Info-widget.plist
@@ -51,6 +55,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSMotionUsageDescription: لقراءة خطواتك والطوابق والمسافة وعرضها في الودجت
+        NSHealthShareUsageDescription: لعرض خطواتك ووزنك ونبضك ونومك وتمارين ساعتك
+        NSHealthUpdateUsageDescription: لحفظ وزنك وتمارينك في تطبيق الصحة
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   KhatwatiUITests:

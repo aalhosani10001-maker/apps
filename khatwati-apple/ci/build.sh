@@ -13,7 +13,7 @@ if ! xcodebuild -project $NAME.xcodeproj -scheme $NAME -configuration Release \
 fi
 mkdir -p build/Payload "$OUT"
 cp -R "build/ios/Build/Products/Release-iphoneos/$NAME.app" build/Payload/
-codesign -f -s - "build/Payload/$NAME.app/PlugIns/"*.appex >> "$LOG" 2>&1
-codesign -f -s - "build/Payload/$NAME.app" >> "$LOG" 2>&1
+codesign -f -s - --entitlements ci/app.entitlements "build/Payload/$NAME.app/PlugIns/"*.appex >> "$LOG" 2>&1
+codesign -f -s - --entitlements ci/app.entitlements "build/Payload/$NAME.app" >> "$LOG" 2>&1
 (cd build && zip -qry "$OUT/$TAG.ipa" Payload)
 echo "نجح $TAG: $(du -h "$OUT/$TAG.ipa" | cut -f1)"

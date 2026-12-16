@@ -7,6 +7,7 @@ struct SharedInfo: Codable {
     var goal = 10_000
     var weight = 80
     var snapshot: Snapshot?
+    var health: Bool?
     var savedAt = Date.distantPast
 }
 
@@ -40,9 +41,14 @@ enum SharedBox {
         return [:]
     }()
 
+    /// هل يسمح ملف التوقيع بالصحة؟ لا ملف = غير معروف
+    static var healthInProfile: String {
+        entitlements.isEmpty ? "غير معروف" : entitlements["com.apple.developer.healthkit"] as? Bool == true ? "مسموح" : "غير مسموح"
+    }
+
     private static let folders: [URL] = {
         let groups = (entitlements["com.apple.security.application-groups"] as? [String]) ?? []
-        return groups.compactMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
+        return Set(groups + ["group.com.abdelaziz.khatwati"]).compactMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
     }()
 
     private static let keyGroups: [String] = {

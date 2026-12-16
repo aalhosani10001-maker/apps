@@ -13,6 +13,8 @@ extension Color {
     static let ink = pair(0x14171D, 0xF2F4F8)
     static let soft = pair(0x636B7A, 0x9BA3B3)
     static let move = pair(0x2563EB, 0x6C9DFF)
+    /// تعبئة خلف كتابة بيضاء
+    static let solid = pair(0x2563EB, 0x2F66E0)
 }
 
 enum StepsSize { case small, medium, large }
