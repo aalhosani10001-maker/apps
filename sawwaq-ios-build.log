@@ -1,0 +1,7 @@
+[1;31m> [1;3;39mMaking all for application Sawwaq…[m
+[0;35m==> [1;39mCopying resource directories into the application wrapper…[m
+[0;32m==> [1;39mCompiling main.m (arm64)…[m
+[0;33m==> [1;39mLinking application Sawwaq (arm64)…[m
+[0;34m==> [1;39mGenerating debug symbols for Sawwaq…[m
+[0;34m==> [1;39mStripping Sawwaq (arm64)…[m
+[0;34m==> [1;39mSigning Sawwaq…[m

@@ -1,0 +1,2 @@
+patched platform 2 min 0xf0000 sdk 0x100500 -> 0x1b0200
+نجح: /home/runner/work/apps/apps/dist/Sawwaq-2.0.0.ipa (7.5M)
