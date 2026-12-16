@@ -217,7 +217,12 @@ extension Model {
     func hours(of day: Date) async -> [DayRecord] {
         let cal = Calendar.current, start = cal.startOfDay(for: day), end = min(Date(), cal.date(byAdding: .day, value: 1, to: start)!)
         if demo {
-            return (0..<24).filter { $0 < 19 && $0 > 5 }.map { DayRecord(date: start.addingTimeInterval(Double($0) * 3600), steps: 120 + ($0 * 733) % 1100, floors: $0 % 3, meters: Double(90 + ($0 * 533) % 800)) }
+            var sample: [DayRecord] = []
+            for h in 6..<19 {
+                let steps = 120 + (h * 733) % 1100, meters = Double(90 + (h * 533) % 800)
+                sample.append(DayRecord(date: start.addingTimeInterval(Double(h) * 3600), steps: steps, floors: h % 3, meters: meters))
+            }
+            return sample
         }
         var out: [Int: DayRecord] = [:]
         if healthOn, let h = try? await limited(10, { try await HealthSource.records(from: start, to: end, hourly: true) }) {
