@@ -88,3 +88,7 @@
 ## 1.7.0 (2026-12-15) ضغط الفيديو
 - Engine/VideoCompressor.swift: إعادة ترميز إتش إي في سي بنفس الدقة والإطارات، معدل بيانات حسب البكسل (0.10/0.07/0.045)، لا يضغط إن لن يصغر 20%، يحافظ على الإتش دي آر (10 بت + خصائص الألوان)، الصوت كما هو إن كان إيه إيه سي، البيانات (التاريخ والموقع) بملف mov.
 - UI/CompressView.swift: طابور عدة فيديوهات من الصور (photoLibrary .shared للمعرّف) أو الملفات؛ الحفظ في الصور بتاريخ الأصل وموقعه ومفضلته؛ خيار حذف الأصول (المحذوفة مؤخراً)؛ ملفات الماك تُحفظ بجانب الأصل «-مضغوط.mov». زر في الرئيسية.
+
+## 1.7.3 (2026-12-17)
+- Files picker on iPhone: SwiftUI fileImporter replaced by UIKit UIDocumentPickerViewController (Support/FilePicker.swift, `.filePicker` modifier; macOS keeps fileImporter). Root cause: the SwiftUI importer lost selection when the screen re-rendered.
+- Verified by real UI test (UITests/FilesPickerTests.swift, target LaqtaUITests, runs inside ci/shots.sh): drives the picker via XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service") — Browse → On My iPhone → لقطة → tap 2 files (checkmarks) → Open → editor shows 00:08. PASSED. Create ci/uitest-only to stop shots.sh right after the test.
