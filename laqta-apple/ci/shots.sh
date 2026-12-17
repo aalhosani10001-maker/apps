@@ -20,6 +20,16 @@ xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 6
 DATA=$(xcrun simctl get_app_container "$UDID" $BID data)
 mkdir -p "$DATA/Documents"; cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/sample.mp4"
 SAMPLE="$DATA/Documents/sample.mp4"
+# اختبار حقيقي: نافذة الملفات (لمس الفيديو + زر الفتح + فتح المحرر)
+cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/second.mp4"
+xcrun simctl terminate "$UDID" $BID 2>/dev/null
+TEST_RUNNER_SHOT_DIR="$SHOTS" xcodebuild test -project Laqta.xcodeproj -scheme Laqta-iOS \
+  -destination "id=$UDID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO \
+  -only-testing:LaqtaUITests > "$ROOT/dist/$APP-uitest.log" 2>&1
+echo "UITEST_EXIT=$?" > "$SHOTS/uitest.txt"
+grep -E "error:|failed|passed|Test Case|XCTAssert" "$ROOT/dist/$APP-uitest.log" | tail -30 >> "$SHOTS/uitest.txt"
+cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/uitest-diag.log" 2>/dev/null
+xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Laqta.app
 xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID
 cp "$ROOT/$APP/Resources/Assets.xcassets/AppIcon.appiconset/icon-ios.png" "$DATA/Documents/photo.png"

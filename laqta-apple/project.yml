@@ -7,8 +7,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.7.2"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "1.7.3"
+    CURRENT_PROJECT_VERSION: "14"
     SWIFT_VERSION: "5.0"
     PRODUCT_NAME: Laqta
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -21,6 +21,9 @@ targets:
   Laqta-iOS:
     type: application
     platform: iOS
+    scheme:
+      testTargets:
+        - LaqtaUITests
     sources:
       - Sources
       - Resources
@@ -84,3 +87,16 @@ targets:
         NSPhotoLibraryUsageDescription: لاختيار الفيديوهات من الصور
         NSPhotoLibraryAddUsageDescription: لحفظ الفيديو بعد التصدير في الصور
         NSMicrophoneUsageDescription: لتسجيل التعليق الصوتي على الفيديو
+  LaqtaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Laqta-iOS
+    settings:
+      base:
+        PRODUCT_NAME: LaqtaUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.laqta.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Laqta-iOS

@@ -94,11 +94,10 @@ struct EditorView: View {
         .photosPicker(isPresented: $showPicker, selection: $pickerItems, selectionBehavior: .ordered,
                       matching: importMode == .clips ? .any(of: [.videos, .images]) : importMode == .sticker ? .images : .videos,
                       preferredItemEncoding: .current)
-        .fileImporter(isPresented: $showFiles,
-                      allowedContentTypes: (importMode == .clips || importMode == .layer) ? [.movie, .video, .audiovisualContent, .image]
-                        : importMode == .sticker ? [.image] : [.audio, .movie, .audiovisualContent],
-                      allowsMultipleSelection: Platform.multiFilePick) { r in
-            if case .success(let urls) = r { importURLs(urls) }
+        .filePicker(isPresented: $showFiles,
+                    types: (importMode == .clips || importMode == .layer) ? [.movie, .video, .audiovisualContent, .image]
+                        : importMode == .sticker ? [.image] : [.audio, .movie, .audiovisualContent]) { urls in
+            do { importURLs(urls) }
         }
         .onChange(of: pickerItems) { items in
             guard !items.isEmpty else { return }

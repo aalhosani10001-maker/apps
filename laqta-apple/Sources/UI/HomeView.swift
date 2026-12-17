@@ -48,9 +48,8 @@ struct HomeView: View {
             pickerItems = []
             createFrom { pid in await MediaImport.clips(from: items, projectID: pid, store: store) }
         }
-        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .audiovisualContent, .image],
-                      allowsMultipleSelection: Platform.multiFilePick) { r in
-            if case .success(let urls) = r {
+        .filePicker(isPresented: $showFiles, types: [.movie, .video, .audiovisualContent, .image]) { urls in
+            do {
                 createFrom { pid in await MediaImport.clips(from: urls, projectID: pid, store: store) }
             }
         }

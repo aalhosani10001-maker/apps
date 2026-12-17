@@ -245,9 +245,8 @@ struct CompressView: View {
             q.add(photos: items)
             picks = []
         }
-        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .audiovisualContent, .mpeg4Movie, .quickTimeMovie],
-                      allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r { q.add(files: urls) }
+        .filePicker(isPresented: $showFiles, types: [.movie, .video, .audiovisualContent, .mpeg4Movie, .quickTimeMovie]) { urls in
+            do { q.add(files: urls) }
         }
         .onDisappear { q.cancel() }
         .task {
