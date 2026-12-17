@@ -1,0 +1,120 @@
+Attributes: Application, 0x10b52b7e0, pid: 51456, label: 'Files'
+Element subtree:
+ →Application, 0x10b52b7e0, pid: 51456, label: 'Files'
+    Window (Main), 0x10b40cc10, {{0.0, 0.0}, {430.0, 932.0}}
+      Other, 0x10b421a80, {{0.0, 0.0}, {430.0, 932.0}}
+        Other, 0x10b41faf0, {{0.0, 69.0}, {430.0, 863.0}}
+          Image, 0x10b4213e0, {{-150.0, -81.0}, {730.0, 1163.0}}
+          Other, 0x10b421e10, {{0.0, 69.0}, {430.0, 863.0}}
+            Other, 0x10b423230, {{0.0, 69.0}, {430.0, 863.0}}
+              Other, 0x10b421730, {{0.0, 69.0}, {430.0, 863.0}}
+                Other, 0x10b4224c0, {{0.0, 69.0}, {430.0, 863.0}}
+                  Other, 0x10b4201c0, {{0.0, 69.0}, {430.0, 863.0}}
+                    Other, 0x10b422160, {{0.0, 69.0}, {430.0, 863.0}}
+                    Other, 0x10b4235a0, {{0.0, 69.0}, {430.0, 863.0}}
+                      Other, 0x10b422b60, {{0.0, 69.0}, {430.0, 863.0}}
+                        Other, 0x10b636ed0, {{0.0, 69.0}, {430.0, 863.0}}
+                          Other, 0x10b368960, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'Browse View (Picker)'
+                            Other, 0x10b30f690, {{0.0, 69.0}, {430.0, 863.0}}
+                              Other, 0x10b34f3d0, {{0.0, 69.0}, {430.0, 863.0}}
+                                Other, 0x10b3459c0, {{0.0, 69.0}, {430.0, 863.0}}
+                                  Other, 0x10b346090, {{0.0, 69.0}, {430.0, 863.0}}
+                                  Other, 0x10b348a10, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone'
+                                    NavigationBar, 0x10b34bd70, {{0.0, 89.0}, {430.0, 114.0}}, identifier: 'FullDocumentManagerViewControllerNavigationBar'
+                                      Button, 0x10b3478e0, {{20.0, 84.6}, {52.8, 52.8}}, identifier: 'BackButton', label: 'Browse'
+                                      StaticText, 0x10b612970, {{160.0, 100.7}, {109.7, 20.7}}, label: 'On My iPhone'
+                                      Button, 0x10b6066f0, {{306.0, 89.4}, {43.2, 43.2}}, identifier: 'DOC.itemCollectionMenuButton.Icons', label: 'Icons'
+                                      Button, 0x10b63e380, {{370.0, 93.0}, {36.0, 36.0}}, label: 'إلغاء'
+                                      SearchField, 0x10b63adb0, {{20.0, 144.0}, {390.0, 44.0}}, label: 'Search', placeholderValue: 'Search'
+                                        Image, 0x10b63aed0, {{32.0, 156.0}, {20.7, 19.3}}, identifier: 'magnifyingglass', label: 'Search'
+                                    Other, 0x10b63aff0, {{0.0, 69.0}, {430.0, 863.0}}
+                                      Other, 0x10b63b110, {{0.0, 69.0}, {430.0, 863.0}}
+                                        Other, 0x10b63b230, {{0.0, 69.0}, {430.0, 863.0}}
+                                          Other, 0x10b63b350, {{0.0, 69.0}, {430.0, 863.0}}
+                                            ScrollView, 0x10b63b470, {{0.0, 69.0}, {430.0, 863.0}}
+                                              Other, 0x10b63b590, {{0.0, 69.0}, {430.0, 863.0}}
+                                                Other, 0x10b63b6b0, {{0.0, 69.0}, {430.0, 183.8}}
+                                                Other, 0x10b63b7d0, {{0.0, 784.2}, {430.0, 147.8}}
+                                              Other, 0x10b63b8f0, {{0.0, 69.0}, {430.0, 863.0}}
+                                                Other, 0x10b63ba10, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Image, 0x10b63bb30, {{-120.0, -110.0}, {670.0, 358.0}}, identifier: 'AdditionalDimmingOverlay'
+                                                  Other, 0x10b52dd10, {{0.0, 69.0}, {430.0, 119.0}}
+                                                  Other, 0x10b52d6f0, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b52bd80, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Other, 0x10b349790, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b3490c0, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Other, 0x10b34ac50, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b34b690, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b34b340, {{0.0, 69.0}, {430.0, 183.8}}
+                                                Other, 0x10b34a8e0, {{0.0, 784.2}, {430.0, 147.8}}
+                                                  Image, 0x10b34afb0, {{-120.0, 789.0}, {670.0, 286.0}}, identifier: 'AdditionalDimmingOverlay'
+                                                  Other, 0x10b347540, {{0.0, 784.2}, {430.0, 147.8}}
+                                                    Other, 0x10b34ba00, {{0.0, 784.2}, {430.0, 147.8}}
+                                                  Other, 0x10b349b00, {{0.0, 784.2}, {430.0, 147.8}}
+                                                    Other, 0x10b348d60, {{0.0, 784.2}, {430.0, 147.8}}
+                                                    Other, 0x10b423ae0, {{0.0, 784.2}, {430.0, 147.8}}
+                                              CollectionView, 0x10b423e50, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'File View', value: Icon Mode
+                                                Cell, 0x10b4241c0, {{10.0, 213.0}, {131.3, 189.7}}, identifier: 'لقطة, Container', label: 'لقطة, 2 items'
+                                                  Other, 0x10b422810, {{10.0, 213.0}, {131.3, 189.7}}
+                                                  Other, 0x10b421050, {{10.0, 213.0}, {131.3, 189.7}}
+                                                    Other, 0x10b424540, {{33.7, 217.0}, {84.0, 84.0}}
+                                                      Image, 0x10b424890, {{33.7, 217.0}, {84.0, 84.0}}
+                                                    Other, 0x10b424c00, {{13.0, 306.0}, {125.3, 55.7}}
+                                                      StaticText, 0x10b424f80, {{13.0, 306.0}, {125.3, 20.0}}, label: 'لقطة'
+                                                      StaticText, 0x10b4252d0, {{13.0, 329.0}, {125.3, 14.3}}, label: '2 items'
+                                                      StaticText, 0x10b425650, {{13.0, 347.3}, {125.3, 14.3}}
+                                                Other, 0x10b425d00, {{0.0, 811.0}, {430.0, 38.0}}
+                                                  Other, 0x10b4259a0, {{0.0, 811.0}, {430.0, 38.0}}, identifier: 'DOCItemCollectionViewFooterViewIdentifier'
+                                                    StaticText, 0x10b4263e0, {{193.3, 811.0}, {43.7, 18.0}}, label: '1 item'
+                                                Other, 0x10b426aa0, {{397.0, 203.0}, {30.0, 646.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                  Other, 0x10b426080, {{424.0, 588.3}, {3.0, 257.7}}
+                                                Other, 0x10b426740, {{397.0, 203.0}, {30.0, 646.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                  Other, 0x10b427840, {{424.0, 588.3}, {3.0, 257.7}}
+                                              Other, 0x10b426df0, {{397.0, 203.0}, {30.0, 646.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                Other, 0x10b427180, {{424.0, 839.0}, {3.0, 7.0}}
+                                              Other, 0x10b427f10, {{49.3, 816.0}, {331.3, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                Other, 0x10b427bc0, {{370.7, 843.0}, {7.0, 3.0}}
+                                              Other, 0x10b428910, {{397.0, 203.0}, {30.0, 646.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                Other, 0x10b4285c0, {{424.0, 839.0}, {3.0, 7.0}}
+                                              Other, 0x10b429000, {{49.3, 816.0}, {331.3, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                Other, 0x10b428ca0, {{370.7, 843.0}, {7.0, 3.0}}
+                                    Other, 0x10b429350, {{0.0, 69.0}, {430.0, 863.0}}
+                                      Other, 0x10b4296d0, {{0.0, 69.0}, {430.0, 863.0}}
+                            Other, 0x10b429a70, {{0.0, 69.0}, {430.0, 863.0}}
+                              Other, 0x10b42a140, {{0.0, 69.0}, {430.0, 863.0}}
+                      Other, 0x10b42b210, {{0.0, 849.0}, {430.0, 83.0}}
+                        Other, 0x10b42b590, {{0.0, 69.0}, {430.0, 863.0}}
+                          TabBar, 0x10b42b910, {{0.0, 849.0}, {430.0, 83.0}}, identifier: 'DOC.browsingModeTabBar', label: 'Tab Bar'
+                            Other, 0x10b42bc80, {{78.0, 849.0}, {274.0, 62.0}}
+                              Other, 0x10b4465c0, {{78.0, 849.0}, {94.0, 54.0}}
+                              Other, 0x10b349e60, {{78.0, 849.0}, {274.0, 62.0}}
+                                Button, 0x10b34a1d0, {{82.0, 853.0}, {94.0, 54.0}}, label: 'Recents'
+                                  Image, 0x10b34c0e0, {{115.0, 859.3}, {27.3, 27.3}}, identifier: 'clock.fill', label: 'clock'
+                                Button, 0x10b348690, {{168.0, 853.0}, {94.0, 54.0}}, label: 'Shared'
+                                  Image, 0x10b349420, {{199.0, 858.3}, {35.0, 27.0}}, identifier: 'folder.fill.badge.person.crop', label: 'Shared Folder'
+                                Button, 0x10b34c460, {{254.0, 853.0}, {94.0, 54.0}}, label: 'Browse', Selected
+                                  Image, 0x10b34a560, {{285.0, 860.3}, {32.0, 25.0}}, identifier: 'folder.fill', label: 'move'
+                              Other, 0x10b34c7a0, {{254.0, 853.0}, {94.0, 54.0}}
+                                Other, 0x10b351d40, {{254.0, 853.0}, {94.0, 54.0}}
+                                  Other, 0x10b34caf0, {{254.0, 853.0}, {94.0, 54.0}}
+                                  Other, 0x10b34ce60, {{254.0, 853.0}, {94.0, 54.0}}
+                                    Other, 0x10b34d1c0, {{254.0, 853.0}, {94.0, 54.0}}
+                                      Other, 0x10b34d530, {{254.0, 853.0}, {94.0, 54.0}}
+                                        Other, 0x10b34dc10, {{254.0, 853.0}, {94.0, 54.0}}
+                                      Other, 0x10b34d8b0, {{254.0, 853.0}, {94.0, 54.0}}
+                                    Other, 0x10b34df70, {{254.0, 853.0}, {94.0, 54.0}}
+                        Other, 0x10b34e2d0, {{0.0, 849.0}, {430.0, 83.0}}
+                          Other, 0x10b34e9b0, {{0.0, 849.0}, {430.0, 83.0}}
+                            Other, 0x10b63bc50, {{0.0, 849.0}, {430.0, 83.0}}
+                              Other, 0x10b63bd70, {{0.0, 849.0}, {430.0, 83.0}}
+                                Other, 0x10b63be90, {{0.0, 849.0}, {430.0, 83.0}}
+                                  Other, 0x10b63bfb0, {{0.0, 849.0}, {430.0, 83.0}}
+                              Other, 0x10b63c0d0, {{0.0, 849.0}, {430.0, 83.0}}
+                                Other, 0x10b63c1f0, {{0.0, 849.0}, {430.0, 83.0}}
+Path to element:
+ →Application, 0x10b52b7e0, pid: 51456, label: 'Files'
+Query chain:
+ →Find: Application 'com.apple.DocumentManagerUICore.Service'
+  Output: {
+    Application, 0x10b34fa90, pid: 51456, label: 'Files'
+  }

@@ -1,0 +1,8 @@
+UITEST_EXIT=0
+Ignoring --strip-bitcode because --sign was not passed
+Ignoring --strip-bitcode because --sign was not passed
+Test Case '-[LaqtaUITests.FilesPickerTests testPickTwoVideosFromFiles]' started.
+Test Case '-[LaqtaUITests.FilesPickerTests testPickTwoVideosFromFiles]' passed (371.345 seconds).
+Test Suite 'FilesPickerTests' passed at 2026-12-17 17:59:23.475.
+Test Suite 'LaqtaUITests.xctest' passed at 2026-12-17 17:59:23.477.
+Test Suite 'All tests' passed at 2026-12-17 17:59:23.479.

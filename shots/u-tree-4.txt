@@ -1,0 +1,129 @@
+Attributes: Application, 0x10b314430, pid: 51456, label: 'Files'
+Element subtree:
+ →Application, 0x10b314430, pid: 51456, label: 'Files'
+    Window (Main), 0x10b335140, {{0.0, 0.0}, {430.0, 932.0}}
+      Other, 0x10b36bbb0, {{0.0, 0.0}, {430.0, 932.0}}
+        Other, 0x10b36bcd0, {{0.0, 69.0}, {430.0, 863.0}}
+          Image, 0x10b36ad10, {{-150.0, -81.0}, {730.0, 1163.0}}
+          Other, 0x10b36b130, {{0.0, 69.0}, {430.0, 863.0}}
+            Other, 0x10b36bdf0, {{0.0, 69.0}, {430.0, 863.0}}
+              Other, 0x10b36bf10, {{0.0, 69.0}, {430.0, 863.0}}
+                Other, 0x10b36c030, {{0.0, 69.0}, {430.0, 863.0}}
+                  Other, 0x10b36c150, {{0.0, 69.0}, {430.0, 863.0}}
+                    Other, 0x10b36c270, {{0.0, 69.0}, {430.0, 863.0}}
+                    Other, 0x10b36c390, {{0.0, 69.0}, {430.0, 863.0}}
+                      Other, 0x10b36c4b0, {{0.0, 69.0}, {430.0, 863.0}}
+                        Other, 0x10b35f790, {{0.0, 69.0}, {430.0, 863.0}}
+                          Other, 0x10b35f8b0, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'Browse View (Picker)'
+                            Other, 0x10b35f9d0, {{0.0, 69.0}, {430.0, 863.0}}
+                              Other, 0x10b35faf0, {{0.0, 69.0}, {430.0, 863.0}}
+                                Other, 0x10b36c710, {{0.0, 69.0}, {430.0, 863.0}}
+                                  Other, 0x10b36c830, {{0.0, 69.0}, {430.0, 863.0}}
+                                  Other, 0x10b36c950, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: لقطة'
+                                    NavigationBar, 0x10b36ca70, {{0.0, 89.0}, {430.0, 114.0}}, identifier: 'FullDocumentManagerViewControllerNavigationBar'
+                                      Button, 0x10b36cb90, {{20.0, 89.0}, {44.0, 44.0}}, identifier: 'BackButton', label: 'On My iPhone'
+                                      Button, 0x10b36ccb0, {{184.0, 100.7}, {36.0, 20.7}}, label: 'لقطة, Actions Menu'
+                                      Button, 0x10b36cdd0, {{283.0, 93.0}, {36.0, 36.0}}, identifier: 'DOC.itemCollectionMenuButton.Icons', label: 'Icons'
+                                      Button, 0x10b36cef0, {{339.0, 93.0}, {67.0, 36.0}}, label: 'Open'
+                                      SearchField, 0x10b36d010, {{20.0, 144.0}, {390.0, 44.0}}, label: 'Search', placeholderValue: 'Search'
+                                        Image, 0x10b36d130, {{32.0, 156.0}, {20.7, 19.3}}, identifier: 'magnifyingglass', label: 'Search'
+                                    Other, 0x10b36d250, {{0.0, 69.0}, {430.0, 863.0}}
+                                      Other, 0x10b36d370, {{0.0, 69.0}, {430.0, 863.0}}
+                                        Other, 0x10b36d490, {{0.0, 69.0}, {430.0, 863.0}}
+                                          Other, 0x10b36d5b0, {{0.0, 69.0}, {430.0, 863.0}}
+                                            ScrollView, 0x10b36d6d0, {{0.0, 69.0}, {430.0, 863.0}}
+                                              Other, 0x10b36d7f0, {{0.0, 69.0}, {430.0, 863.0}}
+                                                Other, 0x10b36d910, {{0.0, 69.0}, {430.0, 183.8}}
+                                                Other, 0x10b36da30, {{0.0, 791.2}, {430.0, 140.8}}
+                                              Other, 0x10b36db50, {{0.0, 69.0}, {430.0, 863.0}}
+                                                Other, 0x10b36dc70, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Image, 0x10b36dd90, {{-120.0, -110.0}, {670.0, 358.0}}, identifier: 'AdditionalDimmingOverlay'
+                                                  Other, 0x10b36deb0, {{0.0, 69.0}, {430.0, 119.0}}
+                                                  Other, 0x10b36dfd0, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b36e0f0, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Other, 0x10b36e210, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b36e330, {{0.0, 69.0}, {430.0, 183.8}}
+                                                  Other, 0x10b36e450, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b36e570, {{0.0, 69.0}, {430.0, 183.8}}
+                                                    Other, 0x10b36e690, {{0.0, 69.0}, {430.0, 183.8}}
+                                                Other, 0x10b36e7b0, {{0.0, 791.2}, {430.0, 140.8}}
+                                                  Image, 0x10b36e8d0, {{-120.0, 796.0}, {670.0, 272.0}}, identifier: 'AdditionalDimmingOverlay'
+                                                  Other, 0x10b36e9f0, {{0.0, 791.2}, {430.0, 140.8}}
+                                                    Other, 0x10b36eb10, {{0.0, 791.2}, {430.0, 140.8}}
+                                                  Other, 0x10b36ef30, {{0.0, 791.2}, {430.0, 140.8}}
+                                                    Other, 0x10b36f050, {{0.0, 791.2}, {430.0, 140.8}}
+                                                    Other, 0x10b36f170, {{0.0, 791.2}, {430.0, 140.8}}
+                                              CollectionView, 0x10b36f290, {{0.0, 69.0}, {430.0, 863.0}}, identifier: 'File View', value: Icon Mode
+                                                Cell, 0x10b36f3b0, {{10.0, 213.0}, {131.3, 189.7}}, identifier: 'sample, mp4', label: 'sample, mp4, 5:43 PM, 601 KB', Selected
+                                                  Other, 0x10b36f4d0, {{10.0, 213.0}, {131.3, 189.7}}
+                                                    Other, 0x10b36f5f0, {{29.7, 213.0}, {92.0, 92.0}}
+                                                    Other, 0x10b36f710, {{8.0, 306.0}, {135.3, 20.0}}
+                                                  Other, 0x10b36f830, {{10.0, 213.0}, {131.3, 189.7}}
+                                                  Other, 0x10b36f950, {{10.0, 213.0}, {131.3, 189.7}}
+                                                    Other, 0x10b36fa70, {{33.7, 217.0}, {84.0, 84.0}}
+                                                      Image, 0x10b36fb90, {{52.3, 217.0}, {47.0, 84.0}}
+                                                      Other, 0x10b36fcb0, {{52.3, 217.0}, {47.0, 84.0}}
+                                                    Image, 0x10b36fdd0, {{60.7, 261.2}, {30.0, 30.0}}
+                                                    Image, 0x10b36fef0, {{61.7, 262.7}, {28.0, 28.0}}, identifier: 'checkmark.circle.platter', label: 'checkmark.circle.platter'
+                                                    Other, 0x10b370010, {{13.0, 306.0}, {125.3, 55.7}}
+                                                      StaticText, 0x10b370130, {{13.0, 306.0}, {125.3, 20.0}}, label: 'sample'
+                                                      StaticText, 0x10b370250, {{13.0, 329.0}, {125.3, 14.3}}, label: '5:43 PM'
+                                                      StaticText, 0x10b370370, {{13.0, 347.3}, {125.3, 14.3}}, label: '601 KB'
+                                                Cell, 0x10b370490, {{149.3, 213.0}, {131.3, 189.7}}, identifier: 'second, mp4', label: 'second, mp4, 5:43 PM, 601 KB', Selected
+                                                  Other, 0x10b3705b0, {{149.3, 213.0}, {131.3, 189.7}}
+                                                    Other, 0x10b3706d0, {{169.0, 213.0}, {92.0, 92.0}}
+                                                    Other, 0x10b3707f0, {{147.3, 306.0}, {135.3, 20.0}}
+                                                  Other, 0x10b370910, {{149.3, 213.0}, {131.3, 189.7}}
+                                                  Other, 0x10b370a30, {{149.3, 213.0}, {131.3, 189.7}}
+                                                    Other, 0x10b370b50, {{173.0, 217.0}, {84.0, 84.0}}
+                                                      Image, 0x10b370c70, {{191.7, 217.0}, {47.0, 84.0}}
+                                                      Other, 0x10b370d90, {{191.7, 217.0}, {47.0, 84.0}}
+                                                    Image, 0x10b370eb0, {{200.0, 261.2}, {30.0, 30.0}}
+                                                    Image, 0x10b370fd0, {{201.0, 262.7}, {28.0, 28.0}}, identifier: 'checkmark.circle.platter', label: 'checkmark.circle.platter'
+                                                    Other, 0x10b3710f0, {{152.3, 306.0}, {125.3, 55.7}}
+                                                      StaticText, 0x10b371210, {{152.3, 306.0}, {125.3, 20.0}}, label: 'second'
+                                                      StaticText, 0x10b371330, {{152.3, 329.0}, {125.3, 14.3}}, label: '5:43 PM'
+                                                      StaticText, 0x10b371450, {{152.3, 347.3}, {125.3, 14.3}}, label: '601 KB'
+                                                Other, 0x10b371570, {{0.0, 808.0}, {430.0, 38.0}}
+                                                  Other, 0x10b371690, {{0.0, 808.0}, {430.0, 38.0}}, identifier: 'DOCItemCollectionViewFooterViewIdentifier'
+                                                    StaticText, 0x10b3717b0, {{188.0, 808.0}, {54.0, 18.0}}, label: '2 items'
+                                                Other, 0x10b3718d0, {{397.0, 203.0}, {30.0, 643.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                  Other, 0x10b3719f0, {{424.0, 591.3}, {3.0, 251.7}}
+                                                Other, 0x10b371b10, {{397.0, 203.0}, {30.0, 643.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                  Other, 0x10b371c30, {{424.0, 591.3}, {3.0, 251.7}}
+                                              Other, 0x10b371d50, {{397.0, 203.0}, {30.0, 643.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                Other, 0x10b371e70, {{424.0, 206.0}, {3.0, 637.0}}
+                                              Other, 0x10b371f90, {{49.3, 813.0}, {331.3, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                Other, 0x10b3720b0, {{52.3, 840.0}, {325.3, 3.0}}
+                                              Other, 0x10b3721d0, {{397.0, 203.0}, {30.0, 643.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                Other, 0x10b3722f0, {{424.0, 206.0}, {3.0, 637.0}}
+                                              Other, 0x10b372410, {{49.3, 813.0}, {331.3, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                Other, 0x10b372530, {{52.3, 840.0}, {325.3, 3.0}}
+                                    Other, 0x10b372650, {{0.0, 69.0}, {430.0, 863.0}}
+                                      Other, 0x10b372770, {{0.0, 69.0}, {430.0, 863.0}}
+                                        Other, 0x10b372890, {{0.0, 846.0}, {430.0, 86.0}}
+                                          Other, 0x10b3729b0, {{28.0, 856.0}, {374.0, 48.0}}
+                                            Other, 0x10b372ad0, {{28.0, 856.0}, {374.0, 48.0}}
+                                              Other, 0x10b372bf0, {{28.0, 856.0}, {0.0, 0.0}}
+                                                Other, 0x10b372d10, {{28.0, 856.0}, {105.0, 48.0}}
+                                                  Other, 0x10b422ba0, {{28.0, 856.0}, {105.0, 48.0}}
+                                                    Other, 0x10b4235a0, {{33.0, 861.0}, {95.0, 38.0}}
+                                                      Other, 0x10b4263e0, {{33.0, 861.0}, {95.0, 38.0}}
+                                                        Button, 0x10b42b910, {{33.0, 861.0}, {95.0, 38.0}}, label: 'Select All', Disabled
+                                                Other, 0x10b4201c0, {{277.3, 856.0}, {124.7, 48.0}}
+                                                  Other, 0x10b42bc80, {{277.3, 856.0}, {124.7, 48.0}}
+                                                    Other, 0x10b42a140, {{282.3, 861.0}, {114.7, 38.0}}
+                                                      Other, 0x10b4465c0, {{282.3, 861.0}, {114.7, 38.0}}
+                                                        Button, 0x10b429350, {{282.3, 861.0}, {114.7, 38.0}}, label: 'Deselect All'
+                            Other, 0x10b428ca0, {{0.0, 69.0}, {430.0, 863.0}}
+                              Other, 0x10b427f10, {{0.0, 69.0}, {430.0, 863.0}}
+                      Other, 0x10b4285c0, {{0.0, 849.0}, {430.0, 83.0}}
+                        Other, 0x10b426df0, {{0.0, 69.0}, {430.0, 863.0}}
+                        Other, 0x10b429000, {{0.0, 849.0}, {430.0, 83.0}}
+Path to element:
+ →Application, 0x10b314430, pid: 51456, label: 'Files'
+Query chain:
+ →Find: Application 'com.apple.DocumentManagerUICore.Service'
+  Output: {
+    Application, 0x10b6391d0, pid: 51456, label: 'Files'
+  }
