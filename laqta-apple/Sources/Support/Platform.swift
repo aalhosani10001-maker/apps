@@ -9,6 +9,15 @@ import AppKit
 #endif
 
 enum Platform {
+    /// على الجوال: لمسة واحدة على الملف تفتحه مباشرة (التحديد المتعدد يحتاج زر «فتح» ويربك)
+    static var multiFilePick: Bool {
+        #if os(macOS)
+        return true
+        #else
+        return false
+        #endif
+    }
+
     /// زر الأوامر مضغوط الآن (الماك) لإضافة عناصر إلى التحديد
     static var commandHeld: Bool {
         #if os(macOS)

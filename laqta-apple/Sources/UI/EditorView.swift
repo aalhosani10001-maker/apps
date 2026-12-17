@@ -95,8 +95,9 @@ struct EditorView: View {
                       matching: importMode == .clips ? .any(of: [.videos, .images]) : importMode == .sticker ? .images : .videos,
                       preferredItemEncoding: .current)
         .fileImporter(isPresented: $showFiles,
-                      allowedContentTypes: importMode == .clips ? [.movie, .image] : importMode == .sticker ? [.image] : [.audio, .movie],
-                      allowsMultipleSelection: true) { r in
+                      allowedContentTypes: (importMode == .clips || importMode == .layer) ? [.movie, .video, .audiovisualContent, .image]
+                        : importMode == .sticker ? [.image] : [.audio, .movie, .audiovisualContent],
+                      allowsMultipleSelection: Platform.multiFilePick) { r in
             if case .success(let urls) = r { importURLs(urls) }
         }
         .onChange(of: pickerItems) { items in

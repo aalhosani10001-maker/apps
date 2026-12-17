@@ -192,6 +192,10 @@ struct CompressView: View {
                 .buttonStyle(.plain)
             }
             .disabled(q.running)
+            #if os(iOS)
+            Text("في الملفات: المس الفيديوهات لتحديدها، ثم اضغط زر الفتح بالأعلى.")
+                .font(.caption).foregroundStyle(Theme.text2)
+            #endif
 
             Picker("المستوى", selection: $q.level) {
                 ForEach(CompressLevel.allCases) { Text($0.title).tag($0) }
@@ -241,7 +245,7 @@ struct CompressView: View {
             q.add(photos: items)
             picks = []
         }
-        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .mpeg4Movie, .quickTimeMovie],
+        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .audiovisualContent, .mpeg4Movie, .quickTimeMovie],
                       allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { q.add(files: urls) }
         }
