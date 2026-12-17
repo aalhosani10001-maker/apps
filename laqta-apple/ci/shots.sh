@@ -30,6 +30,7 @@ echo "UITEST_EXIT=$?" > "$SHOTS/uitest.txt"
 grep -E "error:|failed|passed|Test Case|XCTAssert" "$ROOT/dist/$APP-uitest.log" | tail -30 >> "$SHOTS/uitest.txt"
 cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/uitest-diag.log" 2>/dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Laqta.app
+[ -f "$ROOT/$APP/ci/uitest-only" ] && { echo "اختبار الملفات فقط"; exit 0; }
 xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID
 cp "$ROOT/$APP/Resources/Assets.xcassets/AppIcon.appiconset/icon-ios.png" "$DATA/Documents/photo.png"

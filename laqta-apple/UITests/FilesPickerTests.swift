@@ -10,9 +10,9 @@ final class FilesPickerTests: XCTestCase {
     }
 
     private func tapIfExists(_ app: XCUIApplication, _ label: String, wait: TimeInterval = 4) -> Bool {
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-        guard e.waitForExistence(timeout: wait), e.isHittable else { return false }
-        e.tap()
+        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        guard e.waitForExistence(timeout: wait) else { return false }
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(2)
         return true
     }
@@ -35,12 +35,14 @@ final class FilesPickerTests: XCTestCase {
 
         // تحديد فيديوهين
         let all = app.descendants(matching: .any)
-        let a = all.matching(NSPredicate(format: "label BEGINSWITH 'sample'")).firstMatch
-        XCTAssertTrue(a.waitForExistence(timeout: 15), "الفيديو التجريبي غير ظاهر في نافذة الملفات")
-        a.tap()
+        let a = all.matching(NSPredicate(format: "label CONTAINS 'sample'")).firstMatch
+        let found = a.waitForExistence(timeout: 15)
+        try? app.debugDescription.write(toFile: "\(dir)/u-tree.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(found, "الفيديو التجريبي غير ظاهر في نافذة الملفات")
+        a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
-        let b = all.matching(NSPredicate(format: "label BEGINSWITH 'second'")).firstMatch
-        if b.waitForExistence(timeout: 3) { b.tap(); sleep(1) }
+        let b = all.matching(NSPredicate(format: "label CONTAINS 'second'")).firstMatch
+        if b.waitForExistence(timeout: 3) { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         shot("u3-selected")
 
         // زر الفتح
