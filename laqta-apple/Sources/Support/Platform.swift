@@ -9,12 +9,15 @@ import AppKit
 #endif
 
 enum Platform {
-    /// على الجوال: لمسة واحدة على الملف تفتحه مباشرة (التحديد المتعدد يحتاج زر «فتح» ويربك)
-    static var multiFilePick: Bool {
+    /// اختيار عدة ملفات مرة واحدة (على الجوال: المس الملفات ثم زر الفتح أو علامة الصح بالأعلى)
+    static var multiFilePick: Bool { true }
+
+    /// تلميح يظهر قبل فتح نافذة الملفات على الجوال
+    static var filesHint: String {
         #if os(macOS)
-        return true
+        return ""
         #else
-        return false
+        return "في الملفات: المس الفيديوهات لتحديدها (تظهر عليها علامة صح)، ثم اضغط زر الفتح أو علامة الصح ✓ بالأعلى."
         #endif
     }
 

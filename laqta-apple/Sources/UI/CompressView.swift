@@ -193,7 +193,7 @@ struct CompressView: View {
             }
             .disabled(q.running)
             #if os(iOS)
-            Text("في الملفات: المس الفيديوهات لتحديدها، ثم اضغط زر الفتح بالأعلى.")
+            Text(Platform.filesHint)
                 .font(.caption).foregroundStyle(Theme.text2)
             #endif
 

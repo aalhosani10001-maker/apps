@@ -22,6 +22,10 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 newButtons
+                if !Platform.filesHint.isEmpty {
+                    Text(Platform.filesHint).font(.caption).foregroundStyle(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 compressButton
                 if store.projects.isEmpty {
                     Text("لا توجد مشاريع بعد. ابدأ بمشروع جديد من الأعلى.")

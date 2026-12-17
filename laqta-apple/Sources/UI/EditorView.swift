@@ -109,7 +109,7 @@ struct EditorView: View {
             Button("فيديو أو صورة من الصور") { importMode = .clips; showPicker = true }
             Button("من الملفات") { importMode = .clips; showFiles = true }
             Button("إلغاء", role: .cancel) {}
-        }
+        } message: { Text(Platform.filesHint) }
         .confirmationDialog("إضافة موسيقى أو صوت", isPresented: $showMusicChoice) {
             Button("ألّف موسيقى جديدة (مجاناً)") { m.pause(); sheet = .music }
             Button("ملف صوتي من الملفات") { importMode = .audio; showFiles = true }
@@ -120,7 +120,7 @@ struct EditorView: View {
             Button("فيديو أو صورة من الصور") { importMode = .layer; showPicker = true }
             Button("من الملفات") { importMode = .layer; showFiles = true }
             Button("إلغاء", role: .cancel) {}
-        }
+        } message: { Text(Platform.filesHint) }
         .confirmationDialog("إضافة ملصق أو شعار", isPresented: $showStickerChoice) {
             Button("صورة من الصور") { importMode = .sticker; showPicker = true }
             Button("من الملفات (يفضّل بخلفية شفافة)") { importMode = .sticker; showFiles = true }
