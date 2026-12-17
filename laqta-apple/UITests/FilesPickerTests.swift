@@ -45,16 +45,31 @@ final class FilesPickerTests: XCTestCase {
         let files = app.buttons.matching(NSPredicate(format: "label CONTAINS 'من الملفات'")).firstMatch
         XCTAssertTrue(files.waitForExistence(timeout: 30), "زر من الملفات غير موجود")
         files.tap()
-        sleep(6)
+        let svc = XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")
+        func dump(_ t: String) { try? svc.debugDescription.write(toFile: "\(dir)/u-tree-\(t).txt", atomically: true, encoding: .utf8) }
+        func el(_ label: String) -> XCUIElement {
+            svc.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        }
+        func tapEl(_ label: String, _ wait: TimeInterval = 15) -> Bool {
+            let e = el(label)
+            guard e.waitForExistence(timeout: wait) else { return false }
+            e.tap(); sleep(2); return true
+        }
+        XCTAssertTrue(el("Browse").waitForExistence(timeout: 40), "نافذة الملفات لم تظهر")
         shot("u1-picker")
-        _ = tap(app, ["لقطة"], fallback: CGPoint(x: 76, y: 266), tag: "1")
-        sleep(2); shot("u2-folder")
-        _ = tap(app, ["sample"], fallback: CGPoint(x: 76, y: 266), tag: "2")
-        _ = tap(app, ["second"], fallback: CGPoint(x: 215, y: 266), tag: "3")
-        shot("u3-selected")
-        let opened = tap(app, ["Open", "فتح"], fallback: nil, tag: "4")
-        sleep(3); shot("u4-after-open")
-        XCTAssertTrue(opened, "زر الفتح غير موجود")
+        _ = tapEl("Browse"); _ = tapEl("Browse", 3)
+        dump("1"); shot("u2-browse")
+        XCTAssertTrue(tapEl("On My"), "مكان على الآيفون غير موجود")
+        dump("2")
+        XCTAssertTrue(tapEl("لقطة"), "مجلد لقطة غير موجود")
+        dump("3"); shot("u3-folder")
+        XCTAssertTrue(tapEl("sample"), "الفيديو الأول غير موجود")
+        XCTAssertTrue(tapEl("second"), "الفيديو الثاني غير موجود")
+        dump("4"); shot("u4-selected")
+        let open = svc.buttons.matching(NSPredicate(format: "label IN %@ OR identifier CONTAINS 'Open' OR identifier CONTAINS 'Done'", ["Open", "Done", "فتح", "تم"])).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "زر الفتح غير موجود")
+        XCTAssertTrue(open.isEnabled, "زر الفتح غير مفعّل بعد التحديد")
+        open.tap()
         let ok = app.buttons["تصدير"].firstMatch.waitForExistence(timeout: 90)
         shot("u5-editor")
         XCTAssertTrue(ok, "المحرر لم يفتح بعد اختيار الملفات")
