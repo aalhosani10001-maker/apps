@@ -1,10 +1,68 @@
 #import "MN.h"
+#import <Security/Security.h>
 
 // 3.9: الودجت — التطبيق يكتب لقطة «مسلسلاتي» في مجلد مشترك، والودجت يقرأها
 // وعلامات «شاهدت» من الودجت تُكتب في pending.json ويطبّقها التطبيق عند فتحه
 static NSString *const kGroup = @"group.com.abdelaziz.mansati";
 
-static NSURL *groupDir(void) { return [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:kGroup]; }
+// بعد التوقيع الخارجي قد تتغير معرّفات المجموعة: نقرأ المسموح من ملف التوقيع ونستعمل كل القنوات
+static NSDictionary *profileEnt(void) {
+    static NSDictionary *e; static dispatch_once_t o;
+    dispatch_once(&o, ^{
+        NSData *raw = [NSData dataWithContentsOfURL:[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"embedded.mobileprovision"]];
+        NSRange a = raw ? [raw rangeOfData:[@"<?xml" dataUsingEncoding:NSUTF8StringEncoding] options:0 range:NSMakeRange(0, raw.length)] : NSMakeRange(NSNotFound, 0);
+        if (a.location == NSNotFound) { e = @{}; return; }
+        NSRange b = [raw rangeOfData:[@"</plist>" dataUsingEncoding:NSUTF8StringEncoding] options:0 range:NSMakeRange(a.location, raw.length - a.location)];
+        if (b.location == NSNotFound) { e = @{}; return; }
+        NSDictionary *p = [NSPropertyListSerialization propertyListWithData:[raw subdataWithRange:NSMakeRange(a.location, NSMaxRange(b) - a.location)] options:0 format:nil error:nil];
+        e = [p[@"Entitlements"] isKindOfClass:NSDictionary.class] ? p[@"Entitlements"] : @{};
+    });
+    return e;
+}
+static NSArray<NSURL *> *folders(void) {
+    NSMutableOrderedSet *ids = [NSMutableOrderedSet orderedSetWithObject:kGroup];
+    for (id g in profileEnt()[@"com.apple.security.application-groups"] ?: @[]) if ([g isKindOfClass:NSString.class]) [ids addObject:g];
+    NSArray *sorted = [ids.array sortedArrayUsingSelector:@selector(compare:)];
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *g in sorted) { NSURL *u = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:g]; if (u) [out addObject:u]; }
+    return out;
+}
+static NSArray<NSString *> *keyGroups(void) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *g in profileEnt()[@"keychain-access-groups"] ?: @[]) {
+        if (![g isKindOfClass:NSString.class] || [g isEqualToString:@"com.apple.token"]) continue;
+        [out addObject:[g hasSuffix:@"*"] ? [[g substringToIndex:g.length - 1] stringByAppendingString:@"mansati"] : g];
+    }
+    return out;
+}
+static NSDictionary *kq(NSString *name, NSString *g) {
+    return @{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword, (__bridge id)kSecAttrService: @"mansati", (__bridge id)kSecAttrAccount: name, (__bridge id)kSecAttrAccessGroup: g};
+}
+static void writeAll(NSString *name, NSData *data) {
+    for (NSURL *f in folders()) [data writeToURL:[f URLByAppendingPathComponent:[NSString stringWithFormat:@"mansati-%@.json", name]] atomically:YES];
+    for (NSString *g in keyGroups()) {
+        NSDictionary *q = kq(name, g);
+        if (SecItemUpdate((__bridge CFDictionaryRef)q, (__bridge CFDictionaryRef)@{(__bridge id)kSecValueData: data}) == errSecItemNotFound) {
+            NSMutableDictionary *add = [q mutableCopy]; add[(__bridge id)kSecValueData] = data; add[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleAfterFirstUnlock;
+            SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+        }
+    }
+}
+static NSArray<NSData *> *readAll(NSString *name) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSURL *f in folders()) { NSData *d = [NSData dataWithContentsOfURL:[f URLByAppendingPathComponent:[NSString stringWithFormat:@"mansati-%@.json", name]]]; if (d) [out addObject:d]; }
+    for (NSString *g in keyGroups()) {
+        NSMutableDictionary *q = [kq(name, g) mutableCopy]; q[(__bridge id)kSecReturnData] = @YES; q[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+        CFTypeRef r = NULL;
+        if (SecItemCopyMatching((__bridge CFDictionaryRef)q, &r) == errSecSuccess && r) [out addObject:(__bridge_transfer NSData *)r];
+    }
+    return out;
+}
+static void removeAll(NSString *name) {
+    for (NSURL *f in folders()) [NSFileManager.defaultManager removeItemAtURL:[f URLByAppendingPathComponent:[NSString stringWithFormat:@"mansati-%@.json", name]] error:nil];
+    for (NSString *g in keyGroups()) SecItemDelete((__bridge CFDictionaryRef)kq(name, g));
+}
+NSString *MNWidgetChannels(void) { return [NSString stringWithFormat:@"مجلدات %lu، مفاتيح %lu", (unsigned long)folders().count, (unsigned long)keyGroups().count]; }
 static NSString *code(NSDictionary *e) { return e ? [NSString stringWithFormat:@"م%@ · ح%@", e[@"s"], e[@"n"]] : @""; }
 static NSDictionary *item(MNTitle *t, BOOL withEps) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
@@ -28,8 +86,6 @@ static NSDictionary *item(MNTitle *t, BOOL withEps) {
 }
 
 void MNWidgetSave(void) {
-    NSURL *dir = groupDir();
-    if (!dir) return;
     NSArray *mine = @[], *soon = @[];
     for (NSDictionary *s in MNFollowSections()) {
         if ([s[@"key"] isEqualToString:@"mine"]) mine = s[@"items"];
@@ -40,19 +96,18 @@ void MNWidgetSave(void) {
     for (MNTitle *t in soon) { [so addObject:item(t, NO)]; if (so.count >= 6) break; }
     NSDictionary *snap = @{@"updated": @(NSDate.date.timeIntervalSince1970), @"mine": m, @"soon": so};
     NSData *data = [NSJSONSerialization dataWithJSONObject:snap options:0 error:nil];
-    [data writeToURL:[dir URLByAppendingPathComponent:@"widget.json"] atomically:YES];
+    if (data) writeAll(@"widget", data);
 }
 
 // تطبيق ما علّمته من الودجت
 void MNWidgetApplyPending(void) {
-    NSURL *dir = groupDir();
-    if (!dir) return;
-    NSURL *f = [dir URLByAppendingPathComponent:@"pending.json"];
-    NSData *data = [NSData dataWithContentsOfURL:f];
-    if (!data) return;
-    [NSFileManager.defaultManager removeItemAtURL:f error:nil];
-    NSArray *arr = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-    if (![arr isKindOfClass:NSArray.class]) return;
+    NSMutableArray *arr = [NSMutableArray array];
+    for (NSData *d in readAll(@"pending")) {
+        NSArray *a = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+        if ([a isKindOfClass:NSArray.class]) [arr addObjectsFromArray:a];
+    }
+    if (!arr.count) return;
+    removeAll(@"pending");
     MNStore *st = MNStore.shared;
     for (NSDictionary *p in arr) {
         if (![p isKindOfClass:NSDictionary.class] || ![p[@"ep"] isKindOfClass:NSString.class]) continue;

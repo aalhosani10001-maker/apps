@@ -218,7 +218,7 @@ static NSString *MNLatnDate(NSDate *d) {
         NSDateFormatter *f = [NSDateFormatter new];
         f.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
         NSDate *r = MNRatings.ready ? MNRatings.updated : nil;
-        return [NSString stringWithFormat:@"البيانات من قاعدة بيانات الأفلام الرسمية، والتقييمات من ملف آي إم دي بي الرسمي الذي يتحدّث يومياً. %@", r ? [NSString stringWithFormat:@"آخر تحديث للتقييمات: %@.", [f stringFromDate:r]] : @"جاري تحميل التقييمات لأول مرة…"];
+        return [NSString stringWithFormat:@"البيانات من قاعدة بيانات الأفلام الرسمية، والتقييمات من ملف آي إم دي بي الرسمي الذي يتحدّث يومياً. %@\nربط الودجت: %@.", r ? [NSString stringWithFormat:@"آخر تحديث للتقييمات: %@.", [f stringFromDate:r]] : @"جاري تحميل التقييمات لأول مرة…", MNWidgetChannels()];
     }
     return nil;
 }

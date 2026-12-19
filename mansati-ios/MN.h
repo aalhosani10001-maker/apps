@@ -33,7 +33,7 @@ NSInteger MNDaysUntil(NSString *date);          // عدد الأيام حتى ا
 NSString *MNCountdown(NSInteger days);          // باقي يومين، باقي يوم، تعرض الآن…
 NSString *MNEpCode(NSDictionary *ep);           // م2 ح3
 NSArray<NSDictionary *> *MNFollowSections(void);
-void MNWidgetStart(void); void MNWidgetSave(void); void MNWidgetApplyPending(void);
+void MNWidgetStart(void); NSString *MNWidgetChannels(void); void MNWidgetSave(void); void MNWidgetApplyPending(void);
 NSArray<NSDictionary *> *MNMovieSections(void);   // أفلام قائمتي: لم أشاهده / قريباً / شاهدته // أقسام المتابعة: {key, title, items}   // اسم المنصة بالعربي إن وُجد
 void MNTranslate(NSString *text, void (^done)(NSString *ar));
 void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));

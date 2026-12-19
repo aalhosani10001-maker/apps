@@ -73,3 +73,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Deep link mansati://open?id=<jwid> (CFBundleURLTypes) → My list tab + detail.
 - Widget refresh: intent reload is immediate; app-side changes reach the widget on its 15-min timeline (WidgetCenter not callable from ObjC).
 - Sizes: small = first «مسلسلاتي» item + «شاهدت» button; medium = 4 posters with ✓ buttons; large = 4 posters + «قريباً» list.
+
+## 3.9.1 (2026-12-19)
+- [stated] widget appeared but empty on his phone. Likely cause: external signing changes the app-group id, so both sides saw no shared folder. Now app (Widget.m) and widget read the real groups from embedded.mobileprovision and use every channel: all app-group folders + shared keychain (keychain-access-groups, wildcard → <prefix>mansati). Files renamed mansati-widget.json / mansati-pending.json.
+- Widget empty state shows «رمز 1» (no channel) or «رمز 2» (channel but no data) with channel count; Settings footer shows «ربط الودجت: مجلدات N، مفاتيح M».
+- Widget workflow default runner macos-15-intel (macos-13 retired).
