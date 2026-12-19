@@ -1,5 +1,6 @@
 #import "MN.h"
 #import <Security/Security.h>
+#import <UIKit/UIKit.h>
 
 // 3.9: الودجت — التطبيق يكتب لقطة «مسلسلاتي» في مجلد مشترك، والودجت يقرأها
 // وعلامات «شاهدت» من الودجت تُكتب في pending.json ويطبّقها التطبيق عند فتحه
@@ -62,7 +63,41 @@ static void removeAll(NSString *name) {
     for (NSURL *f in folders()) [NSFileManager.defaultManager removeItemAtURL:[f URLByAppendingPathComponent:[NSString stringWithFormat:@"mansati-%@.json", name]] error:nil];
     for (NSString *g in keyGroups()) SecItemDelete((__bridge CFDictionaryRef)kq(name, g));
 }
-NSString *MNWidgetChannels(void) { return [NSString stringWithFormat:@"مجلدات %lu، مفاتيح %lu", (unsigned long)folders().count, (unsigned long)keyGroups().count]; }
+
+// 3.9.2: قناة السحابة — لا تحتاج أي صلاحيات توقيع. مستند باسم معرّف الجهاز للمطوّر (نفسه للتطبيق والودجت)
+static NSDictionary *fbCfg(void) {
+    static NSDictionary *c; static dispatch_once_t o;
+    dispatch_once(&o, ^{ c = [NSDictionary dictionaryWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"GoogleService-Info" ofType:@"plist"]] ?: @{}; });
+    return c;
+}
+static NSString *cloudURL(NSString *suffix) {
+    NSString *k = fbCfg()[@"API_KEY"], *p = fbCfg()[@"PROJECT_ID"], *v = UIDevice.currentDevice.identifierForVendor.UUIDString.lowercaseString;
+    if (!k.length || !p.length || !v.length) return nil;
+    return [NSString stringWithFormat:@"https://firestore.googleapis.com/v1/projects/%@/databases/(default)/documents/widgets/w-%@%@?key=%@", p, v, suffix, k];
+}
+static void cloudPut(NSString *suffix, NSString *json) {
+    NSString *u = cloudURL(suffix); if (!u) return;
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:u]];
+    r.HTTPMethod = @"PATCH"; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"fields": @{@"json": @{@"stringValue": json}, @"t": @{@"doubleValue": @(NSDate.date.timeIntervalSince1970)}}} options:0 error:nil];
+    [[NSURLSession.sharedSession dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *res, NSError *e) {
+        NSInteger code = [(NSHTTPURLResponse *)res statusCode];
+        [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithFormat:@"%ld", (long)(e ? -1 : code)] forKey:@"mn_wcloud"];
+    }] resume];
+}
+static void cloudGet(NSString *suffix, void (^done)(NSString *json)) {
+    NSString *u = cloudURL(suffix); if (!u) { done(nil); return; }
+    [[NSURLSession.sharedSession dataTaskWithURL:[NSURL URLWithString:u] completionHandler:^(NSData *d, NSURLResponse *res, NSError *e) {
+        NSDictionary *j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        NSString *s = [j isKindOfClass:NSDictionary.class] ? j[@"fields"][@"json"][@"stringValue"] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{ done([s isKindOfClass:NSString.class] ? s : nil); });
+    }] resume];
+}
+
+NSString *MNWidgetChannels(void) {
+    NSString *c = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_wcloud"];
+    return [NSString stringWithFormat:@"مجلدات %lu، مفاتيح %lu، سحابة %@", (unsigned long)folders().count, (unsigned long)keyGroups().count, [c isEqualToString:@"200"] ? @"تعمل" : c ? [@"رمز " stringByAppendingString:c] : @"لم تبدأ"];
+}
 static NSString *code(NSDictionary *e) { return e ? [NSString stringWithFormat:@"م%@ · ح%@", e[@"s"], e[@"n"]] : @""; }
 static NSDictionary *item(MNTitle *t, BOOL withEps) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
@@ -96,28 +131,36 @@ void MNWidgetSave(void) {
     for (MNTitle *t in soon) { [so addObject:item(t, NO)]; if (so.count >= 6) break; }
     NSDictionary *snap = @{@"updated": @(NSDate.date.timeIntervalSince1970), @"mine": m, @"soon": so};
     NSData *data = [NSJSONSerialization dataWithJSONObject:snap options:0 error:nil];
-    if (data) writeAll(@"widget", data);
+    if (data) { writeAll(@"widget", data); cloudPut(@"", [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]); }
 }
 
 // تطبيق ما علّمته من الودجت
-void MNWidgetApplyPending(void) {
-    NSMutableArray *arr = [NSMutableArray array];
-    for (NSData *d in readAll(@"pending")) {
-        NSArray *a = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
-        if ([a isKindOfClass:NSArray.class]) [arr addObjectsFromArray:a];
-    }
-    if (!arr.count) return;
-    removeAll(@"pending");
+static void applyMarks(NSArray *arr) {
     MNStore *st = MNStore.shared;
+    BOOL any = NO;
     for (NSDictionary *p in arr) {
         if (![p isKindOfClass:NSDictionary.class] || ![p[@"ep"] isKindOfClass:NSString.class]) continue;
         NSString *sid = p[@"show"];
         MNTitle *show = nil;
         for (MNTitle *x in [[st list:NO] arrayByAddingObjectsFromArray:[st list:YES]]) if ([x.jwid isEqualToString:sid]) { show = x; break; }
         if (!show && [sid isKindOfClass:NSString.class]) { show = [MNTitle new]; show.jwid = sid; show.kind = @"SHOW"; }
-        if (show && ![st episodeSeen:p[@"ep"]]) [st setEpisode:p[@"ep"] seen:YES show:show];
+        if (show && ![st episodeSeen:p[@"ep"]]) { [st setEpisode:p[@"ep"] seen:YES show:show]; any = YES; }
     }
-    [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];
+    if (any) [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];
+}
+void MNWidgetApplyPending(void) {
+    NSMutableArray *arr = [NSMutableArray array];
+    for (NSData *d in readAll(@"pending")) {
+        NSArray *a = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+        if ([a isKindOfClass:NSArray.class]) [arr addObjectsFromArray:a];
+    }
+    if (arr.count) { removeAll(@"pending"); applyMarks(arr); }
+    cloudGet(@"-p", ^(NSString *json) {
+        NSArray *a = json ? [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil] : nil;
+        if (![a isKindOfClass:NSArray.class] || !a.count) return;
+        cloudPut(@"-p", @"[]");
+        applyMarks(a);
+    });
 }
 
 // تحديث اللقطة بعد أي تغيير (مع تأخير بسيط حتى لا تتكرر الكتابة)

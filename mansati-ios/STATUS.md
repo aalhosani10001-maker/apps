@@ -78,3 +78,9 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - [stated] widget appeared but empty on his phone. Likely cause: external signing changes the app-group id, so both sides saw no shared folder. Now app (Widget.m) and widget read the real groups from embedded.mobileprovision and use every channel: all app-group folders + shared keychain (keychain-access-groups, wildcard → <prefix>mansati). Files renamed mansati-widget.json / mansati-pending.json.
 - Widget empty state shows «رمز 1» (no channel) or «رمز 2» (channel but no data) with channel count; Settings footer shows «ربط الودجت: مجلدات N، مفاتيح M».
 - Widget workflow default runner macos-15-intel (macos-13 retired).
+
+## 3.9.2 (2026-12-19)
+- [stated] 3.9.1 widget showed «رمز 2 · قنوات 1»: the widget has one channel but the app writes elsewhere (signing gives each its own keychain group / no shared app group).
+- New cloud channel independent of signing: Firestore doc widgets/w-<identifierForVendor> (field json = snapshot) and widgets/w-<idfv>-p (pending marks). App: Widget.m cloudPut/cloudGet with API key from GoogleService-Info.plist. Widget: key/project injected into appex Info.plist by post-build.sh (MNFirebaseKey/MNFirebaseProject) so the public WEB repo has no key. Widget keeps its own cache (Caches/mansati-last.json), picks newest of own/local/cloud.
+- Needs Firestore rule: match /widgets/{id} { allow read: if true; allow write: if request.resource.data.keys().hasOnly([json,t]) && request.resource.data.json is string && request.resource.data.json.size() < 300000; }
+- Diagnostics: widget empty state «رمز <local channels> · سحابة <http status>»; settings footer «ربط الودجت: … سحابة تعمل/رمز N».
