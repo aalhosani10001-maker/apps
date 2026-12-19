@@ -84,3 +84,7 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - New cloud channel independent of signing: Firestore doc widgets/w-<identifierForVendor> (field json = snapshot) and widgets/w-<idfv>-p (pending marks). App: Widget.m cloudPut/cloudGet with API key from GoogleService-Info.plist. Widget: key/project injected into appex Info.plist by post-build.sh (MNFirebaseKey/MNFirebaseProject) so the public WEB repo has no key. Widget keeps its own cache (Caches/mansati-last.json), picks newest of own/local/cloud.
 - Needs Firestore rule: match /widgets/{id} { allow read: if true; allow write: if request.resource.data.keys().hasOnly([json,t]) && request.resource.data.json is string && request.resource.data.json.size() < 300000; }
 - Diagnostics: widget empty state «رمز <local channels> · سحابة <http status>»; settings footer «ربط الودجت: … سحابة تعمل/رمز N».
+
+## 3.10 (2026-12-19)
+- «مسلسلاتي» sort key = max(last episode marked, release time of newest unseen aired episode) — a new episode moves the show to the right too.
+- Detail «أعمال مشابهة»: TMDB /recommendations + /similar of the title, filtered: anime only with anime (genre 16 + ja), ko/ar/tr only same language, ≥1 shared genre; scored by shared genres + language + country; enriched, IMDb within ±1.2 of the title preferred; up to 12.

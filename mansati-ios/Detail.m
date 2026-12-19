@@ -108,22 +108,57 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     [MNAPI.shared cast:self.t.jwid done:^(NSArray *people) { self.cast = people ?: @[]; if (people.count) [self render]; }];
 }
 - (void)loadSimilar {
-    if (self.similarLoading || !self.t.genres.count) return;
+    // 3.10: مشابه قريب فعلاً — من ترشيحات قاعدة الأفلام لنفس العمل، بنفس النوع (أنمي، كوري…) والتصنيف والتقييم
+    if (self.similarLoading) return;
+    NSString *kind = MNKindOf(self.t.jwid), *idn = MNTMDBId(self.t.jwid);
+    if (!kind || !idn) return;
     self.similarLoading = YES;
-    MNQuery *q = [MNQuery new];
-    q.genres = [self.t.genres subarrayWithRange:NSMakeRange(0, MIN(2, self.t.genres.count))];
-    q.matchAll = q.genres.count > 1; q.type = self.t.isShow ? 2 : 1; q.imdbMin = 6.5;
-    [MNAPI.shared titles:q offset:0 count:30 done:^(NSArray<MNTitle *> *items, NSString *err) {
-        NSMutableArray *o = [NSMutableArray array];
-        for (MNTitle *x in items) {
-            if ([x.jwid isEqualToString:self.t.jwid]) continue;
-            if (q.matchAll) { BOOL all = YES; for (NSString *g in q.genres) if (![x.genres containsObject:g]) all = NO; if (!all) continue; }
-            [o addObject:x];
+    NSString *base = [NSString stringWithFormat:@"/%@/%@", kind, idn];
+    __block NSDictionary *seed = nil; __block NSMutableArray *raw = [NSMutableArray array]; __block NSInteger left = 3;
+    void (^finish)(void) = ^{
+        if (--left > 0) return;
+        NSArray *sg = [seed[@"genres"] isKindOfClass:NSArray.class] ? [seed[@"genres"] valueForKey:@"id"] : @[];
+        NSString *lang = [seed[@"original_language"] isKindOfClass:NSString.class] ? seed[@"original_language"] : @"";
+        NSArray *sc = [seed[@"origin_country"] isKindOfClass:NSArray.class] ? seed[@"origin_country"] : @[];
+        BOOL anime = [sg containsObject:@16] && [lang isEqualToString:@"ja"];
+        NSMutableArray *scored = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet setWithObject:self.t.jwid];
+        for (NSDictionary *r in raw) {
+            MNTitle *x = MNTitleFromTMDB(r, kind);
+            if (!x || [seen containsObject:x.jwid]) continue;
+            [seen addObject:x.jwid];
+            NSArray *g = [r[@"genre_ids"] isKindOfClass:NSArray.class] ? r[@"genre_ids"] : @[];
+            NSString *l = [r[@"original_language"] isKindOfClass:NSString.class] ? r[@"original_language"] : @"";
+            NSArray *oc = [r[@"origin_country"] isKindOfClass:NSArray.class] ? r[@"origin_country"] : @[];
+            NSInteger shared = 0; for (id gid in g) if ([sg containsObject:gid]) shared++;
+            BOOL xAnime = [g containsObject:@16] && [l isEqualToString:@"ja"];
+            if (anime != xAnime) continue;                                   // أنمي مع أنمي فقط
+            if (([lang isEqualToString:@"ko"] || [lang isEqualToString:@"ar"] || [lang isEqualToString:@"tr"]) && ![l isEqualToString:lang]) continue;   // كوري مع كوري…
+            if (sg.count && shared == 0) continue;
+            double score = shared * 2 + ([l isEqualToString:lang] ? 2 : 0) + (sc.count && oc.count && [sc containsObject:oc.firstObject] ? 1 : 0) + [r[@"vote_average"] doubleValue] / 10.0;
+            [scored addObject:@[@(score), x]];
         }
-        if (o.count < 6) for (MNTitle *x in items) if (![o containsObject:x] && ![x.jwid isEqualToString:self.t.jwid]) [o addObject:x];
-        self.similar = [o subarrayWithRange:NSMakeRange(0, MIN(15, o.count))];
-        if (self.similar.count) [self render];
-    }];
+        [scored sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [b[0] compare:a[0]]; }];
+        NSMutableArray *cand = [NSMutableArray array];
+        for (NSArray *p in scored) { [cand addObject:p[1]]; if (cand.count >= 20) break; }
+        if (!cand.count) return;
+        [MNAPI.shared enrich:cand low:NO done:^{
+            double mine = self.t.imdb;
+            NSMutableArray *close = [NSMutableArray array], *rest = [NSMutableArray array];
+            for (MNTitle *x in cand) {
+                if (mine > 0 && x.imdb > 0 && fabs(x.imdb - mine) > 1.2) { [rest addObject:x]; continue; }   // تقييم قريب
+                [close addObject:x];
+            }
+            if (close.count < 6) [close addObjectsFromArray:[rest subarrayWithRange:NSMakeRange(0, MIN(6 - close.count, rest.count))]];
+            self.similar = [close subarrayWithRange:NSMakeRange(0, MIN(12, close.count))];
+            if (self.similar.count) [self render];
+        }];
+    };
+    [MNNet.shared get:MNTMDBURL(base, @{@"language": @"en-US"}) maxAge:7 * 86400 low:NO done:^(id j, NSString *e) { if ([j isKindOfClass:NSDictionary.class]) seed = j; finish(); }];
+    for (NSString *p in @[@"recommendations", @"similar"])
+        [MNNet.shared get:MNTMDBURL([base stringByAppendingFormat:@"/%@", p], @{@"language": @"en-US", @"page": @"1"}) maxAge:3 * 86400 low:NO done:^(id j, NSString *e) {
+            if ([j isKindOfClass:NSDictionary.class] && [j[@"results"] isKindOfClass:NSArray.class]) [raw addObjectsFromArray:j[@"results"]];
+            finish();
+        }];
 }
 
 - (UILabel *)label:(NSString *)text size:(CGFloat)s weight:(UIFontWeight)w color:(UIColor *)c {
@@ -438,7 +473,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 }
 - (void)addSimilar {
     if (!self.similar.count) return;
-    [self.stack addArrangedSubview:[self padded:[self section:@"أعمال مشابهة على منصاتك"]]];
+    [self.stack addArrangedSubview:[self padded:[self section:@"أعمال مشابهة"]]];
     UICollectionView *cv = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:MNRowLayout()];
     cv.backgroundColor = MNBg; cv.showsHorizontalScrollIndicator = NO; cv.dataSource = self; cv.delegate = self;
     [cv registerClass:MNPosterCell.class forCellWithReuseIdentifier:@"c"];

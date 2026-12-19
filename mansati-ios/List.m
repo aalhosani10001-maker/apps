@@ -600,7 +600,9 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
             c.badge = fresh ? (finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen)) : nil;
             c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
             // 3.8: آخر ما شاهدته أولاً (يمين الشريط) — أي حلقة تعلّم عليها تنقل المسلسل للبداية
-            [mine addObject:@[@0, @(-[st activity:t.jwid]), c]];
+            // 3.10: الترتيب بآخر حدث: آخر حلقة علّمت عليها، أو نزول حلقة جديدة لم تشاهدها — الأحدث يمين
+            double newEp = freshest == NSNotFound ? 0 : NSDate.date.timeIntervalSince1970 - freshest * 86400.0;
+            [mine addObject:@[@0, @(-MAX([st activity:t.jwid], newEp)), c]];
             return;
         }
         if (hasUp) {
