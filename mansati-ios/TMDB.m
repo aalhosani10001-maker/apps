@@ -25,10 +25,10 @@ NSString *MNTMDBId(NSString *jwid) { NSArray *p = [jwid componentsSeparatedByStr
 static NSDictionary *genreMap(BOOL tv) {
     static NSDictionary *m, *t; static dispatch_once_t o;
     dispatch_once(&o, ^{
-        m = @{@"act": @[@28, @12], @"ani": @[@16], @"cmy": @[@35], @"crm": @[@80], @"doc": @[@99], @"drm": @[@18], @"fml": @[@10751],
+        m = @{@"act": @[@28, @12], @"ani": @[@16], @"anm": @[@16], @"cmy": @[@35], @"crm": @[@80], @"doc": @[@99], @"drm": @[@18], @"fml": @[@10751],
               @"fnt": @[@14], @"hrr": @[@27], @"hst": @[@36], @"msc": @[@10402], @"rma": @[@10749], @"scf": @[@878], @"trl": @[@53, @9648],
               @"war": @[@10752], @"wsn": @[@37]};
-        t = @{@"act": @[@10759], @"ani": @[@16], @"cmy": @[@35], @"crm": @[@80], @"doc": @[@99], @"drm": @[@18], @"fml": @[@10751, @10762],
+        t = @{@"act": @[@10759], @"ani": @[@16], @"anm": @[@16], @"cmy": @[@35], @"crm": @[@80], @"doc": @[@99], @"drm": @[@18], @"fml": @[@10751, @10762],
               @"fnt": @[@10765], @"rly": @[@10764], @"rma": @[@10766], @"scf": @[@10765], @"trl": @[@9648], @"war": @[@10768], @"wsn": @[@37]};
     });
     return tv ? t : m;
@@ -104,6 +104,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
     NSMutableOrderedSet *g = [NSMutableOrderedSet orderedSet];
     for (id x in ([j[@"genre_ids"] isKindOfClass:NSArray.class] ? j[@"genre_ids"] : @[])) [g addObjectsFromArray:codesForGenre([x integerValue])];
     for (NSDictionary *x in ([j[@"genres"] isKindOfClass:NSArray.class] ? j[@"genres"] : @[])) if ([x isKindOfClass:NSDictionary.class]) [g addObjectsFromArray:codesForGenre([x[@"id"] integerValue])];
+    if ([g containsObject:@"ani"] && [TS(j[@"original_language"]) isEqualToString:@"ja"]) [g insertObject:@"anm" atIndex:0];   // 4.1: أنمي
     t.genres = g.array;
     NSMutableArray *origin = [NSMutableArray array];
     for (id c in ([j[@"origin_country"] isKindOfClass:NSArray.class] ? j[@"origin_country"] : @[])) if (TS(c)) [origin addObject:c];
@@ -296,7 +297,9 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         if (!ids.count) return nil;   // النوع المطلوب غير موجود لهذا الصنف
         p[@"with_genres"] = [ids componentsJoinedByString:q.matchAll ? @"," : @"|"];
     }
-    NSArray *ex = [self idsFor:q.excludeGenres tv:tv all:NO];
+    // 4.1: أنمي = رسوم متحركة يابانية
+    if ([q.genres containsObject:@"anm"]) p[@"with_original_language"] = @"ja";
+    NSArray *ex = [self idsFor:[q.excludeGenres filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != 'anm'"]] tv:tv all:NO];
     if (ex.count) p[@"without_genres"] = [ex componentsJoinedByString:@","];
     NSMutableArray *countries = [q.countries mutableCopy] ?: [NSMutableArray array];
     if ([q.genres containsObject:@"eur"]) [countries addObjectsFromArray:[kEurope componentsSeparatedByString:@"|"]];

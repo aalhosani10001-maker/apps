@@ -100,3 +100,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Plus.m: MNPicks («مقترحة لك»: TMDB recommendations of ≥4★ rated + recent titles, my platforms only, cached 12h in mn_picks), MNCalendarVC (episodes of list shows, −1..60 days, grouped by day), custom lists (state.lists {id:{name,at,items}}; sheet from long-press & detail; MNCustomListsVC from قائمتي), episode/season ratings (state.eprate, long-press episode row or season button).
 - Backup keys += rated, lists, eprate. Stats: «سنة YYYY» block. Detail: translated story stored into the title (descAr). Episode check animates.
 - Widget unchanged (3.9.3 appex); still waiting for the user's diagnostic line if empty.
+
+## 4.1 (2026-12-20)
+- Genre «أنمي» (code anm): TMDB genre 16 + with_original_language=ja; titles get anm when animation + original_language ja; exclude anm is local-only (does not drop all animation).

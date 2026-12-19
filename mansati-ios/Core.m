@@ -98,14 +98,14 @@ NSString *MNGenreName(NSString *code) {
     static NSDictionary *m;
     static dispatch_once_t o;
     dispatch_once(&o, ^{ m = @{
-        @"act": @"أكشن", @"ani": @"رسوم متحركة", @"cmy": @"كوميدي", @"crm": @"جريمة", @"doc": @"وثائقي",
+        @"act": @"أكشن", @"ani": @"رسوم متحركة", @"anm": @"أنمي", @"cmy": @"كوميدي", @"crm": @"جريمة", @"doc": @"وثائقي",
         @"drm": @"دراما", @"eur": @"إنتاج أوروبي", @"fml": @"عائلي وأطفال", @"fnt": @"فانتازيا", @"hrr": @"رعب",
         @"hst": @"تاريخي", @"msc": @"موسيقي", @"rly": @"برامج واقع", @"rma": @"رومانسي", @"scf": @"خيال علمي",
         @"spt": @"رياضة", @"trl": @"إثارة وغموض", @"war": @"حرب", @"wsn": @"غرب أمريكي" }; });
     return m[code] ?: code;
 }
 NSArray<NSString *> *MNGenreCodes(void) {
-    return @[@"act", @"drm", @"cmy", @"trl", @"crm", @"scf", @"fnt", @"hrr", @"rma", @"ani", @"fml", @"doc", @"hst", @"war", @"spt", @"msc", @"rly", @"wsn", @"eur"];
+    return @[@"act", @"drm", @"cmy", @"trl", @"crm", @"scf", @"fnt", @"hrr", @"rma", @"anm", @"ani", @"fml", @"doc", @"hst", @"war", @"spt", @"msc", @"rly", @"wsn", @"eur"];
 }
 
 NSArray<NSArray<NSString *> *> *MNCountries(void) {
