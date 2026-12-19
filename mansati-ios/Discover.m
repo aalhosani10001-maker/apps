@@ -97,7 +97,7 @@ static NSArray<NSArray *> *activeChips(MNQuery *q) {
 - (UIButton *)pill:(NSString *)icon action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     [b setImage:[UIImage systemImageNamed:icon] forState:UIControlStateNormal];
-    b.backgroundColor = MNCard2; b.layer.cornerRadius = 16; b.tintColor = UIColor.whiteColor;
+    b.backgroundColor = MNCard2; b.layer.cornerRadius = 16; b.tintColor = MNText;
     b.titleLabel.font = MNFont(14, UIFontWeightSemibold);
     b.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
     b.titleEdgeInsets = UIEdgeInsetsMake(0, -4, 0, 4);

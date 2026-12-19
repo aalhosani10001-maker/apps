@@ -4,6 +4,24 @@
 
 #pragma mark - أدوات عامة
 
+static UIColor *mnHex(unsigned v) { return [UIColor colorWithRed:((v >> 16) & 255) / 255.0 green:((v >> 8) & 255) / 255.0 blue:(v & 255) / 255.0 alpha:1]; }
+UIColor *MNColor(int i) {
+    static NSArray *cache; static dispatch_once_t o;
+    dispatch_once(&o, ^{
+        // ليل: الثيم السابق. نهار: ورقي دافئ مع أخضر بترولي (اختاره المستخدم 4.0)
+        unsigned night[] = {0x5EC4B6, 0x0E2B27, 0xE6E8EB, 0xF2C94C, 0x12151C, 0x1B2029, 0x252B36, 0x8A93A3, 0x0F1218};
+        unsigned day[]   = {0x0F766E, 0xFFFFFF, 0x1B1B1B, 0xC98A0B, 0xF6F4EF, 0xFFFFFF, 0xECE8E0, 0x77736B, 0xFFFFFF};
+        NSMutableArray *a = [NSMutableArray array];
+        for (int k = 0; k < 9; k++) {
+            UIColor *n = mnHex(night[k]), *d = mnHex(day[k]);
+            [a addObject:[UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) { return tc.userInterfaceStyle == UIUserInterfaceStyleLight ? d : n; }]];
+        }
+        cache = a;
+    });
+    return cache[i];
+}
+NSInteger MNThemeMode(void) { return [NSUserDefaults.standardUserDefaults integerForKey:@"mn_theme"]; }
+void MNSetThemeMode(NSInteger m) { [NSUserDefaults.standardUserDefaults setInteger:m forKey:@"mn_theme"]; [NSNotificationCenter.defaultCenter postNotificationName:MNThemeChanged object:nil]; }
 UIFont *MNFont(CGFloat size, UIFontWeight w) { return [UIFont systemFontOfSize:size weight:w]; }
 
 id MNStripNulls(id j) {
@@ -397,7 +415,7 @@ static NSInteger qualRank(NSString *q) { return [q isEqualToString:@"_4K"] ? 0 :
 }
 
 #pragma mark النسخ الاحتياطي
-static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activity", @"ratings", @"notes", @"track", @"platforms", @"country", @"rent", @"notify", @"vtype", @"vplat"]; }
+static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activity", @"ratings", @"notes", @"track", @"platforms", @"country", @"rent", @"notify", @"vtype", @"vplat", @"rated", @"lists", @"eprate"]; }
 - (NSData *)backupData {
     NSMutableDictionary *b = [NSMutableDictionary dictionary];
     b[@"app"] = @"mansati"; b[@"version"] = @1; b[@"date"] = @(NSDate.date.timeIntervalSince1970);
@@ -493,7 +511,8 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
     NSCalendar *cal = NSCalendar.currentCalendar;
     NSDate *monthStart = [cal dateFromComponents:[cal components:NSCalendarUnitYear | NSCalendarUnitMonth fromDate:NSDate.date]];
     double ms = monthStart.timeIntervalSince1970;
-    double minutes = 0, monthMinutes = 0; NSInteger eps = 0, monthEps = 0, movies = 0, monthMovies = 0;
+    double ys = [cal dateFromComponents:[cal components:NSCalendarUnitYear fromDate:NSDate.date]].timeIntervalSince1970;
+    double minutes = 0, monthMinutes = 0, yearMinutes = 0; NSInteger eps = 0, monthEps = 0, movies = 0, monthMovies = 0, yearEps = 0, yearMovies = 0;
     NSMutableDictionary *genres = [NSMutableDictionary dictionary], *plats = [NSMutableDictionary dictionary];
     NSMutableDictionary *showOf = [NSMutableDictionary dictionary];   // حلقة ← مسلسل
     for (NSString *jw in self.epsCache) for (NSDictionary *e in self.epsCache[jw][@"eps"]) showOf[e[@"id"]] = @[jw, e[@"rt"] ?: @0];
@@ -504,13 +523,14 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
         double rt = [info[1] doubleValue] ?: 45;
         eps++; minutes += rt;
         if (ts > 1000 && ts >= ms) { monthEps++; monthMinutes += rt; }
+        if (ts > 1000 && ts >= ys) { yearEps++; yearMinutes += rt; }
         if (info) showMinutes[info[0]] = @([showMinutes[info[0]] doubleValue] + rt);
     }
     NSMutableArray *titles = [NSMutableArray array];
     for (NSString *k in self.state[@"watched"]) {
         MNTitle *t = [MNTitle fromDict:self.state[@"watched"][k]];
         [titles addObject:@[t, @(t.isShow ? 0 : (t.runtime ?: 110))]];
-        if (!t.isShow) { movies++; minutes += t.runtime ?: 110; if ([self.state[@"watched"][k][@"added"] doubleValue] >= ms) { monthMovies++; monthMinutes += t.runtime ?: 110; } }
+        if (!t.isShow) { movies++; minutes += t.runtime ?: 110; if ([self.state[@"watched"][k][@"added"] doubleValue] >= ms) { monthMovies++; monthMinutes += t.runtime ?: 110; } if ([self.state[@"watched"][k][@"added"] doubleValue] >= ys) { yearMovies++; yearMinutes += t.runtime ?: 110; } }
     }
     for (NSString *k in showMinutes) { NSDictionary *d = self.state[@"list"][k] ?: self.state[@"watched"][k]; if (d) [titles addObject:@[[MNTitle fromDict:d], showMinutes[k]]]; }
     NSMutableSet *seenTitle = [NSMutableSet set];
@@ -523,7 +543,7 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
         if (o) { NSString *n = MNPlatformName(o.name); plats[n] = @([plats[n] doubleValue] + w); }
     }
     NSArray *(^top)(NSDictionary *) = ^NSArray *(NSDictionary *m) { return [[m keysSortedByValueUsingSelector:@selector(compare:)] reverseObjectEnumerator].allObjects; };
-    return @{@"minutes": @(minutes), @"monthMinutes": @(monthMinutes), @"eps": @(eps), @"monthEps": @(monthEps), @"movies": @(movies), @"monthMovies": @(monthMovies),
+    return @{@"minutes": @(minutes), @"monthMinutes": @(monthMinutes), @"eps": @(eps), @"monthEps": @(monthEps), @"movies": @(movies), @"monthMovies": @(monthMovies), @"yearMinutes": @(yearMinutes), @"yearEps": @(yearEps), @"yearMovies": @(yearMovies),
              @"genres": top(genres), @"platforms": top(plats), @"genreW": genres, @"platW": plats,
              @"shows": @([self.state[@"list"] count] + [self.state[@"watched"] count])};
 }

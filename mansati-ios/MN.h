@@ -1,13 +1,19 @@
 #import <UIKit/UIKit.h>
 
-#define MNAccent [UIColor colorWithRed:0.369 green:0.769 blue:0.714 alpha:1]   // فيروزي هادئ (ثيم ليل هادئ)
-#define MNOnAccent [UIColor colorWithRed:0.055 green:0.169 blue:0.153 alpha:1] // نص داكن فوق اللون الأساسي
-#define MNText [UIColor colorWithRed:0.902 green:0.910 blue:0.922 alpha:1]
-#define MNGold [UIColor colorWithRed:0.949 green:0.788 blue:0.298 alpha:1]
-#define MNBg [UIColor colorWithRed:0.071 green:0.082 blue:0.110 alpha:1]
-#define MNCard [UIColor colorWithRed:0.106 green:0.125 blue:0.161 alpha:1]
-#define MNCard2 [UIColor colorWithRed:0.145 green:0.169 blue:0.212 alpha:1]
-#define MNDim [UIColor colorWithRed:0.541 green:0.576 blue:0.639 alpha:1]
+// 4.0: ثيم نهار/ليل — ألوان تتغير حسب الوضع المختار في الإعدادات
+UIColor *MNColor(int i);
+#define MNAccent MNColor(0)
+#define MNOnAccent MNColor(1)
+#define MNText MNColor(2)
+#define MNGold MNColor(3)
+#define MNBg MNColor(4)
+#define MNCard MNColor(5)
+#define MNCard2 MNColor(6)
+#define MNDim MNColor(7)
+#define MNTabBg MNColor(8)
+#define MNThemeChanged @"MNThemeChanged"
+NSInteger MNThemeMode(void);            // 0 حسب الجوال، 1 ليل، 2 نهار
+void MNSetThemeMode(NSInteger m);
 #define MNListChanged @"MNListChanged"
 #define MNCloudChanged @"MNCloudChanged"
 #define MNAwardsReady @"MNAwardsReady"
@@ -294,3 +300,19 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind);
 @interface MNAwardsVC : MNGridVC
 - (instancetype)initWithType:(NSInteger)type;
 @end
+
+// 4.0: مقترحة لك، التقويم، القوائم الخاصة، تقييم الحلقات والمواسم (Plus.m)
+#define MNPicksReady @"MNPicksReady"
+@interface MNPicks : NSObject
++ (instancetype)shared;
+- (void)refresh;
+- (NSArray<MNTitle *> *)itemsForType:(NSInteger)type;
+@end
+@interface MNCalendarVC : UIViewController
+@end
+@interface MNCustomListsVC : UIViewController
+@end
+NSArray<NSDictionary *> *MNCustomLists(void);
+void MNAddToCustomList(MNTitle *t, UIViewController *from, UIView *source);
+NSInteger MNPartRating(NSString *pid);
+void MNRatePart(NSString *pid, NSString *what, UIViewController *from, UIView *source, void (^done)(void));

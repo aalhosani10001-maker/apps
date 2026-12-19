@@ -30,7 +30,7 @@ static NSString *MNLatnDate(NSDate *d) {
     self.tv.backgroundColor = MNBg; self.tv.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tv.dataSource = self; self.tv.delegate = self;
     [self.tv registerClass:MNRowCell.class forCellReuseIdentifier:@"r"];
-    UIRefreshControl *rc = [UIRefreshControl new]; rc.tintColor = UIColor.whiteColor;
+    UIRefreshControl *rc = [UIRefreshControl new]; rc.tintColor = MNDim;
     [rc addTarget:self action:@selector(pull:) forControlEvents:UIControlEventValueChanged];
     self.tv.refreshControl = rc;
     [self.view addSubview:self.tv];
@@ -53,6 +53,12 @@ static NSString *MNLatnDate(NSDate *d) {
     [self.view addSubview:self.empty];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chart.bar"] style:UIBarButtonItemStylePlain target:self action:@selector(stats)];
     self.navigationItem.leftBarButtonItem.accessibilityLabel = @"إحصائياتي";
+    // 4.0: التقويم والقوائم الخاصة
+    UIBarButtonItem *cal = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"calendar"] style:UIBarButtonItemStylePlain target:self action:@selector(openCalendar)];
+    cal.accessibilityLabel = @"تقويم الحلقات";
+    UIBarButtonItem *lists = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"list.star"] style:UIBarButtonItemStylePlain target:self action:@selector(openLists)];
+    lists.accessibilityLabel = @"قوائمي الخاصة";
+    self.navigationItem.leftBarButtonItems = @[self.navigationItem.leftBarButtonItem, cal, lists];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise"] style:UIBarButtonItemStylePlain target:self action:@selector(check)];
     self.navigationItem.rightBarButtonItem.accessibilityLabel = @"البحث عن الجديد";
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:MNListChanged object:nil];
@@ -64,6 +70,8 @@ static NSString *MNLatnDate(NSDate *d) {
     self.empty.frame = CGRectMake(30, CGRectGetMidY(b) - 100, b.size.width - 60, 200);
 }
 - (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [MNAPI.shared refreshShows:NO done:nil]; }
+- (void)openCalendar { [self.navigationController pushViewController:[MNCalendarVC new] animated:YES]; }
+- (void)openLists { [self.navigationController pushViewController:[MNCustomListsVC new] animated:YES]; }
 - (void)stats { [self.navigationController pushViewController:[MNStatsVC new] animated:YES]; }
 - (void)pickMode:(UISegmentedControl *)sc {
     self.mode = sc.selectedSegmentIndex;
@@ -107,7 +115,7 @@ static NSString *MNLatnDate(NSDate *d) {
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.mode == 1 ? self.movies.count : (self.mine ? 1 : 0) + 2; }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip {
     BOOL isSwitch = self.mode == 0 && ip.row == (self.mine ? 1 : 0);
-    return isSwitch ? 58 : 48 + 106 * 1.5 + 40 + 22;
+    return isSwitch ? 58 : 48 + 118 * 1.5 + 40 + 22;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSInteger r = self.mode == 1 ? 1 : ip.row - (self.mine ? 1 : 0);
@@ -226,7 +234,7 @@ static NSString *MNLatnDate(NSDate *d) {
     if (s == 3) return !MNCloud.shared.available ? 1 : MNCloud.shared.signedIn ? 4 : 1;
     if (s > 3) s--;
     if (s == 0) { NSInteger mine = MNStore.shared.platforms.count; return (self.showAll ? self.packages.count : MIN(self.packages.count, MAX(mine, 4) + 4)) + 1; }
-    if (s == 1) return 2;
+    if (s == 1) return 3;
     if (s == 2) return 2;
     if (s == 3) return 5;
     return 2;
@@ -289,6 +297,16 @@ static NSString *MNLatnDate(NSDate *d) {
             NSString *n = cc; for (NSArray *x in [self countryChoices]) if ([x[0] isEqualToString:cc]) n = x[1];
             c.detailTextLabel.text = [NSString stringWithFormat:@"%@ %@", MNFlag(cc), n];
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        } else if (ip.row == 2) {
+            // 4.0: المظهر نهار/ليل
+            c.textLabel.text = @"المظهر";
+            UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[@"حسب الجوال", @"ليل", @"نهار"]];
+            seg.selectedSegmentIndex = MNThemeMode(); seg.selectedSegmentTintColor = MNAccent;
+            [seg setTitleTextAttributes:@{NSForegroundColorAttributeName: MNOnAccent, NSFontAttributeName: MNFont(13, UIFontWeightBold)} forState:UIControlStateSelected];
+            [seg setTitleTextAttributes:@{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(13, UIFontWeightMedium)} forState:UIControlStateNormal];
+            [seg sizeToFit];
+            [seg addTarget:self action:@selector(themePicked:) forControlEvents:UIControlEventValueChanged];
+            c.accessoryView = seg; c.selectionStyle = UITableViewCellSelectionStyleNone;
         } else {
             c.textLabel.text = @"إظهار الإيجار والشراء";
             UISwitch *s = [UISwitch new]; s.on = MNStore.shared.includeRent; s.onTintColor = MNAccent;
@@ -506,6 +524,7 @@ static NSString *MNLatnDate(NSDate *d) {
 }
 
 - (void)rentChanged:(UISwitch *)s { MNStore.shared.includeRent = s.on; [NSNotificationCenter.defaultCenter postNotificationName:MNPlatformsChanged object:nil]; }
+- (void)themePicked:(UISegmentedControl *)s { [[UISelectionFeedbackGenerator new] selectionChanged]; MNSetThemeMode(s.selectedSegmentIndex); }
 - (void)notifyChanged:(UISwitch *)s {
     MNStore.shared.notify = s.on;
     if (s.on) [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge completionHandler:^(BOOL g, NSError *e) {}];

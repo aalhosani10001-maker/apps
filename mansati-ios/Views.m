@@ -136,7 +136,7 @@ void MNRTLStart(UIScrollView *s) {
     }
     if (offMine) [bits replaceObjectAtIndex:bits.count - 1 withObject:@"ليس على منصاتك"];
     self.sub.text = t.note ?: [bits componentsJoinedByString:@" · "];
-    self.sub.textColor = t.note ? [UIColor colorWithWhite:1 alpha:0.85] : offMine ? MNGold : MNDim;
+    self.sub.textColor = t.note ? [MNText colorWithAlphaComponent:0.85] : offMine ? MNGold : MNDim;
     self.score.hidden = t.imdb <= 0;
     self.score.text = [NSString stringWithFormat:@"%.1f", t.imdb];
     self.badgeNew.text = t.badge ?: @"جديد";
@@ -211,7 +211,7 @@ void MNRTLStart(UIScrollView *s) {
 UICollectionViewFlowLayout *MNRowLayout(void) {
     UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
     l.scrollDirection = UICollectionViewScrollDirectionHorizontal;
-    l.itemSize = CGSizeMake(106, 106 * 1.5 + 40);
+    l.itemSize = CGSizeMake(118, 118 * 1.5 + 40);   // 4.0: ملصق أكبر
     l.minimumLineSpacing = 10;
     l.sectionInset = UIEdgeInsetsMake(0, 16, 0, 16);
     return l;
@@ -233,6 +233,7 @@ void MNTitleActions(MNTitle *t, UIViewController *from, UIView *source) {
     if (![t.jwid hasPrefix:@"imdb:"]) {
         BOOL in = [st inList:t.jwid];
         [a addAction:[UIAlertAction actionWithTitle:in ? @"إزالة من قائمتي" : @"أضف لقائمتي" style:in ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [st toggleList:t]; }]];
+        [a addAction:[UIAlertAction actionWithTitle:@"أضف لقائمة خاصة…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { MNAddToCustomList(t, from, source); }]];
         BOOL w = [st watched:t.jwid];
         [a addAction:[UIAlertAction actionWithTitle:w ? @"إلغاء «شاهدته»" : @"علّمه كمشاهَد بالكامل" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [st setWatched:!w title:t]; }]];
     }
@@ -414,7 +415,7 @@ UIViewController *MNRTL(UIViewController *child) {
     [self.cv registerClass:UICollectionReusableView.class forSupplementaryViewOfKind:UICollectionElementKindSectionFooter withReuseIdentifier:@"f"];
     [self.view addSubview:self.cv];
     self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-    self.spin.color = UIColor.whiteColor; self.spin.hidesWhenStopped = YES;
+    self.spin.color = MNDim; self.spin.hidesWhenStopped = YES;
     [self.view addSubview:self.spin];
     self.empty = [UILabel new];
     self.empty.textColor = MNDim; self.empty.font = MNFont(16, UIFontWeightMedium);
@@ -533,7 +534,7 @@ UIViewController *MNRTL(UIViewController *child) {
 @end
 
 @implementation MNQuickBar
-+ (CGFloat)height { return 44 + 8 + 78; }
++ (CGFloat)height { return 44 + 10 + 42; }
 - (instancetype)initWithFrame:(CGRect)f {
     if ((self = [super initWithFrame:f])) {
         self.backgroundColor = MNBg;
@@ -564,26 +565,19 @@ UIViewController *MNRTL(UIViewController *child) {
     return self;
 }
 
-// زر منصة: شعار كبير والاسم تحته
+// 4.0: زر منصة صغير — شعار صغير داخل كبسولة (بدون اسم)، و«الكل» كتابة
 - (UIButton *)platButton:(NSString *)code name:(NSString *)name icon:(NSString *)icon {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
     b.accessibilityIdentifier = code;
     b.accessibilityLabel = name;
-    UIImageView *iv = [UIImageView new]; iv.tag = 1;
-    iv.layer.cornerRadius = 13; iv.clipsToBounds = YES; iv.contentMode = UIViewContentModeScaleAspectFill;
-    iv.backgroundColor = MNCard2; iv.layer.borderWidth = 2.5;
-    if (icon) MNImage(iv, icon, 50);
-    else {
-        iv.image = [UIImage systemImageNamed:@"square.stack.3d.up.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightBold]];
-        iv.contentMode = UIViewContentModeCenter; iv.tintColor = UIColor.whiteColor;
-    }
-    [b addSubview:iv];
-    UILabel *l = [UILabel new]; l.tag = 2; l.text = name; l.font = MNFont(11, UIFontWeightSemibold);
-    l.textAlignment = NSTextAlignmentCenter; l.adjustsFontSizeToFitWidth = YES; l.minimumScaleFactor = 0.75;
+    b.layer.cornerRadius = 20; b.layer.borderWidth = 1.5;
+    UIImageView *iv = [UIImageView new]; iv.tag = 1; iv.userInteractionEnabled = NO;
+    iv.layer.cornerRadius = 7; iv.clipsToBounds = YES; iv.contentMode = UIViewContentModeScaleAspectFill;
+    iv.backgroundColor = MNCard2;
+    if (icon) { MNImage(iv, icon, 28); [b addSubview:iv]; }
+    UILabel *l = [UILabel new]; l.tag = 2; l.text = icon ? @"" : name; l.font = MNFont(14, UIFontWeightBold);
+    l.textAlignment = NSTextAlignmentCenter; l.userInteractionEnabled = NO;
     [b addSubview:l];
-    UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark.circle.fill"]];
-    check.tag = 3; check.tintColor = MNAccent; check.backgroundColor = UIColor.whiteColor; check.layer.cornerRadius = 9; check.clipsToBounds = YES;
-    [b addSubview:check];
     [b addTarget:self action:@selector(platTap:) forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
@@ -619,12 +613,11 @@ UIViewController *MNRTL(UIViewController *child) {
     [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:0 animations:^{ [self layoutTypePill]; } completion:nil];
 }
 - (void)styleButton:(UIButton *)b on:(BOOL)on dim:(BOOL)dim {
-    UIImageView *iv = [b viewWithTag:1]; UILabel *l = [b viewWithTag:2]; UIView *check = [b viewWithTag:3];
-    iv.layer.borderColor = on ? MNAccent.CGColor : UIColor.clearColor.CGColor;
-    iv.alpha = !on && dim ? 0.4 : 1;
-    if (b == self.allBtn) iv.backgroundColor = on ? MNAccent : MNCard2;
-    l.textColor = on ? MNText : MNDim;
-    check.hidden = !on || b == self.allBtn;
+    UIImageView *iv = [b viewWithTag:1]; UILabel *l = [b viewWithTag:2];
+    b.backgroundColor = on ? (b == self.allBtn ? MNAccent : [MNAccent colorWithAlphaComponent:0.18]) : MNCard;
+    b.layer.borderColor = on ? MNAccent.CGColor : UIColor.clearColor.CGColor;
+    iv.alpha = !on && dim ? 0.45 : 1;
+    l.textColor = on && b == self.allBtn ? MNOnAccent : MNText;
     b.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
 }
 
@@ -641,20 +634,21 @@ UIViewController *MNRTL(UIViewController *child) {
     CGFloat w = self.bounds.size.width;
     self.typeBox.frame = CGRectMake(16, 0, w - 32, 44);
     [self layoutTypePill];
-    self.scroll.frame = CGRectMake(0, 52, w, 78);
+    self.scroll.frame = CGRectMake(0, 54, w, 42);
     NSMutableArray *all = [NSMutableArray arrayWithObject:self.allBtn];
     [all addObjectsFromArray:self.platButtons];
-    CGFloat bw = 62, gap = 10, total = all.count * bw + (all.count - 1) * gap + 32;
-    CGFloat cw = MAX(total, w);
-    for (NSUInteger i = 0; i < all.count; i++) {
-        UIButton *b = all[i];
-        b.frame = CGRectMake(cw - 16 - bw - i * (bw + gap), 0, bw, 74);   // «الكل» أقصى اليمين
-        [b viewWithTag:1].frame = CGRectMake(6, 2, 50, 50);
-        [b viewWithTag:2].frame = CGRectMake(0, 56, bw, 16);
-        [b viewWithTag:3].frame = CGRectMake(bw - 20, 0, 18, 18);
+    CGFloat gap = 8, x = 16;
+    NSMutableArray *widths = [NSMutableArray array];
+    for (UIButton *b in all) { CGFloat bw = b == self.allBtn ? 64 : 58; [widths addObject:@(bw)]; x += bw + gap; }
+    CGFloat cw = MAX(x - gap + 16, w), right = cw - 16;
+    for (NSUInteger i = 0; i < all.count; i++) {   // «الكل» أقصى اليمين
+        UIButton *b = all[i]; CGFloat bw = [widths[i] doubleValue];
+        b.frame = CGRectMake(right - bw, 1, bw, 40); right -= bw + gap;
+        [b viewWithTag:1].frame = CGRectMake((bw - 28) / 2, 6, 28, 28);
+        [b viewWithTag:2].frame = b.bounds;
     }
     BOOL first = self.scroll.contentSize.width == 0;
-    self.scroll.contentSize = CGSizeMake(cw, 74);
+    self.scroll.contentSize = CGSizeMake(cw, 42);
     if (first || cw <= w) self.scroll.contentOffset = CGPointMake(cw - w, 0);
 }
 

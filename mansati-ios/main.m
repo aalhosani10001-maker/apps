@@ -13,12 +13,18 @@ static NSString *const kRefreshTask = @"com.abdelaziz.mansati.refresh";
 @interface MNNav : UINavigationController
 @end
 @implementation MNNav
-- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }   // يتبع النهار والليل
 @end
 
 @interface MNTabs : UITabBarController
 @end
 @implementation MNTabs
+- (void)traitCollectionDidChange:(UITraitCollection *)prev {
+    [super traitCollectionDidChange:prev];
+    // وضع «حسب الجوال»: الجوال تحوّل بين النهار والليل
+    if (MNThemeMode() == 0 && prev && prev.userInterfaceStyle != self.traitCollection.userInterfaceStyle)
+        dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:MNThemeChanged object:@"system"]; });
+}
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? UIInterfaceOrientationMaskAll : UIInterfaceOrientationMaskAllButUpsideDown; }
 @end
 
@@ -40,36 +46,8 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
 
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)opts {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    self.window.tintColor = MNAccent;
-    self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-
-    UINavigationBarAppearance *nb = [UINavigationBarAppearance new];
-    [nb configureWithOpaqueBackground];
-    nb.backgroundColor = MNBg; nb.shadowColor = UIColor.clearColor;
-    nb.titleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(17, UIFontWeightBold)};
-    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(32, UIFontWeightHeavy)};
-    UINavigationBar.appearance.standardAppearance = nb;
-    UINavigationBar.appearance.scrollEdgeAppearance = nb;
-    UINavigationBar.appearance.compactAppearance = nb;
-    UITabBarAppearance *tb = [UITabBarAppearance new];
-    [tb configureWithOpaqueBackground];
-    tb.backgroundColor = [UIColor colorWithRed:0.059 green:0.071 blue:0.094 alpha:1];
-    tb.shadowColor = [UIColor colorWithWhite:1 alpha:0.06];
-    for (UITabBarItemAppearance *ia in @[tb.stackedLayoutAppearance, tb.inlineLayoutAppearance, tb.compactInlineLayoutAppearance]) {
-        ia.normal.iconColor = MNDim; ia.normal.titleTextAttributes = @{NSForegroundColorAttributeName: MNDim, NSFontAttributeName: MNFont(10, UIFontWeightMedium)};
-        ia.selected.iconColor = MNAccent; ia.selected.titleTextAttributes = @{NSForegroundColorAttributeName: MNAccent, NSFontAttributeName: MNFont(10, UIFontWeightSemibold)};
-    }
-    UITabBar.appearance.standardAppearance = tb;
-    if (@available(iOS 15.0, *)) UITabBar.appearance.scrollEdgeAppearance = tb;
-
-    MNTabs *tabs = [MNTabs new];
-    tabs.viewControllers = @[
-        wrap([MNHomeVC new], @"الرئيسية", @"house", @"house.fill"),
-        wrap([MNDiscoverVC new], @"اكتشف", @"magnifyingglass", @"magnifyingglass"),
-        wrap([MNListVC new], @"قائمتي", @"bookmark", @"bookmark.fill"),
-        wrap([MNSettingsVC new], @"الإعدادات", @"gearshape", @"gearshape.fill"),
-    ];
-    self.window.rootViewController = MNRTL(tabs);
+    [self buildRoot:0];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(themeChanged) name:MNThemeChanged object:nil];
     [self.window makeKeyAndVisible];
 
     UNUserNotificationCenter.currentNotificationCenter.delegate = self;
@@ -100,6 +78,48 @@ static MNNav *wrap(UIViewController *vc, NSString *title, NSString *icon, NSStri
         });
     }
     return YES;
+}
+
+// 4.0: ثيم نهار/ليل — نعيد بناء الواجهة كاملة حتى تأخذ كل الألوان الوضع الجديد
+- (void)buildRoot:(NSInteger)tab {
+    NSInteger m = MNThemeMode();
+    self.window.overrideUserInterfaceStyle = m == 1 ? UIUserInterfaceStyleDark : m == 2 ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
+    UIUserInterfaceStyle st = m == 1 ? UIUserInterfaceStyleDark : m == 2 ? UIUserInterfaceStyleLight : UIScreen.mainScreen.traitCollection.userInterfaceStyle;
+    UITraitCollection.currentTraitCollection = [UITraitCollection traitCollectionWithUserInterfaceStyle:st];   // ألوان الطبقات تُحسب بالوضع الصحيح
+    self.window.tintColor = MNAccent;
+    UINavigationBarAppearance *nb = [UINavigationBarAppearance new];
+    [nb configureWithOpaqueBackground];
+    nb.backgroundColor = MNBg; nb.shadowColor = UIColor.clearColor;
+    nb.titleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(17, UIFontWeightBold)};
+    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(32, UIFontWeightHeavy)};
+    UINavigationBar.appearance.standardAppearance = nb;
+    UINavigationBar.appearance.scrollEdgeAppearance = nb;
+    UINavigationBar.appearance.compactAppearance = nb;
+    UITabBarAppearance *tb = [UITabBarAppearance new];
+    [tb configureWithOpaqueBackground];
+    tb.backgroundColor = MNTabBg;
+    tb.shadowColor = [MNDim colorWithAlphaComponent:0.15];
+    for (UITabBarItemAppearance *ia in @[tb.stackedLayoutAppearance, tb.inlineLayoutAppearance, tb.compactInlineLayoutAppearance]) {
+        ia.normal.iconColor = MNDim; ia.normal.titleTextAttributes = @{NSForegroundColorAttributeName: MNDim, NSFontAttributeName: MNFont(10, UIFontWeightMedium)};
+        ia.selected.iconColor = MNAccent; ia.selected.titleTextAttributes = @{NSForegroundColorAttributeName: MNAccent, NSFontAttributeName: MNFont(10, UIFontWeightSemibold)};
+    }
+    UITabBar.appearance.standardAppearance = tb;
+    if (@available(iOS 15.0, *)) UITabBar.appearance.scrollEdgeAppearance = tb;
+
+    MNTabs *tabs = [MNTabs new];
+    tabs.viewControllers = @[
+        wrap([MNHomeVC new], @"الرئيسية", @"house", @"house.fill"),
+        wrap([MNDiscoverVC new], @"اكتشف", @"magnifyingglass", @"magnifyingglass"),
+        wrap([MNListVC new], @"قائمتي", @"bookmark", @"bookmark.fill"),
+        wrap([MNSettingsVC new], @"الإعدادات", @"gearshape", @"gearshape.fill"),
+    ];
+    tabs.selectedIndex = tab;
+    self.window.rootViewController = MNRTL(tabs);
+}
+- (void)themeChanged {
+    MNTabs *old = (MNTabs *)[(id)self.window.rootViewController childViewControllers].firstObject;
+    NSInteger tab = [old isKindOfClass:MNTabs.class] ? old.selectedIndex : 3;
+    [UIView transitionWithView:self.window duration:0.3 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{ [self buildRoot:tab]; } completion:nil];
 }
 
 - (void)schedule {

@@ -8,7 +8,7 @@
         self.backgroundColor = MNBg; self.selectionStyle = UITableViewCellSelectionStyleNone;
         _logo = [UIImageView new]; _logo.layer.cornerRadius = 6; _logo.clipsToBounds = YES;
         [self.contentView addSubview:_logo];
-        _head = [UILabel new]; _head.font = MNFont(19, UIFontWeightBold); _head.textColor = MNText;
+        _head = [UILabel new]; _head.font = MNFont(20, UIFontWeightHeavy); _head.textColor = MNText;
         [self.contentView addSubview:_head];
         _all = [UIButton buttonWithType:UIButtonTypeSystem];
         [_all setTitle:@"عرض الكل" forState:UIControlStateNormal];
@@ -23,7 +23,7 @@
         MNAttachLongPress(_cv, ^NSArray *{ return ws.items; }, ^UIViewController *{
             UIResponder *r = ws; while (r && ![r isKindOfClass:UIViewController.class]) r = r.nextResponder; return (UIViewController *)r; });
         _spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        _spin.color = UIColor.whiteColor; _spin.hidesWhenStopped = YES;
+        _spin.color = MNDim; _spin.hidesWhenStopped = YES;
         [self.contentView addSubview:_spin];
         _note = [UILabel new]; _note.textColor = MNDim; _note.font = MNFont(14, UIFontWeightRegular); _note.textAlignment = NSTextAlignmentCenter; _note.numberOfLines = 2;
         [self.contentView addSubview:_note];
@@ -55,6 +55,94 @@
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip { if (self.onPick) self.onPick(self.items[ip.item]); }
 @end
 
+#pragma mark - بطاقة «تابع المشاهدة» (4.0)
+
+@interface MNHeroView : UIView
+@property (nonatomic, strong) MNTitle *t;
+@property (nonatomic, strong) NSDictionary *ep;
+@property (nonatomic, strong) UIImageView *img, *done;
+@property (nonatomic, strong) UILabel *kicker, *name, *sub;
+@property (nonatomic, strong) UIButton *play, *seen;
+@property (nonatomic, weak) UIViewController *host;
+@end
+@implementation MNHeroView
+- (instancetype)initWithFrame:(CGRect)f {
+    if ((self = [super initWithFrame:f])) {
+        UIView *card = [UIView new]; card.tag = 9; card.layer.cornerRadius = 20; card.clipsToBounds = YES; card.backgroundColor = [UIColor colorWithRed:0.12 green:0.07 blue:0.1 alpha:1];
+        [self addSubview:card];
+        _img = [UIImageView new]; _img.contentMode = UIViewContentModeScaleAspectFill; _img.clipsToBounds = YES;
+        [card addSubview:_img];
+        CAGradientLayer *g = [CAGradientLayer layer]; g.name = @"shade";
+        g.colors = @[(id)[UIColor colorWithWhite:0 alpha:0.1].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.78].CGColor];
+        g.startPoint = CGPointMake(0.5, 0.2); g.endPoint = CGPointMake(0.5, 1);
+        [card.layer addSublayer:g];
+        _kicker = [UILabel new]; _kicker.font = MNFont(12, UIFontWeightBold); _kicker.textColor = [UIColor colorWithRed:1 green:0.84 blue:0.66 alpha:1];
+        _name = [UILabel new]; _name.font = MNFont(26, UIFontWeightHeavy); _name.textColor = UIColor.whiteColor; _name.adjustsFontSizeToFitWidth = YES; _name.minimumScaleFactor = 0.6;
+        _sub = [UILabel new]; _sub.font = MNFont(13, UIFontWeightMedium); _sub.textColor = [UIColor colorWithWhite:1 alpha:0.88];
+        for (UILabel *l in @[_kicker, _name, _sub]) { l.textAlignment = NSTextAlignmentRight; [card addSubview:l]; }
+        _play = [self pill:@"شاهد" icon:@"play.fill" bg:MNAccent fg:MNOnAccent];
+        _seen = [self pill:@"شاهدت" icon:@"checkmark" bg:[UIColor colorWithWhite:1 alpha:0.2] fg:UIColor.whiteColor];
+        [_play addTarget:self action:@selector(playTap) forControlEvents:UIControlEventTouchUpInside];
+        [_seen addTarget:self action:@selector(seenTap) forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:_play]; [card addSubview:_seen];
+        _done = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark.circle.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:64 weight:UIImageSymbolWeightBold]]];
+        _done.tintColor = MNAccent; _done.alpha = 0; [card addSubview:_done];
+        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openTap)];
+        [card addGestureRecognizer:tap];
+    }
+    return self;
+}
+- (UIButton *)pill:(NSString *)t icon:(NSString *)ic bg:(UIColor *)bg fg:(UIColor *)fg {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    [b setTitle:[@" " stringByAppendingString:t] forState:UIControlStateNormal];
+    [b setImage:[UIImage systemImageNamed:ic withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
+    b.titleLabel.font = MNFont(14, UIFontWeightBold); [b setTitleColor:fg forState:UIControlStateNormal]; b.tintColor = fg;
+    b.backgroundColor = bg; b.layer.cornerRadius = 18; b.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+    return b;
+}
+- (void)showTitle:(MNTitle *)t ep:(NSDictionary *)ep {
+    self.t = t; self.ep = ep;
+    self.img.image = nil;
+    MNImage(self.img, t.backdrop ?: t.poster, 600);
+    MNOffer *o = t.myOffers.firstObject;
+    self.kicker.text = o ? [@"تابع المشاهدة · " stringByAppendingString:MNPlatformName(o.name)] : @"تابع المشاهدة";
+    self.name.text = t.title;
+    NSInteger d = MNDaysUntil(ep[@"date"]);
+    NSString *when = d == NSNotFound ? @"" : d == 0 ? @" — نزلت اليوم" : d == -1 ? @" — نزلت أمس" : @"";
+    self.sub.text = [NSString stringWithFormat:@"الموسم %@ · الحلقة %@%@", ep[@"s"], ep[@"n"], when];
+    [self setNeedsLayout];
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *card = [self viewWithTag:9];
+    card.frame = CGRectMake(16, 6, self.bounds.size.width - 32, self.bounds.size.height - 12);
+    CGFloat w = card.bounds.size.width, h = card.bounds.size.height;
+    self.img.frame = card.bounds;
+    for (CALayer *l in card.layer.sublayers) if ([l.name isEqualToString:@"shade"]) l.frame = card.bounds;
+    self.play.frame = CGRectMake(w - 16 - 96, h - 16 - 36, 96, 36);
+    self.seen.frame = CGRectMake(w - 16 - 96 - 8 - 104, h - 16 - 36, 104, 36);
+    self.sub.frame = CGRectMake(16, h - 16 - 36 - 8 - 20, w - 32, 20);
+    self.name.frame = CGRectMake(16, CGRectGetMinY(self.sub.frame) - 36, w - 32, 34);
+    self.kicker.frame = CGRectMake(16, CGRectGetMinY(self.name.frame) - 18, w - 32, 16);
+    self.done.frame = CGRectMake(w / 2 - 40, h / 2 - 50, 80, 80);
+}
+- (void)openTap { if (self.t) [self.host.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:self.t] animated:YES]; }
+- (void)playTap {
+    MNOffer *o = self.t.myOffers.firstObject;
+    if (o) [MNWatch open:self.t offer:o]; else [self openTap];
+}
+- (void)seenTap {
+    if (!self.ep) return;
+    [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeSuccess];
+    self.done.transform = CGAffineTransformMakeScale(0.3, 0.3);
+    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0.8 options:0 animations:^{ self.done.alpha = 1; self.done.transform = CGAffineTransformIdentity; } completion:^(BOOL f) {
+        [UIView animateWithDuration:0.25 delay:0.35 options:0 animations:^{ self.done.alpha = 0; } completion:^(BOOL f2) {
+            [MNStore.shared setEpisode:self.ep[@"id"] seen:YES show:self.t];
+        }];
+    }];
+}
+@end
+
 #pragma mark - الرئيسية
 
 @interface MNHomeVC () <UITableViewDataSource, UITableViewDelegate>
@@ -66,6 +154,8 @@
 @property (nonatomic, strong) UIActivityIndicatorView *spin;
 @property (nonatomic) NSInteger generation;
 @property (nonatomic, strong) MNQuickBar *bar;
+@property (nonatomic, strong) MNHeroView *hero;
+@property (nonatomic, strong) UIView *header;
 @end
 
 @implementation MNHomeVC
@@ -78,16 +168,19 @@
     self.tv.backgroundColor = MNBg; self.tv.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tv.dataSource = self; self.tv.delegate = self;
     [self.tv registerClass:MNRowCell.class forCellReuseIdentifier:@"r"];
-    UIRefreshControl *rc = [UIRefreshControl new]; rc.tintColor = UIColor.whiteColor;
+    UIRefreshControl *rc = [UIRefreshControl new]; rc.tintColor = MNDim;
     [rc addTarget:self action:@selector(pull:) forControlEvents:UIControlEventValueChanged];
     self.tv.refreshControl = rc;
     [self.view addSubview:self.tv];
+    // 4.0: بطاقة «تابع المشاهدة» ثم الشريط السريع، وتتحرك مع الصفحة
+    self.header = [UIView new];
+    self.hero = [MNHeroView new]; self.hero.host = self;
     self.bar = [MNQuickBar new];
-    [self.view addSubview:self.bar];
+    [self.header addSubview:self.hero]; [self.header addSubview:self.bar];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
 
     self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-    self.spin.color = UIColor.whiteColor; self.spin.hidesWhenStopped = YES;
+    self.spin.color = MNDim; self.spin.hidesWhenStopped = YES;
     [self.view addSubview:self.spin];
     self.errorView = [UIView new]; self.errorView.hidden = YES;
     UIImageView *ic = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"wifi.exclamationmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:44]]];
@@ -104,6 +197,7 @@
     [self.view addSubview:self.errorView];
 
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"] style:UIBarButtonItemStylePlain target:self action:@selector(goSearch)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"calendar"] style:UIBarButtonItemStylePlain target:self action:@selector(goCalendar)];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(start) name:MNPlatformsChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewChanged) name:MNViewChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listChanged) name:MNListChanged object:nil];
@@ -111,14 +205,16 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(loadRows) name:MNAwardsReady object:nil];
     [MNAwards.shared load];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(enriched) name:MNTitlesEnriched object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listChanged) name:MNPicksReady object:nil];
+    [MNPicks.shared refresh];
     [self start];
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGRect b = self.view.bounds;
-    CGFloat top = self.view.safeAreaInsets.top + 8, bh = MNQuickBar.height;
-    self.bar.frame = CGRectMake(0, top, b.size.width, bh);
-    self.tv.frame = CGRectMake(0, top + bh + 4, b.size.width, b.size.height - top - bh - 4);
+    CGFloat top = self.view.safeAreaInsets.top;
+    self.tv.frame = CGRectMake(0, top, b.size.width, b.size.height - top);
+    [self layoutHeader];
     self.tv.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.tv.contentInset = UIEdgeInsetsMake(0, 0, self.view.safeAreaInsets.bottom + 10, 0);
     self.spin.center = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
@@ -127,6 +223,30 @@
     self.errorLabel.frame = CGRectMake(0, 70, self.errorView.bounds.size.width, 90);
     [self.errorView viewWithTag:2].frame = CGRectMake(self.errorView.bounds.size.width / 2 - 90, 180, 180, 46);
 }
+- (void)layoutHeader {
+    CGFloat w = self.view.bounds.size.width, heroH = self.hero.t ? 210 : 0;
+    self.hero.hidden = !self.hero.t;
+    self.hero.frame = CGRectMake(0, 4, w, heroH);
+    self.bar.frame = CGRectMake(0, heroH + 12, w, MNQuickBar.height);
+    CGRect f = CGRectMake(0, 0, w, heroH + 12 + MNQuickBar.height + 4);
+    if (!CGRectEqualToRect(self.header.frame, f) || self.tv.tableHeaderView != self.header) { self.header.frame = f; self.tv.tableHeaderView = self.header; }
+}
+// أول مسلسل في «مسلسلاتي» له حلقة نزلت ولم أشاهدها
+- (void)updateHero {
+    MNStore *st = MNStore.shared;
+    MNTitle *pick = nil; NSDictionary *ep = nil;
+    for (NSDictionary *sec in MNFollowSections()) {
+        if (![sec[@"key"] isEqualToString:@"mine"]) continue;
+        for (MNTitle *t in sec[@"items"]) {
+            NSDictionary *n = [st nextEpisode:t.jwid];
+            NSInteger d = MNDaysUntil(n[@"date"]);
+            if (n && d != NSNotFound && d <= 0) { pick = t; ep = n; break; }
+        }
+    }
+    if (pick) [self.hero showTitle:pick ep:ep]; else self.hero.t = nil;
+    [self layoutHeader];
+}
+- (void)goCalendar { [self.navigationController pushViewController:[MNCalendarVC new] animated:YES]; }
 - (void)viewChanged {
     [self loadRows];
     [self.tv setContentOffset:CGPointZero animated:NO];
@@ -252,7 +372,11 @@
     }
     MNQuery *off = [MNQuery new]; off.type = shows ? 2 : 1; off.notMine = YES; off.imdbMin = 7; off.yearMin = year - 2;
     [rows addObject:@{@"key": @"not-mine", @"title": [NSString stringWithFormat:@"%@ ليست على منصاتك", kindW], @"query": off}];
+    // 4.0: مقترحة لك — من ترشيحات أعمال قيّمتها عالياً، على منصاتك فقط
+    NSArray *picks = [MNPicks.shared itemsForType:type];
+    if (picks.count) [rows insertObject:@{@"key": @"picks", @"title": @"مقترحة لك", @"local": picks} atIndex:MIN(rows.count, [rows.firstObject[@"key"] isEqualToString:@"mine"] ? 1 : 0)];
     self.rows = rows;
+    [self updateHero];
 }
 
 - (void)loadRows {
@@ -303,6 +427,7 @@
 - (void)showAll:(UIButton *)b {
     NSDictionary *r = self.rows[b.tag];
     if ([r[@"key"] isEqualToString:@"awards"]) { [self.navigationController pushViewController:[[MNAwardsVC alloc] initWithType:0] animated:YES]; return; }
+    if ([r[@"key"] isEqualToString:@"picks"]) { [self.navigationController pushViewController:[[MNGridVC alloc] initWithItems:r[@"local"] title:r[@"title"]] animated:YES]; return; }
     if (r[@"local"]) { self.tabBarController.selectedIndex = 2; return; }
     [self.navigationController pushViewController:[[MNGridVC alloc] initWithQuery:r[@"query"] title:r[@"title"]] animated:YES];
 }

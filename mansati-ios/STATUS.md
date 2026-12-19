@@ -93,3 +93,10 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Net.m: new top lane (getNow) — detail page, seasons, similar and story requests jump ahead of background enrichment (was stuck behind it: endless spinner, no similar, no translation).
 - Core.m MNTranslateTo: three fallbacks (gtx, clients5 dict-chrome-ex, mymemory ≤480 chars), 8s timeout each.
 - Detail.m loadSimilar: shows candidates immediately, re-ranks by IMDb after enrich.
+
+## 4.0 (2026-12-20, user picked «نهار» mockup + day/night option, "do all improvements")
+- Theme: MN.h colors are now MNColor(i) dynamic (night = old palette, day = #F6F4EF bg / #0F766E accent). Settings «المظهر»: حسب الجوال / ليل / نهار (mn_theme). main.m buildRoot rebuilds tabs on MNThemeChanged and sets UITraitCollection.currentTraitCollection so CGColors resolve right; MNTabs posts the change when the phone switches in mode 0.
+- Home: table header = MNHeroView («تابع المشاهدة»: first «مسلسلاتي» show with an aired unseen ep; شاهد opens platform, شاهدت marks with spring check + haptic) + MNQuickBar. Quick bar platform buttons are now small logo pills (28pt logo, no name). Posters 118pt, row headings 20 heavy. Calendar button on home nav.
+- Plus.m: MNPicks («مقترحة لك»: TMDB recommendations of ≥4★ rated + recent titles, my platforms only, cached 12h in mn_picks), MNCalendarVC (episodes of list shows, −1..60 days, grouped by day), custom lists (state.lists {id:{name,at,items}}; sheet from long-press & detail; MNCustomListsVC from قائمتي), episode/season ratings (state.eprate, long-press episode row or season button).
+- Backup keys += rated, lists, eprate. Stats: «سنة YYYY» block. Detail: translated story stored into the title (descAr). Episode check animates.
+- Widget unchanged (3.9.3 appex); still waiting for the user's diagnostic line if empty.

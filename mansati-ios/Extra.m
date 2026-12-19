@@ -87,7 +87,7 @@
     self.type = [self seg:@[@"الكل", @"أفلام", @"مسلسلات"]];
     self.grid = [[MNGridVC alloc] initWithItems:@[] title:nil];
     [self addChildViewController:self.grid]; [self.view addSubview:self.grid.view]; [self.grid didMoveToParentViewController:self];
-    self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge]; self.spin.color = UIColor.whiteColor;
+    self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge]; self.spin.color = MNDim;
     [self.view addSubview:self.spin]; [self.spin startAnimating];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"safari"] style:UIBarButtonItemStylePlain target:self action:@selector(openIMDb)];
     if (self.photo) MNImage(self.face, self.photo, 80);
@@ -179,6 +179,9 @@
     };
     [st addArrangedSubview:[self header:@"هذا الشهر"]];
     [st addArrangedSubview:[self row:@[@[hours([s[@"monthMinutes"] doubleValue]), @"وقت المشاهدة"], @[@([s[@"monthEps"] integerValue]).stringValue, @"حلقة"], @[@([s[@"monthMovies"] integerValue]).stringValue, @"فيلم"]]]];
+    NSInteger yr = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
+    [st addArrangedSubview:[self header:[NSString stringWithFormat:@"سنة %ld", (long)yr]]];
+    [st addArrangedSubview:[self row:@[@[hours([s[@"yearMinutes"] doubleValue]), @"وقت المشاهدة"], @[@([s[@"yearEps"] integerValue]).stringValue, @"حلقة"], @[@([s[@"yearMovies"] integerValue]).stringValue, @"فيلم"]]]];
     [st addArrangedSubview:[self header:@"منذ بدأت"]];
     [st addArrangedSubview:[self row:@[@[hours([s[@"minutes"] doubleValue]), @"وقت المشاهدة"], @[@([s[@"eps"] integerValue]).stringValue, @"حلقة"], @[@([s[@"movies"] integerValue]).stringValue, @"فيلم"]]]];
     NSArray *g = s[@"genres"];

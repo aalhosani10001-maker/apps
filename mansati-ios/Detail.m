@@ -64,7 +64,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         [self.stack.trailingAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.trailingAnchor],
     ]];
     self.spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    self.spin.color = UIColor.whiteColor;
+    self.spin.color = MNDim;
     if ([self.t.jwid hasPrefix:@"imdb:"] || !MNKindOf(self.t.jwid)) {
         // عمل من صفحة ممثل: نبحث عنه في مصدر المنصات أولاً
         self.resolving = YES;
@@ -176,7 +176,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
                                               [v.leadingAnchor constraintEqualToAnchor:w.leadingAnchor constant:h], [v.trailingAnchor constraintEqualToAnchor:w.trailingAnchor constant:-h]]];
     return w;
 }
-- (UILabel *)section:(NSString *)t { UILabel *l = [self label:t size:19 weight:UIFontWeightBold color:UIColor.whiteColor]; l.accessibilityTraits = UIAccessibilityTraitHeader; return l; }
+- (UILabel *)section:(NSString *)t { UILabel *l = [self label:t size:19 weight:UIFontWeightBold color:MNText]; l.accessibilityTraits = UIAccessibilityTraitHeader; return l; }
 
 - (void)render {
     CGPoint keep = self.scroll.contentOffset;
@@ -224,7 +224,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     MNImage(self.poster, t.poster, 112);
     [head addArrangedSubview:self.poster];
     UIStackView *info = [UIStackView new]; info.axis = UILayoutConstraintAxisVertical; info.spacing = 6;
-    UILabel *name = [self label:t.title size:24 weight:UIFontWeightHeavy color:UIColor.whiteColor];
+    UILabel *name = [self label:t.title size:24 weight:UIFontWeightHeavy color:MNText];
     name.adjustsFontSizeToFitWidth = YES; name.minimumScaleFactor = 0.7;
     [info addArrangedSubview:name];
     NSMutableArray *meta = [NSMutableArray array];
@@ -234,7 +234,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     if (t.runtime) [meta addObject:t.runtime >= 60 && !t.isShow ? [NSString stringWithFormat:@"%ld س %ld د", (long)(t.runtime / 60), (long)(t.runtime % 60)] : [NSString stringWithFormat:@"%ld دقيقة", (long)t.runtime]];
     [info addArrangedSubview:[self label:[meta componentsJoinedByString:@" · "] size:14 weight:UIFontWeightMedium color:MNDim]];
     if (MNAgeLabel(t.age)) {
-        UILabel *age = [self label:[@" " stringByAppendingFormat:@"%@ ", MNAgeLabel(t.age)] size:12 weight:UIFontWeightBold color:UIColor.whiteColor];
+        UILabel *age = [self label:[@" " stringByAppendingFormat:@"%@ ", MNAgeLabel(t.age)] size:12 weight:UIFontWeightBold color:MNText];
         age.layer.borderColor = MNDim.CGColor; age.layer.borderWidth = 1; age.layer.cornerRadius = 4;
         UIStackView *row = [UIStackView new]; [row addArrangedSubview:age]; [row addArrangedSubview:[UIView new]];
         [info addArrangedSubview:row];
@@ -266,7 +266,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         for (NSString *code in t.genres) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
             [b setTitle:MNGenreName(code) forState:UIControlStateNormal];
-            b.titleLabel.font = MNFont(14, UIFontWeightSemibold); [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+            b.titleLabel.font = MNFont(14, UIFontWeightSemibold); [b setTitleColor:MNText forState:UIControlStateNormal];
             b.backgroundColor = MNCard2; b.layer.cornerRadius = 16; b.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
             b.accessibilityIdentifier = code;
             [b addTarget:self action:@selector(openGenre:) forControlEvents:UIControlEventTouchUpInside];
@@ -297,7 +297,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 
     // القصة بالعربي
     [self.stack addArrangedSubview:[self padded:[self section:@"القصة"]]];
-    self.story = [self label:@"" size:16 weight:UIFontWeightRegular color:[UIColor colorWithWhite:1 alpha:0.9]];
+    self.story = [self label:@"" size:16 weight:UIFontWeightRegular color:MNText];
     NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.lineSpacing = 5; ps.alignment = NSTextAlignmentNatural;
     self.story.attributedText = nil;
     [self.stack addArrangedSubview:[self padded:self.story]];
@@ -327,6 +327,9 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
             b.layer.cornerRadius = 12; b.contentEdgeInsets = UIEdgeInsetsMake(4, 16, 4, 16);
             b.accessibilityIdentifier = s[@"id"];
             [b addTarget:self action:@selector(openSeason:) forControlEvents:UIControlEventTouchUpInside];
+            [b addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(ratePart:)]];
+            NSInteger sr = MNPartRating(s[@"id"]);
+            if (sr) { NSMutableAttributedString *aa = [[b attributedTitleForState:UIControlStateNormal] mutableCopy]; [aa appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"  ★%ld", (long)sr] attributes:@{NSFontAttributeName: MNFont(12, UIFontWeightBold), NSForegroundColorAttributeName: MNGold}]]; [b setAttributedTitle:aa forState:UIControlStateNormal]; }
             [sst addArrangedSubview:b];
         }
         [self.stack addArrangedSubview:ss];
@@ -362,7 +365,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     MNImage(iv, o.icon ?: [MNStore.shared packageInfo:o.pkg][@"icon"], big ? 42 : 32);
     [b addSubview:iv];
     UIStackView *txt = [UIStackView new]; txt.axis = UILayoutConstraintAxisVertical; txt.spacing = 2; txt.translatesAutoresizingMaskIntoConstraints = NO; txt.userInteractionEnabled = NO;
-    UILabel *l1 = [self label:big ? [NSString stringWithFormat:@"شاهد على %@", MNPlatformName(o.name)] : MNPlatformName(o.name) size:big ? 17 : 15 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *l1 = [self label:big ? [NSString stringWithFormat:@"شاهد على %@", MNPlatformName(o.name)] : MNPlatformName(o.name) size:big ? 17 : 15 weight:UIFontWeightBold color:MNText];
     l1.numberOfLines = 1;
     NSMutableArray *bits = [NSMutableArray arrayWithObject:typeName(o.type)];
     if (qualityName(o.quality)) [bits addObject:qualityName(o.quality)];
@@ -401,8 +404,8 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     UIStackView *v = [UIStackView new]; v.axis = UILayoutConstraintAxisVertical; v.alignment = UIStackViewAlignmentCenter; v.spacing = 4; v.userInteractionEnabled = NO;
     v.translatesAutoresizingMaskIntoConstraints = NO;
     UIImageView *iv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightSemibold]]];
-    iv.tintColor = on ? MNAccent : UIColor.whiteColor;
-    UILabel *l = [self label:t size:12 weight:UIFontWeightSemibold color:on ? MNAccent : UIColor.whiteColor]; l.textAlignment = NSTextAlignmentCenter; l.numberOfLines = 1;
+    iv.tintColor = on ? MNAccent : MNText;
+    UILabel *l = [self label:t size:12 weight:UIFontWeightSemibold color:on ? MNAccent : MNText]; l.textAlignment = NSTextAlignmentCenter; l.numberOfLines = 1;
     l.adjustsFontSizeToFitWidth = YES; l.minimumScaleFactor = 0.7;
     [v addArrangedSubview:iv]; [v addArrangedSubview:l];
     [b addSubview:v];
@@ -423,7 +426,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     MNImage(p, t.poster, 112);
     [head addArrangedSubview:p];
     UIStackView *info = [UIStackView new]; info.axis = UILayoutConstraintAxisVertical; info.spacing = 6;
-    [info addArrangedSubview:[self label:t.title size:22 weight:UIFontWeightHeavy color:UIColor.whiteColor]];
+    [info addArrangedSubview:[self label:t.title size:22 weight:UIFontWeightHeavy color:MNText]];
     NSString *meta = [NSString stringWithFormat:@"%@%@", t.isShow ? @"مسلسل" : @"فيلم", t.year ? [NSString stringWithFormat:@" · %ld", (long)t.year] : @""];
     [info addArrangedSubview:[self label:meta size:14 weight:UIFontWeightMedium color:MNDim]];
     if (t.imdb > 0) [info addArrangedSubview:[self label:[NSString stringWithFormat:@"آي إم دي بي %.1f", t.imdb] size:15 weight:UIFontWeightBold color:MNGold]];
@@ -496,7 +499,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 - (UIView *)myRatingView {
     UIView *box = [UIView new]; box.backgroundColor = MNCard; box.layer.cornerRadius = 14;
     UIStackView *v = [UIStackView new]; v.axis = UILayoutConstraintAxisVertical; v.spacing = 8; v.translatesAutoresizingMaskIntoConstraints = NO;
-    [v addArrangedSubview:[self label:@"تقييمي" size:15 weight:UIFontWeightBold color:UIColor.whiteColor]];
+    [v addArrangedSubview:[self label:@"تقييمي" size:15 weight:UIFontWeightBold color:MNText]];
     UIStackView *stars = [UIStackView new]; stars.spacing = 6;
     NSInteger r = [MNStore.shared myRating:self.t.jwid];
     for (NSInteger i = 1; i <= 5; i++) {
@@ -513,10 +516,20 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     UIButton *nb = [UIButton buttonWithType:UIButtonTypeSystem];
     [nb setTitle:note.length ? [@"📝 " stringByAppendingString:note] : @"+ أضف ملاحظة" forState:UIControlStateNormal];
     nb.titleLabel.font = MNFont(14, UIFontWeightRegular); nb.titleLabel.numberOfLines = 0;
-    [nb setTitleColor:note.length ? [UIColor colorWithWhite:1 alpha:0.85] : MNAccent forState:UIControlStateNormal];
+    [nb setTitleColor:note.length ? [MNText colorWithAlphaComponent:0.85] : MNAccent forState:UIControlStateNormal];
     nb.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
     [nb addTarget:self action:@selector(editNote) forControlEvents:UIControlEventTouchUpInside];
     [v addArrangedSubview:nb];
+    // 4.0: القوائم الخاصة
+    NSMutableArray *inLists = [NSMutableArray array];
+    for (NSDictionary *l in MNCustomLists()) if ([[l[@"items"] valueForKey:@"jwid"] containsObject:self.t.jwid]) [inLists addObject:l[@"name"]];
+    UIButton *lb = [UIButton buttonWithType:UIButtonTypeSystem];
+    [lb setTitle:inLists.count ? [@"📂 في: " stringByAppendingString:[inLists componentsJoinedByString:@"، "]] : @"+ أضف لقائمة خاصة" forState:UIControlStateNormal];
+    lb.titleLabel.font = MNFont(14, UIFontWeightRegular); lb.titleLabel.numberOfLines = 0;
+    [lb setTitleColor:inLists.count ? [MNText colorWithAlphaComponent:0.85] : MNAccent forState:UIControlStateNormal];
+    lb.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
+    [lb addTarget:self action:@selector(addToCustom:) forControlEvents:UIControlEventTouchUpInside];
+    [v addArrangedSubview:lb];
     [box addSubview:v];
     [NSLayoutConstraint activateConstraints:@[[v.topAnchor constraintEqualToAnchor:box.topAnchor constant:12], [v.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-10],
         [v.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:14], [v.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-14]]];
@@ -548,7 +561,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     BOOL ar = [s rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0x0600, 0x100)]].location != NSNotFound;
     ps.alignment = ar ? NSTextAlignmentRight : NSTextAlignmentLeft;
     ps.baseWritingDirection = ar ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
-    self.story.attributedText = [[NSAttributedString alloc] initWithString:s ?: @"" attributes:@{NSFontAttributeName: MNFont(16, UIFontWeightRegular), NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.9], NSParagraphStyleAttributeName: ps}];
+    self.story.attributedText = [[NSAttributedString alloc] initWithString:s ?: @"" attributes:@{NSFontAttributeName: MNFont(16, UIFontWeightRegular), NSForegroundColorAttributeName: MNText, NSParagraphStyleAttributeName: ps}];
 }
 - (void)fillStory {
     MNTitle *t = self.t;
@@ -560,7 +573,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     NSString *src = t.descEn;
     MNTranslate(src, ^(NSString *ar) {
         if (![self.t.descEn isEqualToString:src]) return;
-        if (ar) { self.translated = ar; } else { self.showingOriginal = YES; }
+        if (ar) { self.translated = ar; self.t.descAr = ar; [MNStore.shared updateStored:self.t]; } else { self.showingOriginal = YES; }
         [self fillStory];
         if (!ar) self.storyNote.text = @"تعذّرت الترجمة الآن، هذا النص الأصلي";
     });
@@ -590,7 +603,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     if (!next) head = seen ? @"شاهدت كل الحلقات المتوفرة 🎉" : @"لا توجد حلقات";
     else if (nd != NSNotFound && nd > 0) { head = [NSString stringWithFormat:@"التالية: %@", MNEpCode(next)]; sub = [NSString stringWithFormat:@"%@ — %@", MNCountdown(nd), next[@"title"] ?: @""]; }
     else { head = [NSString stringWithFormat:@"%@: %@", seen ? @"التالية" : @"ابدأ من", MNEpCode(next)]; sub = next[@"title"]; canMark = YES; }
-    UILabel *h = [self label:head size:16 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *h = [self label:head size:16 weight:UIFontWeightBold color:MNText];
     [v addArrangedSubview:h];
     if (sub.length) [v addArrangedSubview:[self label:sub size:13 weight:UIFontWeightRegular color:MNDim]];
     UIProgressView *pv = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
@@ -623,7 +636,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     NSString *sid = self.openSeason;
     if (!self.seasonCache) self.seasonCache = [NSMutableDictionary dictionary];
     if (self.seasonCache[sid]) { for (NSDictionary *e in self.seasonCache[sid]) [self.episodesBox addArrangedSubview:[self episodeRow:e]]; return; }
-    UIActivityIndicatorView *sp = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; sp.color = UIColor.whiteColor; [sp startAnimating];
+    UIActivityIndicatorView *sp = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; sp.color = MNDim; [sp startAnimating];
     [self.episodesBox addArrangedSubview:sp];
     [MNAPI.shared episodes:sid done:^(NSArray<NSDictionary *> *eps, NSString *err) {
         if (![sid isEqualToString:self.openSeason] || !self.episodesBox) return;
@@ -636,7 +649,8 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 - (UIView *)episodeRow:(NSDictionary *)e {
     UIView *box = [UIView new]; box.backgroundColor = MNCard; box.layer.cornerRadius = 12;
     UIStackView *v = [UIStackView new]; v.axis = UILayoutConstraintAxisVertical; v.spacing = 4; v.translatesAutoresizingMaskIntoConstraints = NO;
-    UILabel *n = [self label:[NSString stringWithFormat:@"الحلقة %@", e[@"n"]] size:13 weight:UIFontWeightBold color:MNAccent];
+    NSInteger er = MNPartRating(e[@"id"]);
+    UILabel *n = [self label:[NSString stringWithFormat:@"الحلقة %@%@", e[@"n"], er ? [NSString stringWithFormat:@"  ★%ld", (long)er] : @""] size:13 weight:UIFontWeightBold color:MNAccent];
     UILabel *title = [self label:e[@"title"] size:15 weight:UIFontWeightSemibold color:MNText];
     NSMutableArray *bits = [NSMutableArray array];
     if (e[@"date"]) {
@@ -651,7 +665,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     if ([e[@"runtime"] integerValue]) [bits addObject:[NSString stringWithFormat:@"%@ دقيقة", e[@"runtime"]]];
     [v addArrangedSubview:n]; [v addArrangedSubview:title];
     if (bits.count) [v addArrangedSubview:[self label:[bits componentsJoinedByString:@" · "] size:12 weight:UIFontWeightRegular color:MNDim]];
-    UILabel *desc = [self label:@"" size:14 weight:UIFontWeightRegular color:[UIColor colorWithWhite:1 alpha:0.8]];
+    UILabel *desc = [self label:@"" size:14 weight:UIFontWeightRegular color:[MNText colorWithAlphaComponent:0.8]];
     desc.hidden = YES; desc.tag = 5;
     [v addArrangedSubview:desc];
     [box addSubview:v];
@@ -671,6 +685,9 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         [v.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:14], [v.trailingAnchor constraintEqualToAnchor:seen.leadingAnchor constant:-8],
         [seen.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-10], [seen.topAnchor constraintEqualToAnchor:box.topAnchor constant:10],
         [seen.widthAnchor constraintEqualToConstant:40], [seen.heightAnchor constraintEqualToConstant:40]]];
+    // 4.0: ضغط مطوّل على الحلقة = تقييمها
+    box.accessibilityIdentifier = e[@"id"];
+    [box addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(ratePart:)]];
     if (e[@"desc"] || e[@"descAr"]) {
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(expandEpisode:)];
         [box addGestureRecognizer:tap];
@@ -689,9 +706,30 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     desc.text = @"جارٍ الترجمة…";
     MNTranslate(e[@"desc"], ^(NSString *ar) { desc.text = ar ?: e[@"desc"]; desc.textAlignment = ar ? NSTextAlignmentRight : NSTextAlignmentLeft; });
 }
+- (void)addToCustom:(UIButton *)b {
+    [NSNotificationCenter.defaultCenter removeObserver:self name:MNListChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(customListChanged) name:MNListChanged object:nil];
+    MNAddToCustomList(self.t, self, b);
+}
+- (void)customListChanged { [NSNotificationCenter.defaultCenter removeObserver:self name:MNListChanged object:nil]; [self render]; }
+// 4.0: تقييم حلقة أو موسم بالضغط المطوّل
+- (void)ratePart:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    NSString *pid = g.view.accessibilityIdentifier;
+    NSArray *p = [pid componentsSeparatedByString:@":"];
+    NSString *what = p.count >= 4 ? [NSString stringWithFormat:@" الحلقة %@ من الموسم %@", p[3], p[2]] : p.count == 3 ? [@" الموسم " stringByAppendingString:p[2]] : @"ها";
+    [[UIImpactFeedbackGenerator new] impactOccurred];
+    __weak typeof(self) ws = self;
+    MNRatePart(pid, what, self, g.view, ^{ [ws render]; });
+}
 - (void)toggleEpisode:(UIButton *)b {
     NSString *eid = b.accessibilityIdentifier;
     BOOL s = ![MNStore.shared episodeSeen:eid];
+    if (s) {   // 4.0: حركة خفيفة عند «شاهدت»
+        [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeSuccess];
+        b.transform = CGAffineTransformMakeScale(0.5, 0.5);
+        [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.45 initialSpringVelocity:0.9 options:0 animations:^{ b.transform = CGAffineTransformIdentity; } completion:nil];
+    }
     [[UISelectionFeedbackGenerator new] selectionChanged];
     // إذا علّم حلقة متأخرة وما قبلها غير مشاهد نسأله
     NSArray *eps = [MNStore.shared episodesOf:self.t.jwid];
