@@ -96,7 +96,7 @@ static void cloudGet(NSString *suffix, void (^done)(NSString *json)) {
 
 NSString *MNWidgetChannels(void) {
     NSString *c = [NSUserDefaults.standardUserDefaults stringForKey:@"mn_wcloud"];
-    return [NSString stringWithFormat:@"مجلدات %lu، مفاتيح %lu، سحابة %@", (unsigned long)folders().count, (unsigned long)keyGroups().count, [c isEqualToString:@"200"] ? @"تعمل" : c ? [@"رمز " stringByAppendingString:c] : @"لم تبدأ"];
+    return [NSString stringWithFormat:@"مجلدات %lu، مفاتيح %lu، سحابة %@، أُرسل %ld مسلسل", (unsigned long)folders().count, (unsigned long)keyGroups().count, [c isEqualToString:@"200"] ? @"تعمل" : c ? [@"رمز " stringByAppendingString:c] : @"لم تبدأ", (long)[NSUserDefaults.standardUserDefaults integerForKey:@"mn_wsent"]];
 }
 static NSString *code(NSDictionary *e) { return e ? [NSString stringWithFormat:@"م%@ · ح%@", e[@"s"], e[@"n"]] : @""; }
 static NSDictionary *item(MNTitle *t, BOOL withEps) {
@@ -131,6 +131,7 @@ void MNWidgetSave(void) {
     for (MNTitle *t in soon) { [so addObject:item(t, NO)]; if (so.count >= 6) break; }
     NSDictionary *snap = @{@"updated": @(NSDate.date.timeIntervalSince1970), @"mine": m, @"soon": so};
     NSData *data = [NSJSONSerialization dataWithJSONObject:snap options:0 error:nil];
+    [NSUserDefaults.standardUserDefaults setInteger:m.count forKey:@"mn_wsent"];
     if (data) { writeAll(@"widget", data); cloudPut(@"", [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]); }
 }
 
