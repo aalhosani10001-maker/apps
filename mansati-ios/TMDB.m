@@ -258,7 +258,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
 - (void)fullDetailsJSON:(NSString *)jwid done:(void (^)(NSDictionary *j, NSString *err))done {
     NSString *u = [self fullURL:jwid];
     if (!u) { done(nil, @"تعذّر تحميل التفاصيل."); return; }
-    [MNNet.shared get:u maxAge:[self age:6 * 3600] low:NO done:^(id j, NSString *err) { done([j isKindOfClass:NSDictionary.class] ? j : nil, err); }];
+    [MNNet.shared getNow:u maxAge:[self age:6 * 3600] done:^(id j, NSString *err) { done([j isKindOfClass:NSDictionary.class] ? j : nil, err); }];
 }
 
 #pragma mark إكمال بيانات الأعمال: المنصات ورقم آي إم دي بي والفئة العمرية
@@ -497,8 +497,8 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
         for (NSDictionary *e in eps) { NSMutableDictionary *m = [e mutableCopy]; if (arByN[e[@"n"]]) m[@"descAr"] = arByN[e[@"n"]]; [o addObject:m]; }
         done(o, nil);
     };
-    [MNNet.shared get:MNTMDBURL(path, @{@"language": @"en-US"}) maxAge:[self age:6 * 3600] low:NO done:^(id j, NSString *err) { en = j; e1 = err; if (--pending == 0) fin(); }];
-    [MNNet.shared get:MNTMDBURL(path, @{@"language": @"ar"}) maxAge:[self age:24 * 3600] low:NO done:^(id j, NSString *err) { ar = j; if (--pending == 0) fin(); }];
+    [MNNet.shared getNow:MNTMDBURL(path, @{@"language": @"en-US"}) maxAge:[self age:6 * 3600] done:^(id j, NSString *err) { en = j; e1 = err; if (--pending == 0) fin(); }];
+    [MNNet.shared getNow:MNTMDBURL(path, @{@"language": @"ar"}) maxAge:[self age:24 * 3600] done:^(id j, NSString *err) { ar = j; if (--pending == 0) fin(); }];
 }
 // كل حلقات المسلسل لمتابعة التقدم: طلب للمواسم ثم طلب لكل 20 موسماً
 - (void)showEpisodes:(NSString *)jwid done:(void (^)(NSArray<NSDictionary *> *, NSString *))done { [self showEpisodes:jwid low:NO done:done]; }

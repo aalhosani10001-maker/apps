@@ -141,6 +141,8 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         NSMutableArray *cand = [NSMutableArray array];
         for (NSArray *p in scored) { [cand addObject:p[1]]; if (cand.count >= 20) break; }
         if (!cand.count) return;
+        // نعرضها فوراً، ثم نرتبها بالتقييم بعد ما توصل التقييمات
+        self.similar = [cand subarrayWithRange:NSMakeRange(0, MIN(12, cand.count))]; [self render];
         [MNAPI.shared enrich:cand low:NO done:^{
             double mine = self.t.imdb;
             NSMutableArray *close = [NSMutableArray array], *rest = [NSMutableArray array];
@@ -153,9 +155,9 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
             if (self.similar.count) [self render];
         }];
     };
-    [MNNet.shared get:MNTMDBURL(base, @{@"language": @"en-US"}) maxAge:7 * 86400 low:NO done:^(id j, NSString *e) { if ([j isKindOfClass:NSDictionary.class]) seed = j; finish(); }];
+    [MNNet.shared getNow:MNTMDBURL(base, @{@"language": @"en-US"}) maxAge:7 * 86400 done:^(id j, NSString *e) { if ([j isKindOfClass:NSDictionary.class]) seed = j; finish(); }];
     for (NSString *p in @[@"recommendations", @"similar"])
-        [MNNet.shared get:MNTMDBURL([base stringByAppendingFormat:@"/%@", p], @{@"language": @"en-US", @"page": @"1"}) maxAge:3 * 86400 low:NO done:^(id j, NSString *e) {
+        [MNNet.shared getNow:MNTMDBURL([base stringByAppendingFormat:@"/%@", p], @{@"language": @"en-US", @"page": @"1"}) maxAge:3 * 86400 done:^(id j, NSString *e) {
             if ([j isKindOfClass:NSDictionary.class] && [j[@"results"] isKindOfClass:NSArray.class]) [raw addObjectsFromArray:j[@"results"]];
             finish();
         }];

@@ -250,6 +250,7 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
 // طبقة الاتصال الموحّدة (Net.m)
 @interface MNNet : NSObject
 + (instancetype)shared;
+- (void)getNow:(NSString *)url maxAge:(double)maxAge done:(void (^)(id json, NSString *err))done;
 - (void)get:(NSString *)url maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done;
 - (void)request:(NSString *)url body:(NSData *)body headers:(NSDictionary *)headers maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done;
 - (id)peek:(NSString *)url age:(double *)age;

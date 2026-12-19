@@ -194,20 +194,39 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *ar)) {
     NSString *k = md5([lang stringByAppendingString:text]);
     if (cache[k]) { done(cache[k]); return; }
     NSString *q = [text stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
-    NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%@&dt=t&q=%@", lang, q]];
-    [[imgSession() dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
-        NSString *out = nil;
-        id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
-        if ([j isKindOfClass:NSArray.class] && [[j firstObject] isKindOfClass:NSArray.class]) {
-            NSMutableString *m = [NSMutableString string];
-            for (id part in [j firstObject]) if ([part isKindOfClass:NSArray.class] && [[part firstObject] isKindOfClass:NSString.class]) [m appendString:[part firstObject]];
-            if (m.length) out = m;
-        }
+    // 3.10.1: ثلاث طرق بالترتيب — إذا تعطلت وحدة نجرب اللي بعدها
+    NSArray *urls = @[
+        [NSString stringWithFormat:@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%@&dt=t&q=%@", lang, q],
+        [NSString stringWithFormat:@"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=%@&q=%@", lang, q],
+        [NSString stringWithFormat:@"https://api.mymemory.translated.net/get?langpair=en%%7C%@&q=%@", lang, q],
+    ];
+    __block void (^attempt)(NSUInteger) = nil;
+    void (^finish)(NSString *) = ^(NSString *out) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (out) { cache[k] = out; [cache writeToFile:file atomically:YES]; }
             done(out);
         });
-    }] resume];
+    };
+    attempt = ^(NSUInteger i) {
+        if (i >= urls.count || (i == 2 && text.length > 480)) { attempt = nil; finish(nil); return; }
+        NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urls[i]] cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:8];
+        [[imgSession() dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *res, NSError *e) {
+            NSMutableString *m = [NSMutableString string];
+            id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+            if (i == 0 && [j isKindOfClass:NSArray.class] && [[j firstObject] isKindOfClass:NSArray.class]) {
+                for (id part in [j firstObject]) if ([part isKindOfClass:NSArray.class] && [[part firstObject] isKindOfClass:NSString.class]) [m appendString:[part firstObject]];
+            } else if (i == 1 && [j isKindOfClass:NSArray.class]) {
+                id f = [j firstObject];
+                if ([f isKindOfClass:NSString.class]) [m appendString:f];
+                else if ([f isKindOfClass:NSArray.class] && [[f firstObject] isKindOfClass:NSString.class]) [m appendString:[f firstObject]];
+            } else if (i == 2 && [j isKindOfClass:NSDictionary.class]) {
+                NSString *t = j[@"responseData"][@"translatedText"];
+                if ([t isKindOfClass:NSString.class] && [j[@"responseStatus"] integerValue] == 200) [m appendString:t];
+            }
+            if (m.length) { attempt = nil; finish(m); } else attempt(i + 1);
+        }] resume];
+    };
+    attempt(0);
 }
 
 #pragma mark - النماذج

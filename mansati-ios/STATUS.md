@@ -88,3 +88,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 ## 3.10 (2026-12-19)
 - «مسلسلاتي» sort key = max(last episode marked, release time of newest unseen aired episode) — a new episode moves the show to the right too.
 - Detail «أعمال مشابهة»: TMDB /recommendations + /similar of the title, filtered: anime only with anime (genre 16 + ja), ko/ar/tr only same language, ≥1 shared genre; scored by shared genres + language + country; enriched, IMDb within ±1.2 of the title preferred; up to 12.
+
+## 3.10.1
+- Net.m: new top lane (getNow) — detail page, seasons, similar and story requests jump ahead of background enrichment (was stuck behind it: endless spinner, no similar, no translation).
+- Core.m MNTranslateTo: three fallbacks (gtx, clients5 dict-chrome-ex, mymemory ≤480 chars), 8s timeout each.
+- Detail.m loadSimilar: shows candidates immediately, re-ranks by IMDb after enrich.

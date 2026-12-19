@@ -6,7 +6,7 @@
 @interface MNNet ()
 @property (nonatomic, strong) NSURLSession *session;
 @property (nonatomic, strong) dispatch_queue_t q;
-@property (nonatomic, strong) NSMutableArray *hi, *lo, *sent;
+@property (nonatomic, strong) NSMutableArray *top, *hi, *lo, *sent;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableArray *> *waiting;   // طلبات متطابقة تنتظر نفس الرد
 @property (nonatomic) int active;
 @property (nonatomic) BOOL timer;
@@ -33,7 +33,7 @@ static NSString *netKey(NSString *s) {
         c.URLCache = nil;
         _session = [NSURLSession sessionWithConfiguration:c];
         _q = dispatch_queue_create("mn.net", DISPATCH_QUEUE_SERIAL);
-        _hi = [NSMutableArray array]; _lo = [NSMutableArray array]; _sent = [NSMutableArray array];
+        _top = [NSMutableArray array]; _hi = [NSMutableArray array]; _lo = [NSMutableArray array]; _sent = [NSMutableArray array];
         _waiting = [NSMutableDictionary dictionary];
         _mem = [NSCache new]; _mem.countLimit = 600;
         _dir = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"mnnet"];
@@ -80,7 +80,14 @@ static NSString *netKey(NSString *s) {
 - (void)get:(NSString *)url maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done {
     [self request:url body:nil headers:nil maxAge:maxAge low:low done:done];
 }
+// 3.10.1: ما تفتحه الآن (صفحة عمل، ترجمة) يتقدّم على تحميل الخلفية
+- (void)getNow:(NSString *)url maxAge:(double)maxAge done:(void (^)(id json, NSString *err))done {
+    [self request:url body:nil headers:nil maxAge:maxAge lane:0 done:done];
+}
 - (void)request:(NSString *)url body:(NSData *)body headers:(NSDictionary *)headers maxAge:(double)maxAge low:(BOOL)low done:(void (^)(id json, NSString *err))done {
+    [self request:url body:body headers:headers maxAge:maxAge lane:low ? 2 : 1 done:done];
+}
+- (void)request:(NSString *)url body:(NSData *)body headers:(NSDictionary *)headers maxAge:(double)maxAge lane:(int)lane done:(void (^)(id json, NSString *err))done {
     NSString *key = netKey(body ? [url stringByAppendingString:[[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding] ?: @""] : url);
     NSArray *hit = [self lookup:key];
     if (hit && NSDate.date.timeIntervalSince1970 - [hit[0] doubleValue] < maxAge) { done(hit[1], nil); return; }
@@ -89,18 +96,22 @@ static NSString *netKey(NSString *s) {
     void (^fin)(id, NSString *) = ^(id json, NSString *err) { if (!json && hit) cb(hit[1], nil); else cb(json, err); };
     dispatch_async(self.q, ^{
         NSMutableArray *w = self.waiting[key];
-        if (w) { [w addObject:[fin copy]]; return; }   // نفس الطلب ماشي: ننتظر رده بدل إرسال طلب ثانٍ
+        if (w) {   // نفس الطلب ماشي: ننتظر رده بدل إرسال طلب ثانٍ، ونقدّمه لو صار مستعجلاً
+            [w addObject:[fin copy]];
+            if (lane == 0) for (NSMutableArray *qq in @[self.hi, self.lo]) for (NSUInteger i = 0; i < qq.count; i++) if ([qq[i][@"key"] isEqualToString:key]) { [self.top addObject:qq[i]]; [qq removeObjectAtIndex:i]; [self pump]; return; }
+            return;
+        }
         self.waiting[key] = [NSMutableArray arrayWithObject:[fin copy]];
         NSMutableDictionary *item = [@{@"url": url, @"key": key, @"try": @0} mutableCopy];
         if (body) item[@"body"] = body;
         if (headers) item[@"headers"] = headers;
-        [(low ? self.lo : self.hi) addObject:item];
+        [(lane == 0 ? self.top : lane == 2 ? self.lo : self.hi) addObject:item];
         [self pump];
     });
 }
 
 - (void)pump {   // على طابور الاتصال فقط
-    while (self.active < 8 && (self.hi.count || self.lo.count)) {
+    while ((self.active < 8 || (self.top.count && self.active < 11)) && (self.top.count || self.hi.count || self.lo.count)) {
         double now = NSDate.date.timeIntervalSince1970;
         while (self.sent.count && now - [self.sent[0] doubleValue] > 1) [self.sent removeObjectAtIndex:0];
         double at = self.pauseUntil;
@@ -109,7 +120,7 @@ static NSString *netKey(NSString *s) {
             if (!self.timer) { self.timer = YES; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((at - now) * NSEC_PER_SEC)), self.q, ^{ self.timer = NO; [self pump]; }); }
             return;
         }
-        NSMutableArray *src = self.hi.count ? self.hi : self.lo;
+        NSMutableArray *src = self.top.count ? self.top : self.hi.count ? self.hi : self.lo;
         NSMutableDictionary *item = src.firstObject; [src removeObjectAtIndex:0];
         self.active++; [self.sent addObject:@(now)];
         [self send:item];
