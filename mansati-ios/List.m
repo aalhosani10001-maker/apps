@@ -115,7 +115,7 @@ static NSString *MNLatnDate(NSDate *d) {
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.mode == 1 ? self.movies.count : (self.mine ? 1 : 0) + 2; }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip {
     BOOL isSwitch = self.mode == 0 && ip.row == (self.mine ? 1 : 0);
-    return isSwitch ? 58 : 48 + 118 * 1.5 + 40 + 22;
+    return isSwitch ? 58 : 40 + 150 + 14;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSInteger r = self.mode == 1 ? 1 : ip.row - (self.mine ? 1 : 0);

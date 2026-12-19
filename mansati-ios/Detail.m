@@ -482,7 +482,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     UICollectionView *cv = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:MNRowLayout()];
     cv.backgroundColor = MNBg; cv.showsHorizontalScrollIndicator = NO; cv.dataSource = self; cv.delegate = self;
     [cv registerClass:MNPosterCell.class forCellWithReuseIdentifier:@"c"];
-    [cv.heightAnchor constraintEqualToConstant:118 * 1.5 + 44].active = YES;
+    [cv.heightAnchor constraintEqualToConstant:154].active = YES;
     __weak typeof(self) ws = self;
     MNAttachLongPress(cv, ^NSArray *{ return ws.similar; }, ^UIViewController *{ return ws; });
     [self.stack addArrangedSubview:cv]; MNRTLStart(cv);

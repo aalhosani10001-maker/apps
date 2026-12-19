@@ -8,11 +8,11 @@
         self.backgroundColor = MNBg; self.selectionStyle = UITableViewCellSelectionStyleNone;
         _logo = [UIImageView new]; _logo.layer.cornerRadius = 6; _logo.clipsToBounds = YES;
         [self.contentView addSubview:_logo];
-        _head = [UILabel new]; _head.font = MNFont(20, UIFontWeightHeavy); _head.textColor = MNText;
+        _head = [UILabel new]; _head.font = [UIFont fontWithName:@"NotoKufiArabic-Bold" size:16] ?: MNFont(17, UIFontWeightBold); _head.textColor = MNText;
         [self.contentView addSubview:_head];
         _all = [UIButton buttonWithType:UIButtonTypeSystem];
-        [_all setTitle:@"عرض الكل" forState:UIControlStateNormal];
-        _all.titleLabel.font = MNFont(14, UIFontWeightSemibold);
+        [_all setTitle:@"الكل ‹" forState:UIControlStateNormal];
+        _all.titleLabel.font = MNFont(13, UIFontWeightSemibold);
         [self.contentView addSubview:_all];
         _cv = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:MNRowLayout()];
         _cv.backgroundColor = MNBg; _cv.showsHorizontalScrollIndicator = NO;
@@ -34,14 +34,14 @@
     [super layoutSubviews];
     CGFloat w = self.contentView.bounds.size.width;
     BOOL hasLogo = self.logo.image || self.logo.accessibilityIdentifier.length;
-    self.logo.frame = CGRectMake(w - 16 - 26, 12, 26, 26);
+    self.logo.frame = CGRectMake(w - 16 - 22, 7, 22, 22);
     self.logo.hidden = !hasLogo;
-    CGFloat right = hasLogo ? 16 + 26 + 8 : 16;
+    CGFloat right = hasLogo ? 16 + 22 + 8 : 16;
     [self.all sizeToFit];
-    self.all.frame = CGRectMake(12, 10, self.all.bounds.size.width + 8, 30);
-    self.head.frame = CGRectMake(CGRectGetMaxX(self.all.frame) + 8, 4, w - right - CGRectGetMaxX(self.all.frame) - 8, 40);
+    self.all.frame = CGRectMake(12, 4, self.all.bounds.size.width + 8, 28);
+    self.head.frame = CGRectMake(CGRectGetMaxX(self.all.frame) + 8, 0, w - right - CGRectGetMaxX(self.all.frame) - 8, 36);
     self.head.textAlignment = NSTextAlignmentRight;
-    self.cv.frame = CGRectMake(0, 48, w, self.contentView.bounds.size.height - 52);
+    self.cv.frame = CGRectMake(0, 40, w, 150);
     self.spin.center = self.cv.center;
     self.note.frame = CGRectInset(self.cv.frame, 30, 40);
 }
@@ -77,7 +77,7 @@
         g.startPoint = CGPointMake(0.5, 0.2); g.endPoint = CGPointMake(0.5, 1);
         [card.layer addSublayer:g];
         _kicker = [UILabel new]; _kicker.font = MNFont(12, UIFontWeightBold); _kicker.textColor = [UIColor colorWithRed:1 green:0.84 blue:0.66 alpha:1];
-        _name = [UILabel new]; _name.font = MNFont(26, UIFontWeightHeavy); _name.textColor = UIColor.whiteColor; _name.adjustsFontSizeToFitWidth = YES; _name.minimumScaleFactor = 0.6;
+        _name = [UILabel new]; _name.font = MNFont(22, UIFontWeightHeavy); _name.textColor = UIColor.whiteColor; _name.adjustsFontSizeToFitWidth = YES; _name.minimumScaleFactor = 0.6;
         _sub = [UILabel new]; _sub.font = MNFont(13, UIFontWeightMedium); _sub.textColor = [UIColor colorWithWhite:1 alpha:0.88];
         for (UILabel *l in @[_kicker, _name, _sub]) { l.textAlignment = NSTextAlignmentRight; [card addSubview:l]; }
         _play = [self pill:@"شاهد" icon:@"play.fill" bg:MNAccent fg:MNOnAccent];
@@ -122,11 +122,12 @@
     CGFloat w = card.bounds.size.width, h = card.bounds.size.height;
     self.img.frame = card.bounds;
     for (CALayer *l in card.layer.sublayers) if ([l.name isEqualToString:@"shade"]) l.frame = card.bounds;
-    self.play.frame = CGRectMake(w - 16 - 96, h - 16 - 36, 96, 36);
-    self.seen.frame = CGRectMake(w - 16 - 96 - 8 - 104, h - 16 - 36, 104, 36);
-    self.sub.frame = CGRectMake(16, h - 16 - 36 - 8 - 22, w - 32, 22);
-    self.name.frame = CGRectMake(16, CGRectGetMinY(self.sub.frame) - 44, w - 32, 44);
-    self.kicker.frame = CGRectMake(16, CGRectGetMinY(self.name.frame) - 20, w - 32, 20);
+    self.play.frame = CGRectMake(w - 14 - 86, h - 12 - 32, 86, 32);
+    self.seen.frame = CGRectMake(w - 14 - 86 - 8 - 96, h - 12 - 32, 96, 32);
+    self.play.layer.cornerRadius = 16; self.seen.layer.cornerRadius = 16;
+    self.sub.frame = CGRectMake(14, h - 12 - 32 - 6 - 20, w - 28, 20);
+    self.name.frame = CGRectMake(14, CGRectGetMinY(self.sub.frame) - 38, w - 28, 38);
+    self.kicker.frame = CGRectMake(14, CGRectGetMinY(self.name.frame) - 18, w - 28, 18);
     self.done.frame = CGRectMake(w / 2 - 40, h / 2 - 50, 80, 80);
 }
 - (void)openTap { if (self.t) [self.host.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:self.t] animated:YES]; }
@@ -227,11 +228,11 @@
     [self.errorView viewWithTag:2].frame = CGRectMake(self.errorView.bounds.size.width / 2 - 90, 180, 180, 46);
 }
 - (void)layoutHeader {
-    CGFloat w = self.view.bounds.size.width, heroH = self.hero.t ? 210 : 0;
+    CGFloat w = self.view.bounds.size.width, heroH = self.hero.t ? 164 : 0;
     self.hero.hidden = !self.hero.t;
-    self.hero.frame = CGRectMake(0, 4, w, heroH);
-    self.bar.frame = CGRectMake(0, heroH + 12, w, MNQuickBar.height);
-    CGRect f = CGRectMake(0, 0, w, heroH + 12 + MNQuickBar.height + 4);
+    self.hero.frame = CGRectMake(0, 2, w, heroH);
+    self.bar.frame = CGRectMake(0, heroH + 8, w, MNQuickBar.height);
+    CGRect f = CGRectMake(0, 0, w, heroH + 8 + MNQuickBar.height + 6);
     if (!CGRectEqualToRect(self.header.frame, f) || self.tv.tableHeaderView != self.header) { self.header.frame = f; self.tv.tableHeaderView = self.header; }
 }
 // أول مسلسل في «مسلسلاتي» له حلقة نزلت ولم أشاهدها
@@ -414,7 +415,7 @@
 - (NSInteger)queryRowCount { NSInteger n = 0; for (NSDictionary *r in self.rows) if (r[@"query"]) n++; return n; }
 
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return self.rows.count; }
-- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 48 + 118 * 1.5 + 40 + 22; }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 40 + 150 + 14; }   // 4.3: صفّان كاملان يبينان عند الفتح
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     MNRowCell *c = [tv dequeueReusableCellWithIdentifier:@"r" forIndexPath:ip];
     NSDictionary *r = self.rows[ip.row];

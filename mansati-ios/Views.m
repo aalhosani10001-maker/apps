@@ -85,9 +85,14 @@ void MNRTLStart(UIScrollView *s) {
         _sub = [UILabel new];
         _sub.font = MNFont(11, UIFontWeightRegular); _sub.textColor = MNDim; _sub.textAlignment = NSTextAlignmentCenter;
         [self.contentView addSubview:_sub];
+        // 4.3: تدرّج أسفل الملصق للشكل المدمج (الاسم والتقييم داخل الملصق)
+        CAGradientLayer *g = [CAGradientLayer layer]; g.name = @"shade";
+        g.colors = @[(id)UIColor.clearColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:0.82].CGColor];
+        [_poster.layer addSublayer:g];
     }
     return self;
 }
+- (BOOL)compact { return self.contentView.bounds.size.height < round(self.contentView.bounds.size.width * 1.5) + 20; }
 - (UIImageView *)markWithIcon:(NSString *)icon color:(UIColor *)c {
     UIImageView *m = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:9 weight:UIImageSymbolWeightBold]]];
     m.contentMode = UIViewContentModeCenter; m.tintColor = MNOnAccent; m.backgroundColor = c;
@@ -120,6 +125,23 @@ void MNRTLStart(UIScrollView *s) {
     self.icons.frame = CGRectMake(w - is.width - 6, ph - 24, is.width, 18);
     self.name.frame = CGRectMake(0, ph + 3, w, 20);
     self.sub.frame = CGRectMake(0, ph + 22, w, 18);
+    BOOL c = self.compact;
+    for (CALayer *l in self.poster.layer.sublayers) if ([l.name isEqualToString:@"shade"]) { l.hidden = !c; l.frame = CGRectMake(0, ph * 0.45, w, ph * 0.55); }
+    self.sub.hidden = c;
+    if (c) {
+        // مثل صورة التصميم: الاسم فوق، والتقييم يمين، وشعار المنصة يسار
+        self.name.textColor = UIColor.whiteColor; self.name.textAlignment = NSTextAlignmentRight;
+        self.name.font = MNFont(13, UIFontWeightBold);
+        self.name.frame = CGRectMake(7, ph - 42, w - 14, 20);
+        self.score.backgroundColor = UIColor.clearColor; self.score.textAlignment = NSTextAlignmentRight;
+        self.score.frame = CGRectMake(w - 60 - 7, ph - 22, 60, 16);
+        self.icons.frame = CGRectMake(6, ph - 23, is.width, 18);
+        self.progTrack.frame = CGRectMake(6, ph - 5, w - 12, 3);
+        if (!self.remain.hidden) self.remain.frame = CGRectMake(6, ph - 66, self.remain.bounds.size.width, 18);
+    } else {
+        self.name.textColor = MNText; self.name.textAlignment = NSTextAlignmentCenter; self.name.font = MNFont(12, UIFontWeightSemibold);
+        self.score.backgroundColor = [UIColor colorWithRed:0.059 green:0.071 blue:0.090 alpha:0.88]; self.score.textAlignment = NSTextAlignmentCenter;
+    }
 }
 - (void)show:(MNTitle *)t {
     MNImage(self.poster, t.poster, self.bounds.size.width ?: 120);
@@ -138,7 +160,7 @@ void MNRTLStart(UIScrollView *s) {
     self.sub.text = t.note ?: [bits componentsJoinedByString:@" · "];
     self.sub.textColor = t.note ? [MNText colorWithAlphaComponent:0.85] : offMine ? MNGold : MNDim;
     self.score.hidden = t.imdb <= 0;
-    self.score.text = [NSString stringWithFormat:@"%.1f", t.imdb];
+    self.score.text = [NSString stringWithFormat:@"★ %.1f", t.imdb];
     self.badgeNew.text = t.badge ?: @"جديد";
     self.badgeNew.backgroundColor = t.badgeSoon ? [UIColor colorWithRed:0.20 green:0.56 blue:1.0 alpha:1] : MNAccent;
     self.badgeNew.hidden = !(t.badge || [MNStore.shared hasNew:t.jwid]);
@@ -211,7 +233,7 @@ void MNRTLStart(UIScrollView *s) {
 UICollectionViewFlowLayout *MNRowLayout(void) {
     UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
     l.scrollDirection = UICollectionViewScrollDirectionHorizontal;
-    l.itemSize = CGSizeMake(118, 118 * 1.5 + 40);   // 4.0: ملصق أكبر
+    l.itemSize = CGSizeMake(100, 150);   // 4.3: شكل مدمج مثل صورة التصميم (الاسم داخل الملصق)
     l.minimumLineSpacing = 10;
     l.sectionInset = UIEdgeInsetsMake(0, 16, 0, 16);
     return l;
@@ -534,7 +556,7 @@ UIViewController *MNRTL(UIViewController *child) {
 @end
 
 @implementation MNQuickBar
-+ (CGFloat)height { return 44 + 10 + 42; }
++ (CGFloat)height { return 36 + 8 + 36; }
 - (instancetype)initWithFrame:(CGRect)f {
     if ((self = [super initWithFrame:f])) {
         self.backgroundColor = MNBg;
@@ -549,7 +571,7 @@ UIViewController *MNRTL(UIViewController *child) {
             b.tag = i;
             [b setTitle:[@" " stringByAppendingString:titles[i]] forState:UIControlStateNormal];
             [b setImage:[UIImage systemImageNamed:icons[i] withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
-            b.titleLabel.font = MNFont(15, UIFontWeightBold);
+            b.titleLabel.font = MNFont(14, UIFontWeightBold);
             [b addTarget:self action:@selector(typeTap:) forControlEvents:UIControlEventTouchUpInside];
             [_typeBox addSubview:b];
             [tb addObject:b];
@@ -625,30 +647,31 @@ UIViewController *MNRTL(UIViewController *child) {
     CGFloat w = self.typeBox.bounds.size.width, bw = (w - 8) / 3;
     NSInteger type = MNStore.shared.viewType;
     // من اليمين: الكل ثم أفلام ثم مسلسلات
-    for (UIButton *b in self.typeButtons) b.frame = CGRectMake(w - 4 - bw * (b.tag + 1), 4, bw, 36);
-    self.typePill.frame = CGRectMake(w - 4 - bw * (type + 1), 4, bw, 36);
+    for (UIButton *b in self.typeButtons) b.frame = CGRectMake(w - 4 - bw * (b.tag + 1), 3, bw, 30);
+    self.typePill.frame = CGRectMake(w - 4 - bw * (type + 1), 3, bw, 30);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
-    self.typeBox.frame = CGRectMake(16, 0, w - 32, 44);
+    self.typeBox.frame = CGRectMake(16, 0, w - 32, 36);
     [self layoutTypePill];
-    self.scroll.frame = CGRectMake(0, 54, w, 42);
+    self.scroll.frame = CGRectMake(0, 44, w, 36);
     NSMutableArray *all = [NSMutableArray arrayWithObject:self.allBtn];
     [all addObjectsFromArray:self.platButtons];
     CGFloat gap = 8, x = 16;
     NSMutableArray *widths = [NSMutableArray array];
-    for (UIButton *b in all) { CGFloat bw = b == self.allBtn ? 64 : 58; [widths addObject:@(bw)]; x += bw + gap; }
+    for (UIButton *b in all) { CGFloat bw = b == self.allBtn ? 56 : 50; [widths addObject:@(bw)]; x += bw + gap; }
     CGFloat cw = MAX(x - gap + 16, w), right = cw - 16;
     for (NSUInteger i = 0; i < all.count; i++) {   // «الكل» أقصى اليمين
         UIButton *b = all[i]; CGFloat bw = [widths[i] doubleValue];
-        b.frame = CGRectMake(right - bw, 1, bw, 40); right -= bw + gap;
-        [b viewWithTag:1].frame = CGRectMake((bw - 28) / 2, 6, 28, 28);
+        b.frame = CGRectMake(right - bw, 1, bw, 34); right -= bw + gap;
+        b.layer.cornerRadius = 17;
+        [b viewWithTag:1].frame = CGRectMake((bw - 22) / 2, 6, 22, 22);
         [b viewWithTag:2].frame = b.bounds;
     }
     BOOL first = self.scroll.contentSize.width == 0;
-    self.scroll.contentSize = CGSizeMake(cw, 42);
+    self.scroll.contentSize = CGSizeMake(cw, 36);
     if (first || cw <= w) self.scroll.contentOffset = CGPointMake(cw - w, 0);
 }
 

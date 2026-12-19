@@ -108,3 +108,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Cause: theme default was «حسب الجوال» and his phone is dark → old night palette. Default is now «نهار» (mn_theme unset → 2).
 - Fonts bundled (Resources/fonts, UIAppFonts): Noto Kufi Arabic Bold/ExtraBold for headings (size≥18 & bold), IBM Plex Sans Arabic for all other text; MNFont maps by weight. Row head 40pt tall, poster labels 20/18.
 - Hero card always shows: falls back to the nearest upcoming episode (kicker «الحلقة القادمة», countdown, no شاهدت button).
+
+## 4.3 (2026-12-20) user: closer to the mockup, smaller headings/spacing, two full rows visible on open
+- MNRowLayout 100x150, MNPosterCell compact mode (height < w*1.5+20): title (white 13 bold, right) + ★score (right) + platform logo (left) inside the poster over a bottom gradient; grids keep labels below.
+- Row cell: head Kufi Bold 16, «الكل ‹» 13, row height 204. Quick bar 80 tall (type 36, pills 50x34 with 22pt logos). Hero 164 tall, name 22.
+- Budget on 852pt phone: nav 91 + header 258 + 2 rows 408 + tab 83 = 840.
