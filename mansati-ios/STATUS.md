@@ -103,3 +103,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 4.1 (2026-12-20)
 - Genre «أنمي» (code anm): TMDB genre 16 + with_original_language=ja; titles get anm when animation + original_language ja; exclude anm is local-only (does not drop all animation).
+
+## 4.2 (2026-12-20) user: "design did not change"
+- Cause: theme default was «حسب الجوال» and his phone is dark → old night palette. Default is now «نهار» (mn_theme unset → 2).
+- Fonts bundled (Resources/fonts, UIAppFonts): Noto Kufi Arabic Bold/ExtraBold for headings (size≥18 & bold), IBM Plex Sans Arabic for all other text; MNFont maps by weight. Row head 40pt tall, poster labels 20/18.
+- Hero card always shows: falls back to the nearest upcoming episode (kicker «الحلقة القادمة», countdown, no شاهدت button).

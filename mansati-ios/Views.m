@@ -118,8 +118,8 @@ void MNRTLStart(UIScrollView *s) {
     self.badgeNew.frame = CGRectMake(6, 6, self.badgeNew.bounds.size.width + 10, 17);
     CGSize is = [self.icons systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
     self.icons.frame = CGRectMake(w - is.width - 6, ph - 24, is.width, 18);
-    self.name.frame = CGRectMake(0, ph + 6, w, 17);
-    self.sub.frame = CGRectMake(0, ph + 23, w, 15);
+    self.name.frame = CGRectMake(0, ph + 3, w, 20);
+    self.sub.frame = CGRectMake(0, ph + 22, w, 18);
 }
 - (void)show:(MNTitle *)t {
     MNImage(self.poster, t.poster, self.bounds.size.width ?: 120);

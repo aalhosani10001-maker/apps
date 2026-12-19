@@ -39,7 +39,7 @@
     CGFloat right = hasLogo ? 16 + 26 + 8 : 16;
     [self.all sizeToFit];
     self.all.frame = CGRectMake(12, 10, self.all.bounds.size.width + 8, 30);
-    self.head.frame = CGRectMake(CGRectGetMaxX(self.all.frame) + 8, 10, w - right - CGRectGetMaxX(self.all.frame) - 8, 30);
+    self.head.frame = CGRectMake(CGRectGetMaxX(self.all.frame) + 8, 4, w - right - CGRectGetMaxX(self.all.frame) - 8, 40);
     self.head.textAlignment = NSTextAlignmentRight;
     self.cv.frame = CGRectMake(0, 48, w, self.contentView.bounds.size.height - 52);
     self.spin.center = self.cv.center;
@@ -109,6 +109,9 @@
     self.name.text = t.title;
     NSInteger d = MNDaysUntil(ep[@"date"]);
     NSString *when = d == NSNotFound ? @"" : d == 0 ? @" — نزلت اليوم" : d == -1 ? @" — نزلت أمس" : @"";
+    BOOL future = d != NSNotFound && d > 0;
+    if (future) { when = [@" — " stringByAppendingString:MNCountdown(d)]; self.kicker.text = @"الحلقة القادمة"; }
+    self.seen.hidden = future;
     self.sub.text = [NSString stringWithFormat:@"الموسم %@ · الحلقة %@%@", ep[@"s"], ep[@"n"], when];
     [self setNeedsLayout];
 }
@@ -121,9 +124,9 @@
     for (CALayer *l in card.layer.sublayers) if ([l.name isEqualToString:@"shade"]) l.frame = card.bounds;
     self.play.frame = CGRectMake(w - 16 - 96, h - 16 - 36, 96, 36);
     self.seen.frame = CGRectMake(w - 16 - 96 - 8 - 104, h - 16 - 36, 104, 36);
-    self.sub.frame = CGRectMake(16, h - 16 - 36 - 8 - 20, w - 32, 20);
-    self.name.frame = CGRectMake(16, CGRectGetMinY(self.sub.frame) - 36, w - 32, 34);
-    self.kicker.frame = CGRectMake(16, CGRectGetMinY(self.name.frame) - 18, w - 32, 16);
+    self.sub.frame = CGRectMake(16, h - 16 - 36 - 8 - 22, w - 32, 22);
+    self.name.frame = CGRectMake(16, CGRectGetMinY(self.sub.frame) - 44, w - 32, 44);
+    self.kicker.frame = CGRectMake(16, CGRectGetMinY(self.name.frame) - 20, w - 32, 20);
     self.done.frame = CGRectMake(w / 2 - 40, h / 2 - 50, 80, 80);
 }
 - (void)openTap { if (self.t) [self.host.navigationController pushViewController:[[MNDetailVC alloc] initWithTitle:self.t] animated:YES]; }
@@ -242,6 +245,12 @@
             NSInteger d = MNDaysUntil(n[@"date"]);
             if (n && d != NSNotFound && d <= 0) { pick = t; ep = n; break; }
         }
+    }
+    // 4.2: إذا ما فيه حلقة نازلة، نعرض أقرب حلقة قادمة حتى تبقى البطاقة دائماً
+    if (!pick) for (NSDictionary *sec in MNFollowSections()) for (MNTitle *t in sec[@"items"]) {
+        if (pick || !t.isShow) continue;
+        NSDictionary *n = [st upcomingEpisode:t.jwid] ?: [st nextEpisode:t.jwid];
+        if (n) { pick = t; ep = n; }
     }
     if (pick) [self.hero showTitle:pick ep:ep]; else self.hero.t = nil;
     [self layoutHeader];

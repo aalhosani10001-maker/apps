@@ -41,7 +41,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>4.1</string>
+	<string>4.2</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -54,7 +54,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>42</string>
+	<string>43</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>nflx</string>
@@ -67,6 +67,15 @@
 	<true/>
 	<key>MinimumOSVersion</key>
 	<string>15.0</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>fonts/NotoKufiArabic_700Bold.ttf</string>
+		<string>fonts/NotoKufiArabic_800ExtraBold.ttf</string>
+		<string>fonts/IBMPlexSansArabic_400Regular.ttf</string>
+		<string>fonts/IBMPlexSansArabic_500Medium.ttf</string>
+		<string>fonts/IBMPlexSansArabic_600SemiBold.ttf</string>
+		<string>fonts/IBMPlexSansArabic_700Bold.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

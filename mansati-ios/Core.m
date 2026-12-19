@@ -20,9 +20,17 @@ UIColor *MNColor(int i) {
     });
     return cache[i];
 }
-NSInteger MNThemeMode(void) { return [NSUserDefaults.standardUserDefaults integerForKey:@"mn_theme"]; }
+// 4.2: الافتراضي «نهار» (التصميم اللي اختاره)
+NSInteger MNThemeMode(void) { id v = [NSUserDefaults.standardUserDefaults objectForKey:@"mn_theme"]; return v ? [v integerValue] : 2; }
 void MNSetThemeMode(NSInteger m) { [NSUserDefaults.standardUserDefaults setInteger:m forKey:@"mn_theme"]; [NSNotificationCenter.defaultCenter postNotificationName:MNThemeChanged object:nil]; }
-UIFont *MNFont(CGFloat size, UIFontWeight w) { return [UIFont systemFontOfSize:size weight:w]; }
+// 4.2: خط العناوين كوفي عريض، وخط النصوص بلكس العربي (نفس صورة التصميم)
+UIFont *MNFont(CGFloat size, UIFontWeight w) {
+    NSString *n;
+    if (size >= 18 && w >= UIFontWeightBold) n = w >= UIFontWeightHeavy ? @"NotoKufiArabic-ExtraBold" : @"NotoKufiArabic-Bold";
+    else n = w >= UIFontWeightBold ? @"IBMPlexSansArabic-Bold" : w >= UIFontWeightSemibold ? @"IBMPlexSansArabic-SemiBold" : w >= UIFontWeightMedium ? @"IBMPlexSansArabic-Medium" : @"IBMPlexSansArabic-Regular";
+    UIFont *f = [UIFont fontWithName:n size:size];
+    return f ?: [UIFont systemFontOfSize:size weight:w];
+}
 
 id MNStripNulls(id j) {
     if ([j isKindOfClass:NSDictionary.class]) {
