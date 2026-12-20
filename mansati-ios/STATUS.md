@@ -118,3 +118,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - Home hero is MNHeroCarousel: every show with an aired unseen ep (fallback: up to 10 upcoming), infinite paging with 3 reused MNHeroView pages; Arabic: next is on the left. Page dots.
 - English UI: Lang.m + Resources/lang-en.json (421 exact + 76 format patterns generated from every Arabic literal). Swizzles UILabel/UIButton/UITextField/UISearchBar/VC+navitem/bar items/alerts/actions/contextual/segmented → MNT(). English = LTR container, MNRTLStart off, Right alignment → natural, story shows original English, dates en_US. Setting «اللغة» (mn_lang). New Arabic strings must be added to lang-en.json (regenerate with the extractor in STATUS notes).
 - Widget 4.4 (WEB mansati-widget): small rotates through shows with unseen eps (timeline entry every 15 min, NextShow intent button "i/n ‹"), colors follow phone day/night. Appex vendored.
+
+## 4.5 (2026-12-20)
+- Bug: «مسلسلاتي» order — a show with an episode released TODAY got sort time = now (now − 0 days) on every rebuild, so it always beat a show you just marked. Fix: release time = start of the release day (List.m follow block).

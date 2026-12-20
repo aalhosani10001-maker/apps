@@ -631,7 +631,9 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
             c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
             // 3.8: آخر ما شاهدته أولاً (يمين الشريط) — أي حلقة تعلّم عليها تنقل المسلسل للبداية
             // 3.10: الترتيب بآخر حدث: آخر حلقة علّمت عليها، أو نزول حلقة جديدة لم تشاهدها — الأحدث يمين
-            double newEp = freshest == NSNotFound ? 0 : NSDate.date.timeIntervalSince1970 - freshest * 86400.0;
+            // 4.5: وقت نزول الحلقة = بداية يوم نزولها (مو «الآن»)، عشان أي حلقة تعلّم عليها اليوم تتقدّم على حلقة نزلت اليوم
+            double today0 = [NSCalendar.currentCalendar startOfDayForDate:NSDate.date].timeIntervalSince1970;
+            double newEp = freshest == NSNotFound ? 0 : today0 - freshest * 86400.0;
             [mine addObject:@[@0, @(-MAX([st activity:t.jwid], newEp)), c]];
             return;
         }
