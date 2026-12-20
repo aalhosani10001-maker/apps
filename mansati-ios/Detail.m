@@ -565,6 +565,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
 }
 - (void)fillStory {
     MNTitle *t = self.t;
+    if (MNEn()) { [self setStoryText:t.descEn ?: t.descAr ?: @"لا يوجد وصف لهذا العمل بعد."]; self.storyNote.text = nil; return; }   // 4.4: بالإنجليزي النص الأصلي
     if (self.showingOriginal && t.descEn) { [self setStoryText:t.descEn]; self.storyNote.text = @"النص الأصلي — اضغط هنا للعربي"; return; }
     if (t.descAr) { [self setStoryText:t.descAr]; self.storyNote.text = t.descEn ? @"اضغط هنا لعرض النص الأصلي" : nil; return; }
     if (!t.descEn) { [self setStoryText:@"لا يوجد وصف لهذا العمل بعد."]; self.storyNote.text = nil; return; }
@@ -657,7 +658,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
         NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
         NSDate *d = [in dateFromString:e[@"date"]];
         if (d) {
-            NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; out.dateFormat = @"d MMMM yyyy";
+            NSDateFormatter *out = [NSDateFormatter new]; out.locale = MNLocale(); out.dateFormat = @"d MMMM yyyy";
             BOOL future = [d timeIntervalSinceNow] > 0;
             [bits addObject:[(future ? @"تنزل " : @"") stringByAppendingString:[out stringFromDate:d]]];
         }
@@ -702,6 +703,7 @@ static void objc_box(UIView *b, NSDictionary *e) { [epMap() setObject:e forKey:b
     if (!desc) return;
     if (!desc.hidden) { desc.hidden = YES; return; }
     desc.hidden = NO;
+    if (MNEn() && e[@"desc"]) { desc.text = e[@"desc"]; return; }
     if (e[@"descAr"]) { desc.text = e[@"descAr"]; desc.textAlignment = NSTextAlignmentRight; return; }
     desc.text = @"جارٍ الترجمة…";
     MNTranslate(e[@"desc"], ^(NSString *ar) { desc.text = ar ?: e[@"desc"]; desc.textAlignment = ar ? NSTextAlignmentRight : NSTextAlignmentLeft; });

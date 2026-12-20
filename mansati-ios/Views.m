@@ -4,7 +4,7 @@
 // 3.7: الأشرطة الأفقية تبدأ من اليمين (العربي): أول عنصر عند الحافة اليمنى والسحب لليمين يكشف الباقي
 static char kMNRTL, kMNRTLW;
 void MNRTLStart(UIScrollView *s) {
-    if (!s) return;
+    if (!s || MNEn()) return;   // الإنجليزي: يبدأ من اليسار طبيعياً
     objc_setAssociatedObject(s, &kMNRTL, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(s, &kMNRTLW, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [s setNeedsLayout];
@@ -299,7 +299,7 @@ void MNAttachLongPress(UICollectionView *cv, NSArray<MNTitle *> *(^items)(void),
     self.child.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:self.child.view];
     [self.child didMoveToParentViewController:self];
-    [self setOverrideTraitCollection:[UITraitCollection traitCollectionWithLayoutDirection:UITraitEnvironmentLayoutDirectionRightToLeft] forChildViewController:self.child];
+    [self setOverrideTraitCollection:[UITraitCollection traitCollectionWithLayoutDirection:MNEn() ? UITraitEnvironmentLayoutDirectionLeftToRight : UITraitEnvironmentLayoutDirectionRightToLeft] forChildViewController:self.child];
 }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.child; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return self.child.supportedInterfaceOrientations; }

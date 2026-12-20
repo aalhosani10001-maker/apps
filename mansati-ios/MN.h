@@ -316,3 +316,10 @@ NSArray<NSDictionary *> *MNCustomLists(void);
 void MNAddToCustomList(MNTitle *t, UIViewController *from, UIView *source);
 NSInteger MNPartRating(NSString *pid);
 void MNRatePart(NSString *pid, NSString *what, UIViewController *from, UIView *source, void (^done)(void));
+
+// 4.4: لغة التطبيق (Lang.m)
+BOOL MNEn(void);
+NSInteger MNLang(void);
+void MNSetLang(NSInteger l);
+NSLocale *MNLocale(void);
+NSString *MNT(NSString *s);

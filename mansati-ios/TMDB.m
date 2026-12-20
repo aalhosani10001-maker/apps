@@ -624,7 +624,7 @@ MNTitle *MNTitleFromTMDB(NSDictionary *j, NSString *kind) {
 }
 - (void)notify:(NSString *)body id:(NSString *)ident jwid:(NSString *)jwid at:(NSDateComponents *)when {
     UNMutableNotificationContent *c = [UNMutableNotificationContent new];
-    c.title = @"منصّاتي"; c.body = body; c.sound = UNNotificationSound.defaultSound; c.userInfo = @{@"jwid": jwid};
+    c.title = MNT(@"منصّاتي"); c.body = MNT(body); c.sound = UNNotificationSound.defaultSound; c.userInfo = @{@"jwid": jwid};
     UNNotificationTrigger *tr = when ? [UNCalendarNotificationTrigger triggerWithDateMatchingComponents:when repeats:NO] : nil;
     [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:[UNNotificationRequest requestWithIdentifier:ident content:c trigger:tr] withCompletionHandler:nil];
 }

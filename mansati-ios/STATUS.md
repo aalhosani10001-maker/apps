@@ -113,3 +113,8 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 - MNRowLayout 100x150, MNPosterCell compact mode (height < w*1.5+20): title (white 13 bold, right) + ★score (right) + platform logo (left) inside the poster over a bottom gradient; grids keep labels below.
 - Row cell: head Kufi Bold 16, «الكل ‹» 13, row height 204. Quick bar 80 tall (type 36, pills 50x34 with 22pt logos). Hero 164 tall, name 22.
 - Budget on 852pt phone: nav 91 + header 258 + 2 rows 408 + tab 83 = 840.
+
+## 4.4 (2026-12-20)
+- Home hero is MNHeroCarousel: every show with an aired unseen ep (fallback: up to 10 upcoming), infinite paging with 3 reused MNHeroView pages; Arabic: next is on the left. Page dots.
+- English UI: Lang.m + Resources/lang-en.json (421 exact + 76 format patterns generated from every Arabic literal). Swizzles UILabel/UIButton/UITextField/UISearchBar/VC+navitem/bar items/alerts/actions/contextual/segmented → MNT(). English = LTR container, MNRTLStart off, Right alignment → natural, story shows original English, dates en_US. Setting «اللغة» (mn_lang). New Arabic strings must be added to lang-en.json (regenerate with the extractor in STATUS notes).
+- Widget 4.4 (WEB mansati-widget): small rotates through shows with unseen eps (timeline entry every 15 min, NextShow intent button "i/n ‹"), colors follow phone day/night. Appex vendored.

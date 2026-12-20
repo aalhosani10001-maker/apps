@@ -97,7 +97,7 @@
     [b setTitle:[@" " stringByAppendingString:t] forState:UIControlStateNormal];
     [b setImage:[UIImage systemImageNamed:ic withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
     b.titleLabel.font = MNFont(14, UIFontWeightBold); [b setTitleColor:fg forState:UIControlStateNormal]; b.tintColor = fg;
-    b.backgroundColor = bg; b.layer.cornerRadius = 18; b.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+    b.backgroundColor = bg; b.layer.cornerRadius = 18; b.semanticContentAttribute = MNEn() ? UISemanticContentAttributeForceLeftToRight : UISemanticContentAttributeForceRightToLeft;
     return b;
 }
 - (void)showTitle:(MNTitle *)t ep:(NSDictionary *)ep {
@@ -147,6 +147,79 @@
 }
 @end
 
+
+#pragma mark - شريط «تابع المشاهدة» يتقلّب (4.4)
+
+@interface MNHeroCarousel : UIView <UIScrollViewDelegate>
+@property (nonatomic, strong) NSArray<NSArray *> *items;   // [عمل، حلقة]
+@property (nonatomic) NSInteger idx;
+@property (nonatomic, strong) UIScrollView *sv;
+@property (nonatomic, strong) NSArray<MNHeroView *> *pages;
+@property (nonatomic, strong) UIPageControl *dots;
+@property (nonatomic, weak) UIViewController *host;
+@end
+@implementation MNHeroCarousel
+- (instancetype)initWithFrame:(CGRect)f {
+    if ((self = [super initWithFrame:f])) {
+        _sv = [UIScrollView new]; _sv.pagingEnabled = YES; _sv.showsHorizontalScrollIndicator = NO; _sv.delegate = self;
+        _sv.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;   // نرتّب الصفحات بأنفسنا
+        [self addSubview:_sv];
+        NSMutableArray *ps = [NSMutableArray array];
+        for (int i = 0; i < 3; i++) { MNHeroView *v = [MNHeroView new]; [_sv addSubview:v]; [ps addObject:v]; }
+        _pages = ps;
+        _dots = [UIPageControl new]; _dots.hidesForSinglePage = YES; _dots.userInteractionEnabled = NO;
+        _dots.currentPageIndicatorTintColor = UIColor.whiteColor; _dots.pageIndicatorTintColor = [UIColor colorWithWhite:1 alpha:0.35];
+        if (@available(iOS 14.0, *)) _dots.backgroundStyle = UIPageControlBackgroundStyleMinimal;
+        [self addSubview:_dots];
+    }
+    return self;
+}
+- (void)setHost:(UIViewController *)host { _host = host; for (MNHeroView *v in self.pages) v.host = host; }
+- (NSInteger)wrap:(NSInteger)i { NSInteger n = self.items.count; return n ? ((i % n) + n) % n : 0; }
+// العربي: التالي على اليسار. الإنجليزي: التالي على اليمين
+- (NSInteger)leftStep { return MNEn() ? -1 : 1; }
+- (void)setItems:(NSArray<NSArray *> *)items {
+    NSString *cur = self.items.count ? [(MNTitle *)self.items[[self wrap:self.idx]][0] jwid] : nil;
+    _items = items;
+    NSInteger keep = NSNotFound;
+    for (NSUInteger i = 0; i < items.count; i++) if ([[(MNTitle *)items[i][0] jwid] isEqualToString:cur]) { keep = i; break; }
+    if (keep != NSNotFound) self.idx = keep; else self.idx = [self wrap:self.idx];
+    [self fill];
+}
+- (void)fill {
+    NSInteger n = self.items.count;
+    self.sv.scrollEnabled = n > 1;
+    self.dots.numberOfPages = n; self.dots.currentPage = self.idx;
+    if (!n) return;
+    NSArray *order = @[@([self wrap:self.idx + self.leftStep]), @(self.idx), @([self wrap:self.idx - self.leftStep])];
+    for (int i = 0; i < 3; i++) { NSArray *it = self.items[[order[i] integerValue]]; [self.pages[i] showTitle:it[0] ep:it[1]]; }
+    [self setNeedsLayout]; [self layoutIfNeeded];
+    self.sv.contentOffset = CGPointMake(n > 1 ? self.sv.bounds.size.width : 0, 0);
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+    BOOL moving = self.sv.isDragging || self.sv.isDecelerating;
+    self.sv.frame = self.bounds;
+    self.sv.contentSize = CGSizeMake(self.items.count > 1 ? w * 3 : w, h);
+    for (int i = 0; i < 3; i++) self.pages[i].frame = CGRectMake(self.items.count > 1 ? w * i : 0, 0, w, h);
+    for (int i = 0; i < 3; i++) self.pages[i].hidden = self.items.count <= 1 && i != 1;
+    if (self.items.count <= 1) self.pages[1].frame = CGRectMake(0, 0, w, h);
+    else if (!moving && fabs(self.sv.contentOffset.x - w) > 0.5) self.sv.contentOffset = CGPointMake(w, 0);   // دايماً في الوسط
+    CGSize ds = [self.dots sizeForNumberOfPages:MIN(self.items.count, 9)];
+    self.dots.frame = MNEn() ? CGRectMake(w - 30 - ds.width, h - 34, ds.width, 22) : CGRectMake(30, h - 34, ds.width, 22);
+}
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)s {
+    CGFloat w = s.bounds.size.width; if (w < 1) return;
+    NSInteger page = (NSInteger)round(s.contentOffset.x / w);
+    if (page == 0) self.idx = [self wrap:self.idx + self.leftStep];
+    else if (page == 2) self.idx = [self wrap:self.idx - self.leftStep];
+    else return;
+    [[UISelectionFeedbackGenerator new] selectionChanged];
+    [self fill];
+}
+@end
+
 #pragma mark - الرئيسية
 
 @interface MNHomeVC () <UITableViewDataSource, UITableViewDelegate>
@@ -158,7 +231,7 @@
 @property (nonatomic, strong) UIActivityIndicatorView *spin;
 @property (nonatomic) NSInteger generation;
 @property (nonatomic, strong) MNQuickBar *bar;
-@property (nonatomic, strong) MNHeroView *hero;
+@property (nonatomic, strong) MNHeroCarousel *hero;
 @property (nonatomic, strong) UIView *header;
 @end
 
@@ -178,7 +251,7 @@
     [self.view addSubview:self.tv];
     // 4.0: بطاقة «تابع المشاهدة» ثم الشريط السريع، وتتحرك مع الصفحة
     self.header = [UIView new];
-    self.hero = [MNHeroView new]; self.hero.host = self;
+    self.hero = [MNHeroCarousel new]; self.hero.host = self;
     self.bar = [MNQuickBar new];
     [self.header addSubview:self.hero]; [self.header addSubview:self.bar];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
@@ -228,32 +301,29 @@
     [self.errorView viewWithTag:2].frame = CGRectMake(self.errorView.bounds.size.width / 2 - 90, 180, 180, 46);
 }
 - (void)layoutHeader {
-    CGFloat w = self.view.bounds.size.width, heroH = self.hero.t ? 164 : 0;
-    self.hero.hidden = !self.hero.t;
+    CGFloat w = self.view.bounds.size.width, heroH = self.hero.items.count ? 164 : 0;
+    self.hero.hidden = !self.hero.items.count;
     self.hero.frame = CGRectMake(0, 2, w, heroH);
     self.bar.frame = CGRectMake(0, heroH + 8, w, MNQuickBar.height);
     CGRect f = CGRectMake(0, 0, w, heroH + 8 + MNQuickBar.height + 6);
     if (!CGRectEqualToRect(self.header.frame, f) || self.tv.tableHeaderView != self.header) { self.header.frame = f; self.tv.tableHeaderView = self.header; }
 }
 // أول مسلسل في «مسلسلاتي» له حلقة نزلت ولم أشاهدها
+// 4.4: كل المسلسلات اللي لها حلقة نازلة ما شفتها، بنفس ترتيب «مسلسلاتي» — تتقلّب بالسحب بلا نهاية
 - (void)updateHero {
     MNStore *st = MNStore.shared;
-    MNTitle *pick = nil; NSDictionary *ep = nil;
-    for (NSDictionary *sec in MNFollowSections()) {
-        if (![sec[@"key"] isEqualToString:@"mine"]) continue;
-        for (MNTitle *t in sec[@"items"]) {
-            NSDictionary *n = [st nextEpisode:t.jwid];
-            NSInteger d = MNDaysUntil(n[@"date"]);
-            if (n && d != NSNotFound && d <= 0) { pick = t; ep = n; break; }
-        }
+    NSMutableArray *items = [NSMutableArray array], *soon = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSDictionary *sec in MNFollowSections()) for (MNTitle *t in sec[@"items"]) {
+        if (!t.isShow || [seen containsObject:t.jwid]) continue;
+        [seen addObject:t.jwid];
+        NSDictionary *n = [st nextEpisode:t.jwid];
+        NSInteger d = MNDaysUntil(n[@"date"]);
+        if (n && d != NSNotFound && d <= 0) [items addObject:@[t, n]];
+        else { NSDictionary *u = [st upcomingEpisode:t.jwid] ?: n; if (u) [soon addObject:@[t, u]]; }
     }
-    // 4.2: إذا ما فيه حلقة نازلة، نعرض أقرب حلقة قادمة حتى تبقى البطاقة دائماً
-    if (!pick) for (NSDictionary *sec in MNFollowSections()) for (MNTitle *t in sec[@"items"]) {
-        if (pick || !t.isShow) continue;
-        NSDictionary *n = [st upcomingEpisode:t.jwid] ?: [st nextEpisode:t.jwid];
-        if (n) { pick = t; ep = n; }
-    }
-    if (pick) [self.hero showTitle:pick ep:ep]; else self.hero.t = nil;
+    // ما فيه حلقة نازلة: نعرض الحلقات القادمة حتى تبقى البطاقة
+    self.hero.items = items.count ? items : [soon subarrayWithRange:NSMakeRange(0, MIN(soon.count, 10))];
     [self layoutHeader];
 }
 - (void)goCalendar { [self.navigationController pushViewController:[MNCalendarVC new] animated:YES]; }

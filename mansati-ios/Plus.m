@@ -273,7 +273,7 @@ void MNAddToCustomList(MNTitle *t, UIViewController *from, UIView *source) {
         }
     }
     NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-    NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; out.dateFormat = @"EEEE d MMMM";
+    NSDateFormatter *out = [NSDateFormatter new]; out.locale = MNLocale(); out.dateFormat = @"EEEE d MMMM";
     NSMutableArray *days = [NSMutableArray array];
     for (NSString *k in [byDate.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSInteger d = MNDaysUntil(k);

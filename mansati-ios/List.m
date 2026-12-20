@@ -1,7 +1,7 @@
 #import "MN.h"
 static NSString *MNLatnDate(NSDate *d) {
     NSDateFormatter *f = [NSDateFormatter new];
-    f.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
+    f.locale = MNLocale(); f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
     return [f stringFromDate:d];
 }
 #import <UserNotifications/UserNotifications.h>
@@ -224,7 +224,7 @@ static NSString *MNLatnDate(NSDate *d) {
     }
     if (s == 4) {
         NSDateFormatter *f = [NSDateFormatter new];
-        f.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
+        f.locale = MNLocale(); f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle;
         NSDate *r = MNRatings.ready ? MNRatings.updated : nil;
         return [NSString stringWithFormat:@"البيانات من قاعدة بيانات الأفلام الرسمية، والتقييمات من ملف آي إم دي بي الرسمي الذي يتحدّث يومياً. %@\nربط الودجت: %@.", r ? [NSString stringWithFormat:@"آخر تحديث للتقييمات: %@.", [f stringFromDate:r]] : @"جاري تحميل التقييمات لأول مرة…", MNWidgetChannels()];
     }
@@ -234,7 +234,7 @@ static NSString *MNLatnDate(NSDate *d) {
     if (s == 3) return !MNCloud.shared.available ? 1 : MNCloud.shared.signedIn ? 4 : 1;
     if (s > 3) s--;
     if (s == 0) { NSInteger mine = MNStore.shared.platforms.count; return (self.showAll ? self.packages.count : MIN(self.packages.count, MAX(mine, 4) + 4)) + 1; }
-    if (s == 1) return 3;
+    if (s == 1) return 4;
     if (s == 2) return 2;
     if (s == 3) return 5;
     return 2;
@@ -297,6 +297,16 @@ static NSString *MNLatnDate(NSDate *d) {
             NSString *n = cc; for (NSArray *x in [self countryChoices]) if ([x[0] isEqualToString:cc]) n = x[1];
             c.detailTextLabel.text = [NSString stringWithFormat:@"%@ %@", MNFlag(cc), n];
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        } else if (ip.row == 3) {
+            // 4.4: لغة التطبيق
+            c.textLabel.text = @"اللغة";
+            UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[@"العربية", @"English"]];
+            seg.selectedSegmentIndex = MNLang(); seg.selectedSegmentTintColor = MNAccent;
+            [seg setTitleTextAttributes:@{NSForegroundColorAttributeName: MNOnAccent, NSFontAttributeName: MNFont(13, UIFontWeightBold)} forState:UIControlStateSelected];
+            [seg setTitleTextAttributes:@{NSForegroundColorAttributeName: MNText, NSFontAttributeName: MNFont(13, UIFontWeightMedium)} forState:UIControlStateNormal];
+            [seg sizeToFit];
+            [seg addTarget:self action:@selector(langPicked:) forControlEvents:UIControlEventValueChanged];
+            c.accessoryView = seg; c.selectionStyle = UITableViewCellSelectionStyleNone;
         } else if (ip.row == 2) {
             // 4.0: المظهر نهار/ليل
             c.textLabel.text = @"المظهر";
@@ -524,6 +534,7 @@ static NSString *MNLatnDate(NSDate *d) {
 }
 
 - (void)rentChanged:(UISwitch *)s { MNStore.shared.includeRent = s.on; [NSNotificationCenter.defaultCenter postNotificationName:MNPlatformsChanged object:nil]; }
+- (void)langPicked:(UISegmentedControl *)s { [[UISelectionFeedbackGenerator new] selectionChanged]; MNSetLang(s.selectedSegmentIndex); }
 - (void)themePicked:(UISegmentedControl *)s { [[UISelectionFeedbackGenerator new] selectionChanged]; MNSetThemeMode(s.selectedSegmentIndex); }
 - (void)notifyChanged:(UISwitch *)s {
     MNStore.shared.notify = s.on;
@@ -563,7 +574,7 @@ NSArray<NSDictionary *> *MNMovieSections(void) {
     MNStore *st = MNStore.shared;
     NSMutableArray *ready = [NSMutableArray array], *soon = [NSMutableArray array];
     NSInteger thisYear = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
-    NSDateFormatter *out = [NSDateFormatter new]; out.locale = [NSLocale localeWithLocaleIdentifier:@"ar@numbers=latn"]; out.dateFormat = @"d MMMM yyyy";
+    NSDateFormatter *out = [NSDateFormatter new]; out.locale = MNLocale(); out.dateFormat = @"d MMMM yyyy";
     NSDateFormatter *in = [NSDateFormatter new]; in.dateFormat = @"yyyy-MM-dd"; in.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     NSInteger i = 0;
     for (MNTitle *t in [st list:NO]) {
