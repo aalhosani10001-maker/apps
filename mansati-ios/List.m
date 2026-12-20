@@ -614,12 +614,12 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     // «بلا موعد»: شاهدت كل المتوفر ولا يوجد تاريخ رسمي بعد
     const NSInteger kNear = 14;
     void (^follow)(MNTitle *, BOOL) = ^(MNTitle *t, BOOL finished) {
-        NSInteger unseen = 0, freshest = NSNotFound;
+        NSInteger unseen = 0, freshest = NSNotFound; NSString *freshId = nil;
         for (NSDictionary *e in [st episodesOf:t.jwid]) {
             NSInteger d = MNDaysUntil(e[@"date"]);
             if (d == NSNotFound || d > 0 || [st episodeSeen:e[@"id"]]) continue;
             unseen++;
-            if (freshest == NSNotFound || -d < freshest) freshest = -d;
+            if (freshest == NSNotFound || -d < freshest) { freshest = -d; freshId = e[@"id"]; }
         }
         NSDictionary *next = [st nextEpisode:t.jwid], *up = [st upcomingEpisode:t.jwid];
         NSInteger ud = MNDaysUntil(up[@"date"]);
@@ -634,6 +634,14 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
             // 4.5: وقت نزول الحلقة = بداية يوم نزولها (مو «الآن»)، عشان أي حلقة تعلّم عليها اليوم تتقدّم على حلقة نزلت اليوم
             double today0 = [NSCalendar.currentCalendar startOfDayForDate:NSDate.date].timeIntervalSince1970;
             double newEp = freshest == NSNotFound ? 0 : today0 - freshest * 86400.0;
+            // 4.6: المصدر يعطي يوم النزول بدون ساعة، فنحفظ اللحظة اللي اكتشف فيها التطبيق الحلقة الجديدة
+            // (حلقة نزلت اليوم بعد ما علّمت على مسلسل ثاني تنقل مسلسلها لليمين، والعكس)
+            if (freshId && freshest == 0) {
+                NSMutableDictionary *fs = [st.state[@"epFirst"] isKindOfClass:NSMutableDictionary.class] ? st.state[@"epFirst"] : nil;
+                if (!fs) { fs = [NSMutableDictionary dictionaryWithDictionary:[st.state[@"epFirst"] isKindOfClass:NSDictionary.class] ? st.state[@"epFirst"] : @{}]; st.state[@"epFirst"] = fs; }
+                if (!fs[freshId]) fs[freshId] = @([NSUserDefaults.standardUserDefaults boolForKey:@"mn_epFirstInit"] ? NSDate.date.timeIntervalSince1970 : today0);
+                newEp = MAX(newEp, [fs[freshId] doubleValue]);
+            }
             [mine addObject:@[@0, @(-MAX([st activity:t.jwid], newEp)), c]];
             return;
         }
@@ -695,5 +703,6 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
     [out addObject:@{@"key": @"waiting", @"title": @"بلا موعد بعد", @"items": cont}];
     [out addObject:@{@"key": @"notstarted", @"title": @"لم أبدأها بعد", @"items": notStarted}];
     [out addObject:@{@"key": @"watched", @"title": @"شاهدته", @"items": [[st list:YES] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MNTitle *t, id b) { return t.isShow; }]]}];
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"mn_epFirstInit"];   // 4.6: من الحين نسجّل لحظة اكتشاف الحلقات الجديدة
     return out;
 }

@@ -121,3 +121,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 4.5 (2026-12-20)
 - Bug: «مسلسلاتي» order — a show with an episode released TODAY got sort time = now (now − 0 days) on every rebuild, so it always beat a show you just marked. Fix: release time = start of the release day (List.m follow block).
+
+## 4.6
+- Episodes released today: sort time = moment the app first noticed it (state.epFirst[epId]); first run after upgrade stamps start of day so nothing jumps. Source (TMDB) has air date only, no hour.
