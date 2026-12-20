@@ -34,7 +34,8 @@ void MNRTLStart(UIScrollView *s) {
 
 @interface MNPosterCell ()
 @property (nonatomic, strong) UIImageView *poster;
-@property (nonatomic, strong) UILabel *name, *sub, *score, *placeholder, *badgeNew;
+@property (nonatomic, strong) UILabel *name, *sub, *score, *placeholder, *badgeNew, *badgeDay;
+@property (nonatomic, strong) UIView *badgeBox;
 @property (nonatomic, strong) UIStackView *icons;
 @property (nonatomic, strong) UIImageView *favMark, *seenMark;
 @property (nonatomic, strong) UIView *progTrack, *progFill;
@@ -62,7 +63,12 @@ void MNRTLStart(UIScrollView *s) {
         _badgeNew = [UILabel new];
         _badgeNew.text = @"جديد"; _badgeNew.font = MNFont(10, UIFontWeightBold); _badgeNew.textColor = MNOnAccent;
         _badgeNew.backgroundColor = MNAccent; _badgeNew.textAlignment = NSTextAlignmentCenter; _badgeNew.layer.cornerRadius = 5; _badgeNew.clipsToBounds = YES;
-        [self.contentView addSubview:_badgeNew];
+        // 4.7: شارة من جزئين — «نزلت اليوم/أمس» (أصفر) + «باقي N»
+        _badgeBox = [UIView new]; _badgeBox.layer.cornerRadius = 8; _badgeBox.clipsToBounds = YES; _badgeBox.userInteractionEnabled = NO;
+        _badgeDay = [UILabel new]; _badgeDay.font = MNFont(10, UIFontWeightBold); _badgeDay.textAlignment = NSTextAlignmentCenter;
+        _badgeNew.layer.cornerRadius = 0;
+        [_badgeBox addSubview:_badgeDay]; [_badgeBox addSubview:_badgeNew];
+        [self.contentView addSubview:_badgeBox];
         _icons = [UIStackView new]; _icons.spacing = 3; _icons.axis = UILayoutConstraintAxisHorizontal;
         [self.contentView addSubview:_icons];
         // علامات: في مفضّلتي، وشاهدته، وشريط تقدّم المسلسل
@@ -119,8 +125,11 @@ void MNRTLStart(UIScrollView *s) {
     [self.score sizeToFit];
     CGFloat sw = self.score.bounds.size.width + 10;
     self.score.frame = CGRectMake(6, ph - 26, sw, 18);
-    [self.badgeNew sizeToFit];
-    self.badgeNew.frame = CGRectMake(6, 6, self.badgeNew.bounds.size.width + 10, 17);
+    [self.badgeNew sizeToFit]; [self.badgeDay sizeToFit];
+    CGFloat wn = self.badgeNew.bounds.size.width + 12, wd = self.badgeDay.hidden ? 0 : self.badgeDay.bounds.size.width + 12;
+    self.badgeBox.frame = CGRectMake(6, 6, wn + wd, 18);
+    self.badgeNew.frame = CGRectMake(0, 0, wn, 18);
+    self.badgeDay.frame = CGRectMake(wn, 0, wd, 18);   // العربي: «نزلت اليوم» يمين، والعدد يسار
     CGSize is = [self.icons systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
     self.icons.frame = CGRectMake(w - is.width - 6, ph - 24, is.width, 18);
     self.name.frame = CGRectMake(0, ph + 3, w, 20);
@@ -163,7 +172,17 @@ void MNRTLStart(UIScrollView *s) {
     self.score.text = [NSString stringWithFormat:@"★ %.1f", t.imdb];
     self.badgeNew.text = t.badge ?: @"جديد";
     self.badgeNew.backgroundColor = t.badgeSoon ? [UIColor colorWithRed:0.20 green:0.56 blue:1.0 alpha:1] : MNAccent;
-    self.badgeNew.hidden = !(t.badge || [MNStore.shared hasNew:t.jwid]);
+    self.badgeNew.textColor = MNOnAccent;
+    BOOL show = t.badge || [MNStore.shared hasNew:t.jwid];
+    self.badgeBox.hidden = !show; self.badgeNew.hidden = NO;
+    self.badgeDay.hidden = !show || !t.badgeDay;
+    if (t.badgeDay) {
+        self.badgeDay.text = t.badgeDay == 1 ? @"نزلت اليوم" : @"نزلت أمس";
+        self.badgeDay.backgroundColor = t.badgeDay == 1 ? [UIColor colorWithRed:0.96 green:0.72 blue:0 alpha:1] : [UIColor colorWithRed:0.95 green:0.87 blue:0.64 alpha:1];
+        self.badgeDay.textColor = t.badgeDay == 1 ? [UIColor colorWithRed:0.16 green:0.11 blue:0 alpha:1] : [UIColor colorWithRed:0.35 green:0.26 blue:0 alpha:1];
+        self.badgeNew.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.85]; self.badgeNew.textColor = UIColor.whiteColor;
+    }
+    [self setNeedsLayout];
     MNStore *st = MNStore.shared;
     NSString *jw = [t.jwid hasPrefix:@"imdb:"] ? nil : t.jwid;
     BOOL seen = jw && [st watched:jw], fav = jw && [st inList:jw];

@@ -124,3 +124,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 4.6
 - Episodes released today: sort time = moment the app first noticed it (state.epFirst[epId]); first run after upgrade stamps start of day so nothing jumps. Source (TMDB) has air date only, no hour.
+
+## 4.7
+- Two-part badge on «مسلسلاتي» posters: yellow «نزلت اليوم» / pale «نزلت أمس» (freshest unseen aired 0/1 days ago, MNTitle.badgeDay) + dark «باقي N». Count badges now say «باقي N حلقات». Hero sub adds «· باقي N». Widget snapshot badge = «نزلت اليوم · باقي 8», widget Badge splits it (widget 4.7 vendored).

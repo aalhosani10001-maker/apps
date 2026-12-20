@@ -58,7 +58,8 @@ void MNTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *out));
 @property (nonatomic, strong) NSArray<MNOffer *> *offers;
 @property (nonatomic, readonly) BOOL isShow;
 @property (nonatomic, copy) NSString *note, *badge;   // للعرض فقط: سطر تحت الاسم وشارة على الملصق
-@property (nonatomic) BOOL badgeSoon;                 // شارة عدّ تنازلي (لون مختلف)
+@property (nonatomic) BOOL badgeSoon;
+@property (nonatomic) NSInteger badgeDay;               // 4.7: 1 = نزلت اليوم، 2 = نزلت أمس (للعرض فقط)                 // شارة عدّ تنازلي (لون مختلف)
 @property (nonatomic) double pop, vote;               // شعبية العمل وتقييمه في القاعدة (احتياط قبل وصول ملف آي إم دي بي)
 @property (nonatomic) BOOL full;                      // اكتملت بياناته (المنصات ورقم آي إم دي بي)
 @property (nonatomic, strong) NSArray<NSString *> *origin;   // بلد الإنتاج

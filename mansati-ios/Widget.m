@@ -103,7 +103,7 @@ static NSDictionary *item(MNTitle *t, BOOL withEps) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
     d[@"id"] = t.jwid ?: @""; d[@"title"] = t.title ?: @"";
     if (t.poster) d[@"poster"] = t.poster;
-    if (t.badge) d[@"badge"] = t.badge;
+    if (t.badge) d[@"badge"] = t.badgeDay ? [NSString stringWithFormat:@"%@ · %@", t.badgeDay == 1 ? @"نزلت اليوم" : @"نزلت أمس", t.badge] : t.badge;
     if (t.note) d[@"note"] = t.note;
     d[@"soon"] = @(t.badgeSoon);
     if (withEps) {

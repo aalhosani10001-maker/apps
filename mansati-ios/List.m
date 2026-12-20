@@ -563,11 +563,11 @@ static NSString *finaleNote(MNStore *st, NSString *jwid, NSDictionary *up) {
 // «قريباً» = مسلسلات لم أبدأها ويبدأ عرضها قريباً
 // «تابع المشاهدة» = مسلسلات بدأتها ولم أكملها بدون جديد
 // «لم أبدأها بعد» و«شاهدته»
-static NSString *newCount(NSInteger n) {
-    if (n == 1) return @"حلقة جديدة";
-    if (n == 2) return @"حلقتان جديدتان";
-    if (n <= 10) return [NSString stringWithFormat:@"%ld حلقات جديدة", (long)n];
-    return [NSString stringWithFormat:@"%ld حلقة جديدة", (long)n];
+static NSString *newCount(NSInteger n) {   // 4.7: «باقي» بدل «جديدة» — العدد هو اللي ما شفته
+    if (n == 1) return @"باقي حلقة";
+    if (n == 2) return @"باقي حلقتان";
+    if (n <= 10) return [NSString stringWithFormat:@"باقي %ld حلقات", (long)n];
+    return [NSString stringWithFormat:@"باقي %ld حلقة", (long)n];
 }
 // أفلام قائمتي: بسيطة — لم أشاهده (المتاح على منصاتي أولاً)، قريباً (لم يصدر بعد، بالعد التنازلي)، شاهدته
 NSArray<NSDictionary *> *MNMovieSections(void) {
@@ -628,6 +628,10 @@ NSArray<NSDictionary *> *MNFollowSections(void) {
         if (unseen > 0) {
             BOOL fresh = freshest <= kFresh || [st hasNew:t.jwid] || finished;
             c.badge = fresh ? (finished && [next[@"n"] integerValue] == 1 ? @"موسم جديد" : newCount(unseen)) : nil;
+            if (freshest <= 1) {   // 4.7: حلقة نزلت اليوم أو أمس — شارة صفراء + «باقي N»
+                c.badgeDay = freshest == 0 ? 1 : 2;
+                c.badge = [NSString stringWithFormat:@"باقي %ld", (long)unseen];
+            }
             c.note = [@"التالية: " stringByAppendingString:shortCode(next)];
             // 3.8: آخر ما شاهدته أولاً (يمين الشريط) — أي حلقة تعلّم عليها تنقل المسلسل للبداية
             // 3.10: الترتيب بآخر حدث: آخر حلقة علّمت عليها، أو نزول حلقة جديدة لم تشاهدها — الأحدث يمين

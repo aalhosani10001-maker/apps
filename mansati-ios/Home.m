@@ -112,7 +112,11 @@
     BOOL future = d != NSNotFound && d > 0;
     if (future) { when = [@" — " stringByAppendingString:MNCountdown(d)]; self.kicker.text = @"الحلقة القادمة"; }
     self.seen.hidden = future;
-    self.sub.text = [NSString stringWithFormat:@"الموسم %@ · الحلقة %@%@", ep[@"s"], ep[@"n"], when];
+    // 4.7: كم حلقة باقي ما شفتها
+    NSInteger left = 0;
+    for (NSDictionary *e in [MNStore.shared episodesOf:t.jwid]) { NSInteger dd = MNDaysUntil(e[@"date"]); if (dd != NSNotFound && dd <= 0 && ![MNStore.shared episodeSeen:e[@"id"]]) left++; }
+    NSString *rest = !future && left > 1 ? [NSString stringWithFormat:@" · باقي %ld", (long)left] : @"";
+    self.sub.text = [NSString stringWithFormat:@"الموسم %@ · الحلقة %@%@%@", ep[@"s"], ep[@"n"], when, rest];
     [self setNeedsLayout];
 }
 - (void)layoutSubviews {
