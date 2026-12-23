@@ -36,8 +36,8 @@ DATA=$(xcrun simctl get_app_container "$UDID" $BID data)
 mkdir -p "$DATA/Documents"; cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/sample.mp4"
 SAMPLE="$DATA/Documents/sample.mp4"
 # تجربة التقسيم حسب الحجم: الفيديو التجريبي بحد 0.2 ميجا
-cp "$SAMPLE" "$DATA/Documents/split-src.mp4"
-xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 0.2 -demoSplitRun; sleep 25
+cp "$ROOT/$APP/ci/split-test.mp4" "$DATA/Documents/split-src.mp4"
+xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 1 -demoSplitRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/6k-split.png"; xcrun simctl terminate "$UDID" $BID
 ls -la "$DATA/Documents/مقاطع مقسمة/split-src/" > "$SHOTS/split-ls.txt" 2>&1
 tail -40 "$DATA/Library/Application Support/Laqta/diag.log" >> "$SHOTS/split-ls.txt" 2>&1

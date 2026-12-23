@@ -94,7 +94,7 @@ enum VideoSplitter {
                 }
                 try? FileManager.default.removeItem(at: dst)
             }
-            guard ok else { throw err("تعذّر إخراج الجزء \(n) ضمن الحجم المختار") }
+            guard ok else { try? FileManager.default.removeItem(at: dst); throw err("الحجم المختار أصغر من أصغر مقطع يمكن قصه بدون إعادة ترميز في هذا الفيديو. اختر حجماً أكبر.") }
             let d = try await AVURLAsset(url: dst).load(.duration)
             guard d.seconds > 0.2 else { try? FileManager.default.removeItem(at: dst); throw err("الحجم المختار أصغر من أن يحمل لقطة واحدة") }
             parts.append(dst)
