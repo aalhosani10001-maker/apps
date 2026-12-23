@@ -25,6 +25,49 @@ enum VideoSplitter {
         let count = Int(ceil(Double(size) / Double(maxBytes)))
         let digits = count >= 100 ? 3 : 2
 
+        // الطريقة الدقيقة: القص عند الإطارات المفتاحية فقط، فلا تتكرر بيانات بين الأجزاء ويُحسب الحجم مسبقاً
+        if let keys = try? await keyframes(asset), keys.count > 1 {
+            let overhead = max(0, (Double(size) - Double(keys.last!.bytes)) / totalSec)   // صوت وغيره بالثانية
+            func bytesAt(_ i: Int) -> Double { Double(keys[i].bytes) + overhead * keys[i].time.seconds }
+            let endBytes = Double(size)
+            var parts: [URL] = []
+            var i = 0
+            while i < keys.count {
+                if flag.cancelled { throw CancellationError() }
+                let n = parts.count + 1
+                let dst = outDir.appendingPathComponent("\(baseName)-جزء-\(String(format: "%0\(digits)d", n)).\(ext)")
+                // أبعد إطار مفتاحي يبقى الجزء قبله تحت الحد
+                let budget = Double(maxBytes) * 0.97
+                var j = i + 1
+                while j < keys.count && bytesAt(j) - bytesAt(i) <= budget { j += 1 }
+                var toEnd = j >= keys.count && endBytes - bytesAt(i) <= budget
+                if !toEnd { j = max(i + 1, j - 1) }
+                var ok = false
+                for _ in 0..<6 {
+                    let endT = toEnd || j >= keys.count ? total : keys[j].time
+                    let range = CMTimeRange(start: keys[i].time, end: endT)
+                    try? FileManager.default.removeItem(at: dst)
+                    try await export(asset, range: range, to: dst, type: type, flag: flag)
+                    let got = VideoCompressor.fileSize(dst)
+                    Diag.shared.log(String(format: "تقسيم: جزء %d من %.2f إلى %.2f ث ← %lld بايت (الحد %lld)", n, keys[i].time.seconds, endT.seconds, got, maxBytes))
+                    if got <= maxBytes { ok = true; break }
+                    // أكبر من الحد: نرجع إطاراً مفتاحياً واحداً
+                    if toEnd { toEnd = false; j = keys.count - 1 } else { j -= 1 }
+                    if j <= i { break }
+                }
+                guard ok else {
+                    try? FileManager.default.removeItem(at: dst)
+                    throw err("الحجم المختار أصغر من أصغر مقطع يمكن قصه بدون إعادة ترميز في هذا الفيديو. اختر حجماً أكبر.")
+                }
+                parts.append(dst)
+                if toEnd || j >= keys.count - 1 { break }
+                i = j
+                progress(min(1, keys[i].time.seconds / totalSec))
+            }
+            progress(1)
+            return parts
+        }
+
         var parts: [URL] = []
         var start = CMTime.zero
         var guess = Double(maxBytes) / rate * 0.97        // مدة تقريبية لكل جزء
@@ -64,6 +107,28 @@ enum VideoSplitter {
         }
         progress(1)
         return parts
+    }
+
+    struct Key { let time: CMTime; let bytes: Int64 }   // bytes = حجم الفيديو قبل هذا الإطار
+
+    /// قائمة الإطارات المفتاحية مع الحجم التراكمي لبيانات الفيديو قبل كل منها
+    static func keyframes(_ asset: AVAsset) async throws -> [Key]? {
+        guard let v = try await asset.loadTracks(withMediaType: .video).first, v.canProvideSampleCursors,
+              let c = v.makeSampleCursorAtFirstSampleInDecodeOrder() else { return nil }
+        var keys: [Key] = []
+        var cum: Int64 = 0
+        var steps = 0
+        repeat {
+            if c.currentSampleSyncInfo.sampleIsFullSync { keys.append(Key(time: c.presentationTimeStamp, bytes: cum)) }
+            let r = c.currentSampleStorageRange
+            cum += r.length
+            steps += 1
+            if steps > 3_000_000 { break }
+        } while c.stepInDecodeOrder(byCount: 1) == 1
+        keys.sort { CMTimeCompare($0.time, $1.time) < 0 }
+        keys.append(Key(time: try await asset.load(.duration), bytes: cum))   // النهاية
+        Diag.shared.log("تقسيم: \(keys.count - 1) إطار مفتاحي، فيديو \(cum) بايت")
+        return keys.count > 2 ? keys : nil
     }
 
     private static func export(_ asset: AVAsset, range: CMTimeRange, to url: URL, type: AVFileType,
