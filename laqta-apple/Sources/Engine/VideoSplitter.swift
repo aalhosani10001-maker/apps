@@ -113,18 +113,26 @@ enum VideoSplitter {
 
     /// قائمة الإطارات المفتاحية مع الحجم التراكمي لبيانات الفيديو قبل كل منها
     static func keyframes(_ asset: AVAsset) async throws -> [Key]? {
-        guard let v = try await asset.loadTracks(withMediaType: .video).first, v.canProvideSampleCursors,
-              let c = v.makeSampleCursorAtFirstSampleInDecodeOrder() else { return nil }
+        guard let v = try await asset.loadTracks(withMediaType: .video).first else { return nil }
+        // قراءة الفيديو بدون فك ترميز: نعرف كل إطار مفتاحي وحجم بياناته
+        let reader = try AVAssetReader(asset: asset)
+        let out = AVAssetReaderTrackOutput(track: v, outputSettings: nil)
+        out.alwaysCopiesSampleData = false
+        guard reader.canAdd(out) else { return nil }
+        reader.add(out)
+        guard reader.startReading() else { return nil }
         var keys: [Key] = []
         var cum: Int64 = 0
-        var steps = 0
-        repeat {
-            if c.currentSampleSyncInfo.sampleIsFullSync { keys.append(Key(time: c.presentationTimeStamp, bytes: cum)) }
-            let r = c.currentSampleStorageRange
-            cum += r.length
-            steps += 1
-            if steps > 3_000_000 { break }
-        } while c.stepInDecodeOrder(byCount: 1) == 1
+        while let sb = out.copyNextSampleBuffer() {
+            let n = CMSampleBufferGetNumSamples(sb)
+            guard n > 0 else { continue }
+            var sync = true
+            if let arr = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[CFString: Any]],
+               let first = arr.first, let ns = first[kCMSampleAttachmentKey_NotSync] as? Bool, ns { sync = false }
+            if sync { keys.append(Key(time: CMSampleBufferGetPresentationTimeStamp(sb), bytes: cum)) }
+            cum += Int64(CMSampleBufferGetTotalSampleSize(sb))
+        }
+        guard reader.status == .completed else { return nil }
         keys.sort { CMTimeCompare($0.time, $1.time) < 0 }
         keys.append(Key(time: try await asset.load(.duration), bytes: cum))   // النهاية
         Diag.shared.log("تقسيم: \(keys.count - 1) إطار مفتاحي، فيديو \(cum) بايت")
