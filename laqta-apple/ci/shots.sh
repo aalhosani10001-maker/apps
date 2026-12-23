@@ -30,6 +30,11 @@ echo "UITEST_EXIT=$?" > "$SHOTS/uitest.txt"
 grep -E "error:|failed|passed|Test Case|XCTAssert" "$ROOT/dist/$APP-uitest.log" | tail -30 >> "$SHOTS/uitest.txt"
 cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/uitest-diag.log" 2>/dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Laqta.app
+# الاختبار أعاد تثبيت التطبيق فتغيّر مجلد بياناته: نقرؤه من جديد
+xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 5; xcrun simctl terminate "$UDID" $BID
+DATA=$(xcrun simctl get_app_container "$UDID" $BID data)
+mkdir -p "$DATA/Documents"; cp "$ROOT/$APP/ci/sample.mp4" "$DATA/Documents/sample.mp4"
+SAMPLE="$DATA/Documents/sample.mp4"
 # تجربة التقسيم حسب الحجم: الفيديو التجريبي بحد 0.2 ميجا
 cp "$SAMPLE" "$DATA/Documents/split-src.mp4"
 xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 0.2 -demoSplitRun; sleep 25
