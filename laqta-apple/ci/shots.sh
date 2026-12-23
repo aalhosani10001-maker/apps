@@ -30,6 +30,14 @@ echo "UITEST_EXIT=$?" > "$SHOTS/uitest.txt"
 grep -E "error:|failed|passed|Test Case|XCTAssert" "$ROOT/dist/$APP-uitest.log" | tail -30 >> "$SHOTS/uitest.txt"
 cp "$DATA/Library/Application Support/Laqta/diag.log" "$SHOTS/uitest-diag.log" 2>/dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Laqta.app
+# تجربة التقسيم حسب الحجم: الفيديو التجريبي بحد 0.2 ميجا
+cp "$SAMPLE" "$DATA/Documents/split-src.mp4"
+xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 0.2 -demoSplitRun; sleep 25
+xcrun simctl io "$UDID" screenshot "$SHOTS/6k-split.png"; xcrun simctl terminate "$UDID" $BID
+ls -la "$DATA/Documents/مقاطع مقسمة/split-src/" > "$SHOTS/split-ls.txt" 2>&1
+grep "تقسيم" "$DATA/Library/Application Support/Laqta/diag.log" >> "$SHOTS/split-ls.txt" 2>/dev/null
+xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 6
+xcrun simctl io "$UDID" screenshot "$SHOTS/1b-home.png"; xcrun simctl terminate "$UDID" $BID
 [ -f "$ROOT/$APP/ci/uitest-only" ] && { echo "اختبار الملفات فقط"; exit 0; }
 xcrun simctl io "$UDID" screenshot "$SHOTS/1-home.png"
 xcrun simctl terminate "$UDID" $BID

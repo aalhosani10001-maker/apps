@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import PhotosUI
 
@@ -6,6 +7,7 @@ struct HomeView: View {
     @Binding var path: [UUID]
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showCompress = false
+    @State private var showSplit = false
     @State private var showFiles = false
     @State private var busy = false
     @State private var actionFor: Project?
@@ -26,7 +28,9 @@ struct HomeView: View {
                     Text(Platform.filesHint).font(.caption).foregroundStyle(Theme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                dropZone
                 compressButton
+                toolButton("تقسيم الفيديو حسب الحجم", "قسّم فيديو كبير إلى أجزاء بالحجم اللي تختاره (مثلاً 200 ميجا) بنفس الجودة", "scissors.circle.fill") { showSplit = true }
                 if store.projects.isEmpty {
                     Text("لا توجد مشاريع بعد. ابدأ بمشروع جديد من الأعلى.")
                         .foregroundStyle(Theme.text2).frame(maxWidth: .infinity).padding(.top, 40)
@@ -43,6 +47,12 @@ struct HomeView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .overlay { if busy { BusyOverlay(text: "جارٍ تجهيز المشروع…") } }
+        // اسحب فيديوهات أو صوراً وأفلتها في أي مكان بالشاشة الرئيسية ← مشروع جديد
+        .dropFiles { urls in
+            let media = urls.filter { !(UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) ?? false) }
+            guard !media.isEmpty else { message = "أفلت فيديوهات أو صوراً لبدء مشروع"; return }
+            createFrom { pid in await MediaImport.clips(from: media, projectID: pid, store: store) }
+        }
         .onChange(of: pickerItems) { items in
             guard !items.isEmpty else { return }
             pickerItems = []
@@ -73,7 +83,17 @@ struct HomeView: View {
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("حسناً", role: .cancel) {}
         }
-        .task { if ProcessInfo.processInfo.arguments.contains("-demoCompress") { showCompress = true } }
+        .task {
+            let a = ProcessInfo.processInfo.arguments
+            if a.contains("-demoCompress") { showCompress = true }
+            if a.contains("-demoSplit") { showSplit = true }
+        }
+        .sheet(isPresented: $showSplit) {
+            SplitView().presentationDetents([.large])
+            #if os(macOS)
+                .frame(minWidth: 520, minHeight: 640)
+            #endif
+        }
         .sheet(isPresented: $showCompress) {
             CompressView().presentationDetents([.large])
             #if os(macOS)
@@ -117,14 +137,29 @@ struct HomeView: View {
         }
     }
 
+    /// منطقة الإفلات: اسحب الملفات هنا بدل الاختيار
+    private var dropZone: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 26)).foregroundStyle(Theme.accent)
+            Text("اسحب الفيديوهات والصور وأفلتها هنا").font(.subheadline.bold())
+            Text("تفتح مشروعاً جديداً مباشرة").font(.caption).foregroundStyle(Theme.text2)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 18)
+        .background(RoundedRectangle(cornerRadius: 16).stroke(Theme.text2.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [8, 5])))
+    }
+
     /// أداة ضغط الفيديو (عدة فيديوهات مرة واحدة)
     private var compressButton: some View {
-        Button { showCompress = true } label: {
+        toolButton("ضغط الفيديو", "صغّر حجم فيديوهاتك دفعة واحدة بدون فرق ملحوظ في الجودة", "arrow.down.right.and.arrow.up.left.circle.fill") { showCompress = true }
+    }
+
+    private func toolButton(_ title: String, _ sub: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: "arrow.down.right.and.arrow.up.left.circle.fill").font(.system(size: 28)).foregroundStyle(Theme.accent)
+                Image(systemName: icon).font(.system(size: 28)).foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ضغط الفيديو").font(.headline)
-                    Text("صغّر حجم فيديوهاتك دفعة واحدة بدون فرق ملحوظ في الجودة").font(.caption).foregroundStyle(Theme.text2)
+                    Text(title).font(.headline)
+                    Text(sub).font(.caption).foregroundStyle(Theme.text2)
                 }
                 Spacer()
                 Image(systemName: "chevron.left").foregroundStyle(Theme.text2)

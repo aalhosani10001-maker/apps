@@ -241,6 +241,7 @@ struct CompressView: View {
         }
         .padding(20)
         .rtl()
+        .dropFiles(copy: false) { urls in q.add(files: urls) }
         .onChange(of: picks) { items in
             q.add(photos: items)
             picks = []

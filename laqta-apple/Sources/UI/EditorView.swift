@@ -129,7 +129,7 @@ struct EditorView: View {
             Button("حذف", role: .destructive) { m.deleteSelected() }
             Button("إلغاء", role: .cancel) {}
         }
-        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+        .onDrop(of: DropLoader.types, isTargeted: $dropTargeted) { providers in
             handleDrop(providers)
             return true
         }
@@ -417,20 +417,7 @@ struct EditorView: View {
     /// سحب ملفات وإفلاتها على المحرر (الماك والآيباد): فيديو وصور ← مقاطع، صوت ← موسيقى
     private func handleDrop(_ providers: [NSItemProvider]) {
         Task {
-            var urls: [URL] = []
-            for p in providers {
-                let u: URL? = await withCheckedContinuation { c in
-                    _ = p.loadObject(ofClass: URL.self) { url, _ in
-                        guard let url else { c.resume(returning: nil); return }
-                        // نسخة مؤقتة لأن الرابط قد لا يبقى صالحاً بعد الإفلات
-                        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
-                        let ok = url.startAccessingSecurityScopedResource()
-                        defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                        c.resume(returning: (try? FileManager.default.copyItem(at: url, to: tmp)) != nil ? tmp : nil)
-                    }
-                }
-                if let u { urls.append(u) }
-            }
+            let urls = await DropLoader.urls(from: providers)
             let audio = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) ?? false }
             let media = urls.filter { !audio.contains($0) }
             m.busy = true
