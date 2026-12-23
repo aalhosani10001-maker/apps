@@ -33,18 +33,23 @@ enum VideoSplitter {
             let n = parts.count + 1
             let dst = outDir.appendingPathComponent("\(baseName)-جزء-\(String(format: "%0\(digits)d", n)).\(ext)")
             try? FileManager.default.removeItem(at: dst)
-            // نصدّر من نقطة البداية حتى النهاية مع حد للحجم: الجزء يتوقف عند الحد بالضبط
-            var len = CMTimeSubtract(total, start)
+            // مدة تقديرية حسب معدل البيانات، ثم تصحيح حسب الحجم الفعلي حتى يقترب من الحد بدون تجاوزه
+            let remain = CMTimeSubtract(total, start).seconds
+            var len = min(guess, remain)
             var ok = false
-            for attempt in 0..<6 {
-                try await export(asset, range: CMTimeRange(start: start, duration: len), to: dst, type: type,
-                                 limit: maxBytes, flag: flag)
-                let got = VideoCompressor.fileSize(dst)
-                if got <= maxBytes + 64_000 { ok = true; break }
-                // الحد لم يُطبّق: نقصّر المدة حسب معدل البيانات ونعيد
+            for attempt in 0..<8 {
+                try await export(asset, range: CMTimeRange(start: start, duration: CMTime(seconds: len, preferredTimescale: 600)),
+                                 to: dst, type: type, flag: flag)
+                let got = max(1, VideoCompressor.fileSize(dst))
+                Diag.shared.log(String(format: "تقسيم: محاولة %d للجزء %d مدة %.2f ث ← %lld بايت", attempt + 1, n, len, got))
+                if got <= maxBytes {
+                    // مقبول: آخر جزء، أو قريب من الحد، أو انتهت المحاولات
+                    if len >= remain - 0.01 || Double(got) >= Double(maxBytes) * 0.85 || attempt >= 5 { ok = true; break }
+                    len = min(remain, len * Double(maxBytes) / Double(got) * 0.96)
+                } else {
+                    len = max(0.3, len * Double(maxBytes) / Double(got) * 0.94)
+                }
                 try? FileManager.default.removeItem(at: dst)
-                let cur = attempt == 0 ? min(guess, len.seconds) : len.seconds * Double(maxBytes) / Double(got) * 0.95
-                len = CMTime(seconds: max(0.5, cur), preferredTimescale: 600)
             }
             guard ok else { throw err("تعذّر إخراج الجزء \(n) ضمن الحجم المختار") }
             let d = try await AVURLAsset(url: dst).load(.duration)
@@ -62,14 +67,13 @@ enum VideoSplitter {
     }
 
     private static func export(_ asset: AVAsset, range: CMTimeRange, to url: URL, type: AVFileType,
-                               limit: Int64, flag: Flag) async throws {
+                               flag: Flag) async throws {
         guard let s = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else {
             throw err("لا يمكن تقسيم هذا النوع من الفيديو")
         }
         s.outputURL = url
         s.outputFileType = s.supportedFileTypes.contains(type) ? type : (s.supportedFileTypes.first ?? .mov)
         s.timeRange = range
-        s.fileLengthLimit = limit
         s.shouldOptimizeForNetworkUse = true
         let box = SessionBox(s)
         await withTaskCancellationHandler {
@@ -86,6 +90,9 @@ enum VideoSplitter {
         } onCancel: { box.session.cancelExport() }
         if flag.cancelled { throw CancellationError() }
         if s.status != .completed {
+            let e = s.error as NSError?
+            let u = e?.userInfo[NSUnderlyingErrorKey] as? NSError
+            Diag.shared.log("تقسيم: فشل الإخراج \(e?.domain ?? "") \(e?.code ?? 0) \(u?.domain ?? "") \(u?.code ?? 0) \(e?.localizedFailureReason ?? "")")
             throw s.error ?? err("فشل إخراج الجزء")
         }
     }

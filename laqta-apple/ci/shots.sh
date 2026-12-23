@@ -35,7 +35,7 @@ cp "$SAMPLE" "$DATA/Documents/split-src.mp4"
 xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 0.2 -demoSplitRun; sleep 25
 xcrun simctl io "$UDID" screenshot "$SHOTS/6k-split.png"; xcrun simctl terminate "$UDID" $BID
 ls -la "$DATA/Documents/مقاطع مقسمة/split-src/" > "$SHOTS/split-ls.txt" 2>&1
-grep "تقسيم" "$DATA/Library/Application Support/Laqta/diag.log" >> "$SHOTS/split-ls.txt" 2>/dev/null
+tail -40 "$DATA/Library/Application Support/Laqta/diag.log" >> "$SHOTS/split-ls.txt" 2>&1
 xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 6
 xcrun simctl io "$UDID" screenshot "$SHOTS/1b-home.png"; xcrun simctl terminate "$UDID" $BID
 [ -f "$ROOT/$APP/ci/uitest-only" ] && { echo "اختبار الملفات فقط"; exit 0; }
