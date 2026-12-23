@@ -12,8 +12,8 @@ print(c[-1] if c else '')")
 [ -n "$UDID" ] || { echo "لا يوجد محاكي"; exit 1; }
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/LiWalay.app
-shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; sleep 9; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1; }
-sleep 20; shot 0-empty
+shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; sleep 28; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1; }
+sleep 45; shot 0-empty
 DOCS="$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"
 python3 ci/demo.py > "$DOCS/liwalay.json"
 shot 1-home
