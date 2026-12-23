@@ -1,0 +1,90 @@
+name: build-android
+
+# تطبيقات أندرويد (جوال + أجهزة أندرويد التلفزيونية) — يبني ملف التثبيت وينشره برابط مباشر
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "app folder, e.g. tilfaz-android"
+        required: true
+        default: tilfaz-android
+  push:
+    branches: [main]
+    paths: ["*-android/**", ".github/workflows/build-android.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Pick apps
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            APPS="${{ github.event.inputs.app }}"
+          else
+            APPS=$(git diff --name-only HEAD~1 HEAD | cut -d/ -f1 | grep -- '-android$' | sort -u | tr '\n' ' ')
+            [ -z "$APPS" ] && APPS="tilfaz-android"
+          fi
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+          echo "apps: $APPS"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          for APP in ${{ steps.pick.outputs.apps }}; do
+            NAME=$(grep -m1 "rootProject.name" "$APP/settings.gradle" | sed 's/.*"\(.*\)".*/\1/')
+            VER=$(grep -m1 "versionName" "$APP/app/build.gradle" | sed "s/.*'\(.*\)'.*/\1/")
+            if gradle -p "$APP" --no-daemon -q assembleRelease > "dist/$APP.log" 2>&1; then
+              APK="dist/$NAME-Android-$VER.apk"
+              cp "$APP/app/build/outputs/apk/release/app-release.apk" "$APK"
+              echo "OK $APP $VER $(du -h "$APK" | cut -f1)" | tee -a dist/summary.txt
+            else
+              echo "FAIL $APP" | tee -a dist/summary.txt
+              grep -E "error:|e: |FAILURE|What went wrong|ERROR" "dist/$APP.log" | sort -u | head -30 | tee -a dist/summary.txt
+            fi
+          done
+
+      - name: Publish release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for APK in dist/*.apk; do
+            [ -f "$APK" ] || continue
+            BASE=$(basename "$APK" .apk)
+            gh release delete "$BASE" -y --cleanup-tag 2>/dev/null || true
+            gh release create "$BASE" "$APK" -t "$BASE" -n "$(cat dist/summary.txt)"
+            URL="https://github.com/${{ github.repository }}/releases/download/$BASE/$BASE.apk"
+            echo "URL $URL" | tee -a dist/summary.txt
+            # رابط قصير يسهل كتابته بالريموت
+            SHORT=$(curl -s --max-time 20 "https://is.gd/create.php?format=simple&url=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$URL")" || true)
+            echo "SHORT $SHORT" | tee -a dist/summary.txt
+          done
+
+      - name: Push results to builds-android branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          cp dist/*.log dist/summary.txt /tmp/out/ 2>/dev/null || true
+          cd /tmp/out
+          git init -q && git checkout -q -b builds-android
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "build ${{ github.run_id }}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/builds-android

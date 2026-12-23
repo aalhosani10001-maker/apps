@@ -8,6 +8,7 @@
 | sawwaq-ios | سوّاق (لعبة سيارات للأطفال) |
 | tilfaz-ios | تلفاز للآيفون |
 | tilfaz-appletv | تلفاز لأبل تي في |
+| tilfaz-android | تلفاز لأندرويد (جوال وتلفزيون) |
 | cinema-ios | سينما |
 | video-downloader-ios | محمّل الفيديو للآيفون |
 | video-downloader-mac | محمّل الفيديو للماك |
