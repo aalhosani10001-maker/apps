@@ -134,6 +134,8 @@ enum VideoSplitter {
         }
         guard reader.status == .completed else { return nil }
         keys.sort { CMTimeCompare($0.time, $1.time) < 0 }
+        // الجزء الأول يبدأ من الصفر حتى لا يضيع أول جزء من الثانية
+        if !keys.isEmpty { keys[0] = Key(time: .zero, bytes: 0) }
         keys.append(Key(time: try await asset.load(.duration), bytes: cum))   // النهاية
         Diag.shared.log("تقسيم: \(keys.count - 1) إطار مفتاحي، فيديو \(cum) بايت")
         return keys.count > 2 ? keys : nil

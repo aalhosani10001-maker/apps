@@ -92,3 +92,9 @@
 ## 1.7.3 (2026-12-17)
 - Files picker on iPhone: SwiftUI fileImporter replaced by UIKit UIDocumentPickerViewController (Support/FilePicker.swift, `.filePicker` modifier; macOS keeps fileImporter). Root cause: the SwiftUI importer lost selection when the screen re-rendered.
 - Verified by real UI test (UITests/FilesPickerTests.swift, target LaqtaUITests, runs inside ci/shots.sh): drives the picker via XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service") — Browse → On My iPhone → لقطة → tap 2 files (checkmarks) → Open → editor shows 00:08. PASSED. Create ci/uitest-only to stop shots.sh right after the test.
+
+## 1.8.0 (2026-12-23)
+- Home: drop zone (drag & drop videos/photos anywhere on Home → new project), tools «ضغط الفيديو» + «تقسيم الفيديو حسب الحجم» (SplitView.swift / Engine/VideoSplitter.swift). Compress & split sheets also accept drops (Support/DropLoader.swift, `.dropFiles`).
+- Split: passthrough (no re-encode), cuts only at keyframes (keyframe list via AVAssetReader, nil output settings; sample cursors are macOS-only), size planned from cumulative video bytes + audio overhead, re-export one keyframe shorter if over. Presets 25/40/50/100/200/500 MB + custom; MB = 1,000,000 with 2% margin. Output: Photos (toggle) or Files → On My iPhone → لقطة → مقاطع مقسمة; Mac: folder «<name>-مقسم» beside original.
+- Verified on simulator: 20 s 5.4 MB test (ci/split-test.mp4, 1 s keyframes) at 1 MB → 7 parts, all < 980,000 bytes, contiguous. A video with one keyframe can't be split below its GOP size → clear message.
+- CI lesson: `xcodebuild test` reinstalls the app → new data container; shots.sh re-reads DATA after the UI test.
