@@ -1,0 +1,55 @@
+# فحص الواجهة: python3 tests/ui.py  → لقطات في /tmp/shots
+import json,os,sys,datetime as dt
+from playwright.sync_api import sync_playwright
+W=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','www')); O='/tmp/shots'; os.makedirs(O,exist_ok=True)
+sys.path.insert(0,os.path.join(W,'..','ci')); from demo import SEED
+errs=[]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(args=['--no-sandbox'])
+    def page(w=390,h=844,seed=SEED,**k):
+        c=b.new_context(viewport=dict(width=w,height=h),device_scale_factor=1.5,**k); p=c.new_page()
+        p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+        p.goto('file://'+W+'/index.html')
+        if seed: p.evaluate('s=>localStorage.setItem("liwalay.data",s)',json.dumps(seed)); p.reload()
+        p.wait_for_timeout(900); return p
+    def shot(p,n,full=True): p.wait_for_timeout(250); p.screenshot(path=f'{O}/{n}.png',full_page=full)
+    def over(p,n):
+        x=p.evaluate("()=>[document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('#view *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&!e.closest('.chips.x')&&!e.closest('svg')&&(r.left<-1||r.right>innerWidth+1)&&!e.classList.contains('top')}).slice(0,3).map(e=>e.className+':'+e.textContent.slice(0,30))]")
+        if x[0]>0 or x[1]: errs.append(f'overflow {n} {x}')
+    p=page(seed=None); shot(p,'00-empty')
+    # المسار الفعلي: كتابة سريعة ← مراجعة ← حفظ
+    p.fill('[name=q]','سلفت محمد 500 على 3 دفعات من يوم 25'); p.click('.quick .btn'); p.wait_for_timeout(400); shot(p,'01-form',False)
+    assert p.input_value('#amount')=='500' and p.input_value('#person')=='محمد'
+    assert p.locator('[data-ra]').count()==3
+    p.fill('[data-ra="0"]','200'); p.click('#save'); assert p.locator('.err').count()==1,'mismatch must fail'
+    p.fill('[data-ra="1"]','150'); p.fill('[data-ra="2"]','150'); p.fill('#note','ملاحظة تجربة'); p.click('#save'); p.wait_for_timeout(300)
+    s=json.loads(p.evaluate('localStorage.getItem("liwalay.data")')); assert [r['amount'] for r in s['debts'][0]['sched']]==[20000,15000,15000],s
+    p.click('.check >> nth=0'); s=json.loads(p.evaluate('localStorage.getItem("liwalay.data")')); assert s['debts'][0]['pays'][0]['amount']==20000
+    p.click('#toast button'); s=json.loads(p.evaluate('localStorage.getItem("liwalay.data")')); assert not s['debts'][0]['pays'],'undo'
+    p.click('[data-a=tab][data-x=circles]'); p.click('.fab'); p.fill('#name','جمعية'); p.fill('#share','١٠٠٠'); p.fill('#count','6'); p.click('#save'); assert p.locator('.err').count()==1
+    p.click('[data-me="2"]'); shot(p,'02-circleform',False); p.click('#save'); p.wait_for_timeout(300); s=json.loads(p.evaluate('localStorage.getItem("liwalay.data")')); assert s['circles'][0]['share']==100000 and s['circles'][0]['turns'][2]['me']
+    p=page()
+    for n,js in [('10-home',"A.tab('home')"),('11-in',"A.tab('in')"),('12-out',"A.tab('out')"),('13-debt',"A.tab('in');A.debt('a')"),('14-circles',"A.tab('circles')"),('15-circle',"A.circle('j')"),('16-member',"A.tab('circles');A.circle('k')"),('17-people',"A.tab('more');A.go('people')"),('18-person',"A.person(Core.nameKey('محمد سالم'))"),('19-payoff',"A.tab('more');S.settings.monthly=500000;A.go('payoff')"),('20-settings',"A.tab('more');A.go('settings')"),('21-more',"A.tab('more')"),('22-reports',"A.go('reports')")]:
+        p.evaluate(js); over(p,n); shot(p,n)
+    p.evaluate("A.tab('in');A.remindWA('a')"); shot(p,'23-wa',False); p.evaluate('closeSheet()'); p.evaluate("A.pay('b')"); shot(p,'24-pay',False); p.evaluate('closeSheet()'); p.evaluate("A.editDebt('b')"); shot(p,'25-edit',False); p.evaluate('closeSheet()')
+    # مقاصة
+    p.evaluate("A.person(Core.nameKey('محمد سالم'));A.offset(Core.nameKey('محمد سالم'))"); p.click('#yes'); assert p.evaluate("Core.people(S,now()).find(x=>x.key===Core.nameKey('محمد سالم')).out")==0
+    # تعديل بلا تغيير لا يفسد البيانات
+    p=page(); a=p.evaluate("JSON.stringify(S.debts)")
+    for i in 'abcefg': p.evaluate(f"A.editDebt('{i}')"); p.click('#save'); p.wait_for_timeout(80)
+    b2=p.evaluate("JSON.stringify(S.debts)"); assert a==b2,(a,b2)
+    for i in 'jk': p.evaluate(f"A.editCircle('{i}')"); p.click('#save'); p.wait_for_timeout(80)
+    assert p.evaluate("Core.circleCalc(S.circles[0],now()).rounds[0].missing.length")==0
+    # نسخة احتياطية ذهاباً وإياباً + ملف خبيث
+    assert p.evaluate("JSON.stringify(readRaw(JSON.stringify(S)))===JSON.stringify(S)")
+    p.evaluate("S=readRaw(JSON.stringify({debts:[{amount:100,person:'<img src=x onerror=window.hacked=1>',note:'<script>'}],circles:[]}));render();A.tab('out')"); p.wait_for_timeout(200); assert not p.evaluate('window.hacked')
+    e=json.loads(json.dumps(SEED)); e['settings']=dict(lang='en',theme='dark'); p=page(320,640,e)
+    for n,js in [('30-en-home',"A.tab('home')"),('31-en-out',"A.tab('out')"),('32-en-circle',"A.tab('circles');A.circle('j')"),('33-en-set',"A.tab('more');A.go('settings')"),('34-en-debt',"A.tab('in');A.debt('a')")]: p.evaluate(js); over(p,n); shot(p,n)
+    p.evaluate("A.newDebt('out')"); shot(p,'35-en-form',False)
+    p=page(1280,820); shot(p,'40-desk',False); p.evaluate("A.tab('circles');A.circle('j')"); shot(p,'41-desk',False)
+    for k,i in [('all',''),('circle','j'),('person','محمد سالم'),('debt','a')]:
+        p.evaluate(f"window.print=()=>{{}};makePDF('{k}','{i}',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/{k}.pdf',prefer_css_page_size=True,print_background=True)
+    if '--icon' in sys.argv:
+        q=b.new_page(viewport=dict(width=1024,height=1024)); q.goto('file:///tmp/icon.html'); q.screenshot(path='/tmp/icon.png')
+    b.close()
+print('أخطاء:',errs)

@@ -1,0 +1,41 @@
+const C = require('../www/core.js'), a = require('assert'), N = '2026-12-23';
+const debt = o => ({ id: 'a', dir: 'out', kind: 'debt', person: 'محمد', amount: 100000, plan: { type: 'inst', first: '2026-12-01', every: 'm' }, sched: [], pays: [], ...o });
+a.equal(C.fmt(123456789), '1,234,567.89'); a.equal(C.fmt(100000), '1,000'); a.equal(C.toFils('١٬٢٥٠٫٥'), 125050); a.equal(C.toFils('1,250.75'), 125075);
+a.equal(C.addMonths('2026-12-31', 2), '2027-02-28'); a.equal(C.addMonths('2027-12-31', 2), '2028-02-29');
+for (const [t, n] of [[100000, 3], [100001, 7], [50, 4], [999999, 12]]) { const s = C.makeSched(t, n, '2027-01-31', 'm'); a.equal(C.sum(s, r => r.amount), t); a.equal(s.length, n); a(s.every(r => r.amount > 0)); }
+a.deepEqual(C.makeSched(100000, 3, '2027-01-31', 'm').map(r => r.due), ['2027-01-31', '2027-02-28', '2027-03-31']);
+let d = debt({ sched: C.makeSched(100000, 4, '2026-11-01', 'm'), pays: [{ amount: 30000 }] }), c = C.calc(d, N);
+a.deepEqual(c.rows.map(r => r.status), ['done', 'late', 'ok', 'ok']); a.equal(c.late, 20000); a.equal(c.left, 70000); a.equal(c.next.i, 1);
+d.pays.push({ amount: 70000 }); a.equal(C.calc(d, N).status, 'done');
+// متكرر
+d = C.normRepeat(debt({ amount: 5000, plan: { type: 'repeat', first: '2026-11-05', every: 'm' } }), N);
+a.deepEqual(d.sched.map(r => r.due), ['2026-11-05', '2026-12-05', '2027-01-05']);
+d.pays = [{ amount: 15000 }]; C.normRepeat(d, N); a.equal(d.sched.length, 4); d.pays = [{ amount: 10000 }]; C.normRepeat(d, N); a.equal(d.sched.length, 3); a.equal(C.calc(d, N).late, 0);
+C.stopRepeat(d, N); C.normRepeat(d, N); a.equal(d.sched.length, 2); a.equal(C.calc(d, N).status, 'done');
+// جمعية: 10 أعضاء × 1000، دوري الثالث
+const turns = Array.from({ length: 10 }, (_, i) => ({ id: 't' + i, name: 'م' + i, me: i === 2 }));
+let j = { id: 'j', name: 'العائلة', share: 100000, start: '2026-10-01', every: 'm', role: 'member', exempt: false, turns, pays: { '0:t2': N, '1:t2': N, '2:t2': N }, got: {} };
+let q = C.circleCalc(j, N); a.equal(q.payout, 1000000); a.equal(q.position, 300000); a.equal(q.focus.i, 2); a.equal(q.end, '2027-07-01');
+j.got[2] = N; q = C.circleCalc(j, N); a.equal(q.position, -700000); a.equal(q.left, 700000); a.equal(q.focus.i, 3);
+j.exempt = true; a.equal(C.circleCalc(j, N).payout, 900000); a.equal(C.circleCalc(j, N).myTotal, 900000); j.exempt = false;
+const st = { debts: [debt({ sched: C.makeSched(100000, 2, '2026-12-01', 'm') }), debt({ id: 'b', dir: 'in', person: 'محمّد', plan: { type: 'once' }, sched: [{ due: '2027-01-10', amount: 40000 }], amount: 40000 })], circles: [j] };
+a.deepEqual(C.totals(st, N), { in: 40000, out: 100000, inLate: 0, outLate: 50000, circle: -700000 });
+a.equal(C.people(st, N).length, 1); a.equal(C.people(st, N)[0].net, -60000);
+const f = C.cashflow(st, N, 3); a.deepEqual(f.map(x => [x.in, x.out]), [[0, 50000], [40000, 150000], [0, 100000]]);
+const p = C.payoff([{ id: 1, left: 50000 }, { id: 2, left: 20000 }], 30000); a.equal(p.months, 3); a.deepEqual(p.order.map(x => [x.id, x.month]), [[2, 1], [1, 3]]);
+// الكتابة السريعة
+const Q = (t, e) => { const r = C.parseQuick(t, N); for (const k in e) a.deepEqual(r[k], e[k], t + ' → ' + k + ': ' + JSON.stringify(r)); };
+Q('سلفت محمد 500 على 3 دفعات من يوم 25', { dir: 'in', amount: 50000, person: 'محمد', n: 3, due: '2026-12-25' });
+Q('تسلفت من خالد الف درهم ارجعها الشهر الجاي', { dir: 'out', amount: 100000, person: 'خالد', due: '2027-01-23' });
+Q('أطلب سالم ١٬٢٠٠ بعد أسبوع', { dir: 'in', amount: 120000, person: 'سالم', due: '2026-12-30' });
+Q('عليّ لأحمد 3000 على دفعتين', { dir: 'out', amount: 300000, n: 2, person: 'أحمد' });
+Q('أحمد عليه 250 يوم 5', { dir: 'in', amount: 25000, person: 'أحمد', due: '2027-01-05' });
+Q('إيجار المكتب 2500 كل شهر', { amount: 250000, repeat: true, person: 'إيجار المكتب' });
+Q('Sara owes me 300 next month', { dir: 'in', amount: 30000, person: 'Sara', due: '2027-01-23' });
+Q('I owe Omar 900 in 3 payments', { dir: 'out', amount: 90000, person: 'Omar', n: 3 });
+Q('محمد يطلبني 5 آلاف 15/2', { dir: 'out', amount: 500000, person: 'محمد', due: '2027-02-15' });
+// استيراد ملوّث
+const cl = C.clean({ debts: [null, { amount: 'x' }, { amount: 500, id: '"><img>', person: 5 }], circles: [{ share: 1, turns: [{ id: 'z' }], pays: { '0:zz': N, '0:z': 'bad' } }] });
+a.equal(cl.debts.length, 1); a(/^[\w-]+$/.test(cl.debts[0].id)); a.deepEqual(cl.circles[0].pays, {}); a.equal(C.clean({}), null);
+a(C.csv([['=1+1', -5]]).includes("'=1+1"));
+console.log('كل الاختبارات نجحت');

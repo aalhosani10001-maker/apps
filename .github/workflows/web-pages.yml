@@ -1,0 +1,20 @@
+name: web-pages
+# ينشر نسخة الويب من «لي وعليّ» إلى فرع gh-pages (تفتح من أي جهاز)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["liwalay-apple/www/**", ".github/workflows/web-pages.yml"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node liwalay-apple/tests/core.test.js
+      - run: |
+          mkdir -p /tmp/site/liwalay && cp -R liwalay-apple/www/. /tmp/site/liwalay/ && touch /tmp/site/.nojekyll
+          echo '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=liwalay/"><a href="liwalay/">لي وعليّ</a>' > /tmp/site/index.html
+          cd /tmp/site && git init -q && git checkout -q -b gh-pages && git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "site ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:gh-pages

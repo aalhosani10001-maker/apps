@@ -1,0 +1,138 @@
+import ContactsUI
+import LocalAuthentication
+import UIKit
+import UserNotifications
+import WebKit
+
+/// يعرض الواجهة المحفوظة داخل التطبيق ويربطها بخدمات الآيفون. لا يتصل بالإنترنت.
+final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, CNContactPickerDelegate {
+    private var web: WKWebView!
+    private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
+    private var crashes = 0
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.055, green: 0.204, blue: 0.251, alpha: 1)
+        let c = WKWebViewConfiguration()
+        c.userContentController.add(Weak(self), name: "app")
+        web = WKWebView(frame: view.bounds, configuration: c)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.navigationDelegate = self
+        web.isOpaque = false
+        web.backgroundColor = view.backgroundColor
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.allowsLinkPreview = false
+        view.addSubview(web)
+        start()
+    }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
+    private func start() {
+        let u = web.configuration.userContentController
+        u.removeAllUserScripts()
+        var js = "window.__DIAG__=\(quote("iOS \(UIDevice.current.systemVersion) restarts \(crashes)"));"
+        if let t = Store.shared.load() { js += "window.__BOOT__=\(quote(t));" }
+        u.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        web.loadFileURL(www.appendingPathComponent("index.html"), allowingReadAccessTo: www)
+    }
+
+    private func quote(_ s: String) -> String {
+        let d = (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8)
+        return String(String(decoding: d, as: UTF8.self).dropFirst().dropLast())
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }
+    private func reply(_ cmd: String, _ d: [String: Any]) {
+        guard let j = try? JSONSerialization.data(withJSONObject: d) else { return }
+        DispatchQueue.main.async { self.web.evaluateJavaScript("fromApp('\(cmd)',\(String(decoding: j, as: UTF8.self)))") }
+    }
+    private func fail(_ e: Error) { reply("error", ["text": "\(e)"]) }
+
+    // MARK: أوامر الواجهة
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, let b = m.body as? [String: Any], let cmd = b["cmd"] as? String else { return }
+        switch cmd {
+        case "save": do { try Store.shared.save(b["json"] as? String ?? "") } catch { fail(error) }
+        case "keepDamaged": Store.shared.keepDamaged()
+        case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case "copy": UIPasteboard.general.string = b["text"] as? String
+        case "theme":
+            let t = b["theme"] as? String
+            view.window?.overrideUserInterfaceStyle = t == "dark" ? .dark : t == "light" ? .light : .unspecified
+        case "open": if let s = b["url"] as? String, let l = URL(string: s), l.scheme == "https" { UIApplication.shared.open(l) }
+        case "pdf":
+            do { share(try PDFMaker.make(web, name: safe(b["name"] as? String ?? "report"))) } catch { fail(error) }
+        case "share":
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent(safe(b["name"] as? String ?? "file"))
+            do { try Data((b["text"] as? String ?? "").utf8).write(to: f, options: .atomic); share(f) } catch { fail(error) }
+        case "contact":
+            let p = CNContactPickerViewController(); p.delegate = self
+            p.displayedPropertyKeys = [CNContactPhoneNumbersKey]; present(p, animated: true)
+        case "auth": auth(b["reason"] as? String ?? "", b["tag"] as? String ?? "")
+        case "askNotify":
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in self.reply("notify", ["ok": ok]) }
+        case "notify": schedule(b["items"] as? [[String: Any]] ?? [])
+        default: break
+        }
+    }
+    private func safe(_ s: String) -> String { String(s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").prefix(90)) }
+
+    private func share(_ f: URL) {
+        let a = UIActivityViewController(activityItems: [f], applicationActivities: nil)
+        a.popoverPresentationController?.sourceView = view
+        a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: 90, width: 1, height: 1)
+        present(a, animated: true)
+    }
+    private func auth(_ reason: String, _ tag: String) {
+        let c = LAContext()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            var e: NSError?
+            // لا رمز على الجهاز إطلاقاً: لا نحبس المستخدم خارج بياناته
+            guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else {
+                return self.reply("auth", ["ok": tag == "unlock" && e?.code == LAError.passcodeNotSet.rawValue, "tag": tag])
+            }
+            c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in self.reply("auth", ["ok": ok, "tag": tag]) }
+        }
+    }
+    private func schedule(_ items: [[String: Any]]) {
+        let n = UNUserNotificationCenter.current()
+        n.removeAllPendingNotificationRequests()
+        for (i, x) in items.prefix(60).enumerated() {
+            guard let d = (x["date"] as? String)?.split(separator: "-").compactMap({ Int($0) }), d.count == 3 else { continue }
+            let k = UNMutableNotificationContent()
+            k.title = x["title"] as? String ?? ""; k.body = x["body"] as? String ?? ""; k.sound = .default
+            var w = DateComponents(); w.calendar = Calendar(identifier: .gregorian)
+            w.year = d[0]; w.month = d[1]; w.day = d[2]; w.hour = x["hour"] as? Int ?? 9
+            n.add(UNNotificationRequest(identifier: "due\(i)", content: k, trigger: UNCalendarNotificationTrigger(dateMatching: w, repeats: false)))
+        }
+    }
+    func contactPicker(_ p: CNContactPickerViewController, didSelect c: CNContact) {
+        reply("contact", ["name": CNContactFormatter.string(from: c, style: .fullName) ?? c.organizationName, "phone": c.phoneNumbers.first?.value.stringValue ?? ""])
+    }
+
+    // MARK: التصفح
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(a.request.url?.isFileURL == true || a.request.url?.scheme == "about" ? .allow : .cancel)
+    }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { crashes += 1; start() }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        #if DEBUG
+        // لفحص المحاكي فقط: -js "كود" و -pdf "نوع"
+        let d = UserDefaults.standard
+        if let js = d.string(forKey: "js") { w.evaluateJavaScript(js) { r, e in
+            try? "\(String(describing: r)) \(String(describing: e))".write(to: Store.shared.docs.appendingPathComponent("js.txt"), atomically: true, encoding: .utf8) } }
+        if let k = d.string(forKey: "pdf") {
+            w.evaluateJavaScript("document.getElementById('paper').innerHTML=R.build('\(k)','',true);1")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                do { let u = try PDFMaker.make(w, name: "test"); try Data(contentsOf: u).write(to: Store.shared.docs.appendingPathComponent("test.pdf")); self.share(u) }
+                catch { try? "\(error)".write(to: Store.shared.docs.appendingPathComponent("pdf-error.txt"), atomically: true, encoding: .utf8) }
+            }
+        }
+        #endif
+    }
+}
+
+private final class Weak: NSObject, WKScriptMessageHandler {
+    weak var t: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { self.t = t }
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { t?.userContentController(u, didReceive: m) }
+}
