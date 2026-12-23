@@ -9,9 +9,19 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     private var web: WKWebView!
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
     private var crashes = 0
+    private var trace: [String] = []
+    private let t0 = Date()
+    /// خط زمني للفتح: يظهر في سجل التشخيص، ويُكتب ملفاً في نسخة الفحص
+    private func mark(_ s: String) {
+        trace.append(String(format: "%.2f ", Date().timeIntervalSince(t0)) + s)
+        #if DEBUG
+        try? trace.joined(separator: "\n").write(to: Store.shared.docs.appendingPathComponent("trace.txt"), atomically: true, encoding: .utf8)
+        #endif
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        mark("start")
         view.backgroundColor = UIColor(red: 0.055, green: 0.204, blue: 0.251, alpha: 1)
         let c = WKWebViewConfiguration()
         c.userContentController.add(Weak(self), name: "app")
@@ -34,6 +44,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         if let t = Store.shared.load() { js += "window.__BOOT__=\(quote(t));" }
         u.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.loadFileURL(www.appendingPathComponent("index.html"), allowingReadAccessTo: www)
+        mark("load")
     }
 
     private func quote(_ s: String) -> String {
@@ -113,8 +124,14 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         decisionHandler(a.request.url?.isFileURL == true || a.request.url?.scheme == "about" ? .allow : .cancel)
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { crashes += 1; start() }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { crashes += 1; mark("terminated"); start() }
+    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { mark("provisional") }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { mark("commit") }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { mark("fail \(e)") }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { mark("fail0 \(e)") }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        mark("finish")
+        w.evaluateJavaScript("window.__DIAG__+=\(quote("\n" + trace.joined(separator: "\n")));1")
         #if DEBUG
         // لفحص المحاكي فقط: -js "كود" و -pdf "نوع"
         let d = UserDefaults.standard

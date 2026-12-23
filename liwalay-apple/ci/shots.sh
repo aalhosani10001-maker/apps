@@ -12,7 +12,15 @@ print(c[-1] if c else '')")
 [ -n "$UDID" ] || { echo "لا يوجد محاكي"; exit 1; }
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/LiWalay.app
-shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; sleep 28; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1; }
+D() { echo "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"; }
+# ينتظر اكتمال الفتح فعلياً (حتى 120 ثانية) ويسجل الزمن
+shot() {
+  local n=$1; shift; local d; d="$(D)"; rm -f "$d/trace.txt"
+  xcrun simctl launch "$UDID" $BID "$@" > /dev/null; local s=$SECONDS
+  while [ $((SECONDS - s)) -lt 120 ] && ! grep -q finish "$d/trace.txt" 2>/dev/null; do sleep 1; done
+  echo "== $n ($((SECONDS - s))s) load $(sysctl -n vm.loadavg)" >> "$SHOTS/trace.txt"; cat "$d/trace.txt" >> "$SHOTS/trace.txt"; echo >> "$SHOTS/trace.txt"
+  sleep 5; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1
+}
 sleep 45; shot 0-empty
 DOCS="$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"
 python3 ci/demo.py > "$DOCS/liwalay.json"
@@ -22,6 +30,7 @@ shot 3-form -js "A.editDebt('a')"
 shot 4-pdf -pdf all
 # حفظ عبر الجسر ثم إعادة تشغيل: يجب أن تبقى الدفعة
 shot 5-pay -js "A.tab('in');A.debt('a');A.settle('debt|a|0');JSON.stringify(S.debts[0].pays)"
+for k in 1 2 3 4 5 6; do shot 7-cold; done
 shot 6-relaunch -js "A.tab('in');A.debt('a')"
 cp "$DOCS"/js.txt "$DOCS"/test.pdf "$DOCS"/pdf-error.txt "$SHOTS/" 2>/dev/null
 ls -R "$DOCS" > "$SHOTS/docs.txt"; python3 -c "import json,sys;print('محفوظ:',json.load(open(sys.argv[1]))['debts'][0]['pays'])" "$DOCS/liwalay.json" >> "$SHOTS/docs.txt"
