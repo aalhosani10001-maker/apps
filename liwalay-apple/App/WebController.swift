@@ -10,12 +10,18 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     private var web: WKWebView!
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
     private var crashes = 0
+    private var finished = false
+    private var picker: UIDocumentPickerViewController?
     private var trace: [String] = []
     private let t0 = Date()
     /// خط زمني للفتح: يظهر في سجل التشخيص، ويُكتب ملفاً في نسخة الفحص
     private func mark(_ s: String) {
-        trace.append(String(format: "%.2f ", Date().timeIntervalSince(t0)) + s)
+        let line = String(format: "%.2f ", Date().timeIntervalSince(t0)) + s
+        trace.append(line); if trace.count > 80 { trace.removeFirst() }
+        if finished { reply("log", ["text": line]) }
         #if DEBUG
+        let all = Store.shared.docs.appendingPathComponent("trace-all.txt")
+        try? (((try? String(contentsOf: all, encoding: .utf8)) ?? "") + line + "\n").write(to: all, atomically: true, encoding: .utf8)
         try? trace.joined(separator: "\n").write(to: Store.shared.docs.appendingPathComponent("trace.txt"), atomically: true, encoding: .utf8)
         #endif
     }
@@ -34,7 +40,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         view.addSubview(web)
-        Store.shared.onFolder = { [weak self] d in self?.reply("folder", d) }
+        Store.shared.onFolder = { [weak self] d in self?.mark("folder \(d)"); self?.reply("folder", d) }
         start()
     }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -70,8 +76,14 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             do { try Store.shared.save(j) } catch { fail(error) }
             if b["data"] as? Bool == true { Store.shared.mirror(j) } // لا نكتب سجلاً فارغاً فوق النسخة الخارجية
         case "pickFolder":
-            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; present(p, animated: true)
-        case "folderUse": Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; picker = p
+            mark("picker open"); present(p, animated: true)
+        case "folderUse": 
+            mark("use"); let j = b["json"] as? String ?? "", has = b["data"] as? Bool == true
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { return Store.shared.useFolderOld(j, hasData: has) }
+            #endif
+            Store.shared.useFolder(j, hasData: has)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -125,9 +137,15 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             n.add(UNNotificationRequest(identifier: "due\(i)", content: k, trigger: UNCalendarNotificationTrigger(dateMatching: w, repeats: false)))
         }
     }
-    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { if let u = urls.first { picked(u) } }
+    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls.map { $0.lastPathComponent })"); picker = nil; if let u = urls.first { picked(u) } }
+    func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled"); picker = nil }
     private func picked(_ u: URL) {
-        Store.shared.inspect(u) { r in
+        var go = Store.shared.inspect
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { go = Store.shared.inspectOld }
+        #endif
+        go(u) { r in
+            self.mark("inspected \(r.keys.sorted()) \(r["failed"] ?? "")")
             self.reply("folderPicked", r)
         }
     }
@@ -146,11 +164,12 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { mark("fail0 \(e)") }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         mark("finish")
+        finished = true
         w.evaluateJavaScript("window.__DIAG__+=\(quote("\n" + trace.joined(separator: "\n")));1")
         #if DEBUG
         // لفحص المحاكي فقط: -js "كود" و -pdf "نوع"
         let d = UserDefaults.standard
-        if let js = d.string(forKey: "js") { w.evaluateJavaScript(js) { r, e in
+        if let js = d.string(forKey: "js") ?? ProcessInfo.processInfo.environment["LIW_JS"] { w.evaluateJavaScript(js) { r, e in
             try? "\(String(describing: r)) \(String(describing: e))".write(to: Store.shared.docs.appendingPathComponent("js.txt"), atomically: true, encoding: .utf8) } }
         if let f = d.string(forKey: "folder-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.picked(URL(fileURLWithPath: f)) } }
         if let k = d.string(forKey: "pdf") {

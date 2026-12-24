@@ -95,24 +95,26 @@ window.fromApp = (cmd, d) => {
   if (cmd === 'auth') { if (d.tag === 'enable') { S.settings.lock = !!d.ok; save(); render(); if (!d.ok) toast(L('لم يُفعّل القفل. تأكد أن للجهاز رمز دخول.', 'Lock not enabled. Check the device has a passcode.')); } else if (d.ok) { const k = document.getElementById('lock'); k.hidden = true; k.innerHTML = ''; } }
   else if (cmd === 'notify') { S.settings.remind = !!d.ok; save(); render(); toast(d.ok ? L('التذكيرات مفعّلة', 'Reminders are on') : L('اسمح بالإشعارات من إعدادات الآيفون أولاً', 'Allow notifications in iPhone Settings first')); }
   else if (cmd === 'contact' && contactCb) { contactCb(d.name || '', d.phone || ''); contactCb = null; }
-  else if (cmd === 'folder') { FOLDER = d.name ? d : null; if (d.error) log('folder: ' + d.error); if (!sheetStack.length && ['more', 'home'].includes(cur_().v)) { const y = scrollY; render(); scrollTo(0, y); } }
+  else if (cmd === 'folder') { FOLDER = d.name ? d : null; if (d.error) log('folder: ' + d.error); if (d.confirm) toast(d.error ? L('لم ينجح الحفظ في هذا المجلد. جرّب مجلداً آخر.', 'Saving to that folder failed. Try another.') : L('تم. كل تعديل يُحفظ في ', 'Done. Every change is saved in ') + d.name); if (!sheetStack.length && ['more', 'home'].includes(cur_().v)) { const y = scrollY; render(); scrollTo(0, y); } }
+  else if (cmd === 'log') log(d.text);
   else if (cmd === 'folderPicked') folderPicked(d);
   else if (cmd === 'error') { log('app: ' + d.text); toast(L('تعذّر إكمال العملية', 'Couldn’t complete that')); }
 };
 /* اختيار مجلد الحفظ: لا يُكتب فيه شيء قبل أن نعرف ما بداخله، حتى لا يمحو تطبيق جديد فارغ نسخة قديمة */
 function folderPicked(d) {
   if (d.own) return toast(L('هذا مجلد التطبيق نفسه ويُحذف معه. اختر مجلداً آخر، مثل آي كلاود.', 'That’s the app’s own folder and is deleted with it. Choose another, such as iCloud Drive.'));
+  if (d.failed) { log('folder: ' + d.failed); return ask(L('لم يسمح النظام بهذا المجلد', 'That folder can’t be used'), L('أنشئ مجلداً جديداً داخل آي كلاود، افتحه، ثم اضغط زر الفتح. لا تختر الصفحة الرئيسية نفسها.', 'Create a new folder inside iCloud Drive, go into it, then tap Open. Don’t pick the top level itself.'), L('اختر مجلداً آخر', 'Choose another'), () => native('pickFolder'), ''); }
   if (d.unreadable) return toast(L('النسخة موجودة لكنها لم تنزل من السحابة بعد. تأكد من الإنترنت واختر المجلد مرة ثانية.', 'The backup is there but hasn’t downloaded yet. Check your connection and choose the folder again.'));
   const use = () => native('folderUse', { json: JSON.stringify(S), data: hasData(S) });
-  if (!d.json) { use(); return toast(L('تم. كل تعديل يُحفظ في هذا المجلد', 'Done. Every change is saved there')); }
+  if (!d.json) return use();
   let c = null; try { c = readRaw(d.json); } catch (e) { log('folder read: ' + e); }
   if (!c) return ask(L('الملف الموجود لا يُقرأ', 'The file there can’t be read'), L('في المجلد نسخة تالفة. نحتفظ بها جانباً ونحفظ بياناتك الحالية؟', 'The folder has a damaged backup. Keep it aside and save your current data?'), L('احفظ الحالية', 'Save current'), use, '');
   const info = L(`${cnt(c.debts.length, 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}`, `${c.debts.length} records and ${c.circles.length} circles`), at = d.at ? L('، آخر حفظ ', ', last saved ') + num(esc(d.at)) : '';
   const back = () => { loadFailed = false; nav.length = 0; nav.push({ v: 'home' }); change(() => { S = c; }, L('رجع كل شيء مثل ما كان', 'Everything is back')); use(); if (S.settings.remind) native('askNotify'); };
   if (!hasData(S)) return ask(L('وجدنا بياناتك', 'Found your data'), info + at + '.', L('استرجع الكل', 'Restore all'), back, 'in');
-  const same = JSON.stringify([c.debts, c.circles]) === JSON.stringify([S.debts, S.circles]); if (same) { use(); return toast(L('تم. كل تعديل يُحفظ في هذا المجلد', 'Done. Every change is saved there')); }
+  const same = JSON.stringify([c.debts, c.circles]) === JSON.stringify([S.debts, S.circles]); if (same) return use();
   const h = openSheet(L('في المجلد نسخة سابقة', 'There’s an earlier backup'), `<p>${info}${at}.</p><p class="mute sm" style="margin-top:8px">${L('أي خيار تختاره، تبقى النسخة القديمة محفوظة جانباً في المجلد.', 'Either way, the old copy is kept aside in the folder.')}</p>`, `<button type="button" class="btn q" id="keep">${L('احفظ بياناتي الحالية', 'Save my current data')}</button><button type="button" class="btn in" id="yes">${L('استرجع النسخة', 'Restore backup')}</button>`);
-  h.querySelector('#keep').onclick = () => { closeSheet(); use(); toast(L('حُفظت بياناتك الحالية', 'Your current data is saved')); }; h.querySelector('#yes').onclick = () => { closeSheet(); back(); };
+  h.querySelector('#keep').onclick = () => { closeSheet(); use(); }; h.querySelector('#yes').onclick = () => { closeSheet(); back(); };
 }
 let hidAt = 0, day = now();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { hidAt = Date.now(); return; } if (hidAt && Date.now() - hidAt > 60000) showLock(); if (now() !== day) { day = now(); refreshRepeats(); if (!sheetStack.length) render(); } });
