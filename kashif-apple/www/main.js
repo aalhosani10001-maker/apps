@@ -19,14 +19,16 @@ const A = window.A = {
   demo() { A.close(); A.tab('home'); connect({ demo: 1, name: 'سيارة تجريبية' }); },
   async off() { await Live.free(); const e = C.elm; if (e && C.st === 'on') await e.close(); drop(''); },
   async scan(level, part) {
+    if (C.busy && C.busy !== 'live') return toast('فيه فحص شغال.'); const deep = level === 'deep' || level === 'max';
+    if (S.guide !== false) { if (!await Guide.before(level, part)) return; }
     if (!await need()) return; if (C.busy) return; const c = C.demo ? { id: 'demo', make: 'Toyota', model: 'Land-Cruiser', year: 2019, name: 'سيارة تجريبية' } : curCar() || {};
-    if (level === 'deep' || level === 'max') { const q = await ask(LVN[level], 'وقّف السيارة في مكان آمن، والقير على وقوف. الأفضل والمحرك مطفي والسويتش مفتوح. ممكن تولع لمبات في الطبلون وقت الفحص، وتروح بعده. إذا القطعة سببت مشكلة تشغيل قبل، لا تكمل بها.', 'ابدأ الفحص'); if (!q) return; }
+    if (deep && S.scans.some(r => r.car.id === c.id && r.after === 'bad') || (deep && S.guide === false)) { const bad = S.scans.some(r => r.car.id === c.id && r.after === 'bad'), q = await ask(LVN[level], (bad ? 'سجلت قبل أن هذه السيارة صار فيها مشكلة بعد فحص. ما ننصح بفحص عميق لها بنفس القطعة. ' : 'وقّف السيارة في مكان آمن، والقير على وقوف، والمحرك مطفي والسويتش مفتوح. ') + 'ممكن تولع لمبات في الطبلون وقت الفحص، وتروح بعده.', 'ابدأ الفحص', bad); if (!q) return; }
     C.busy = 'scan'; const e = C.elm; e.stop = false; native('awake', { on: true }); const t0 = Date.now(); let P = { p: 0, text: '' };
-    const p = document.createElement('div'); p.className = 'prog'; p.innerHTML = `<h1>${esc(scanName({ level, part }))}</h1><p>${esc(carName(c))}</p><div class="pc">0%</div><div class="tr"><i style="width:0"></i></div><h2 id="pt"></h2><p id="ps"></p><p style="margin-top:18px">خل التطبيق مفتوحاً، ولا تفصل القطعة.</p><button class="btn">إيقاف</button>`; document.body.append(p); p.querySelector('.btn').onclick = () => { e.stop = true; p.querySelector('.btn').disabled = true; };
+    const p = document.createElement('div'); p.className = 'prog'; p.innerHTML = `<h1>${esc(scanName({ level, part }))}</h1><p>${esc(carName(c))}</p><div class="pc">0%</div><div class="tr"><i style="width:0"></i></div><h2 id="pt"></h2><p id="ps"></p><p style="margin-top:18px">خل التطبيق مفتوحاً. لا تفصل القطعة، ولا تطفي السويتش، ولا تحرك السيارة.${deep ? ' إذا ولعت لمبات في الطبلون لا تخاف، تروح بعد الفحص.' : ''}</p><button class="btn">إيقاف</button>`; document.body.append(p); p.querySelector('.btn').onclick = () => { e.stop = true; p.querySelector('.btn').disabled = true; };
     let sc; const show = () => { p.querySelector('.pc').textContent = Math.floor(P.p * 100) + '%'; p.querySelector('.tr i').style.width = P.p * 100 + '%'; $('#pt').textContent = P.text; const s = Math.round((Date.now() - t0) / 1000), r = sc && sc.r; $('#ps').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${r ? `، أعطال: ${new Set(r.dtc.map(x => x.c)).size}${r.ecus.length ? `، كمبيوترات: ${r.ecus.length}` : ''}` : ''}`; }, tm = setInterval(show, 500);
     try {
       const sig = level === 'basic' || level === 'full' ? null : await loadSig(c.make); sc = new Scan(e, c, sig, s => { P = s; show(); }); const r = await sc.run(level, part); if (C.demo) r.demo = true; analyze(r); S.scans.unshift(r); save(); Cloud.queue(r); try { await e.functional(true); } catch (x) { log('after: ' + x.message); }
-      A.end(p, tm); stack = [['scan', r.id]]; tab = 'home'; draw(); scrollTo(0, 0);
+      A.end(p, tm); stack = [['scan', r.id]]; tab = 'home'; draw(); scrollTo(0, 0); if (S.guide !== false) Guide.done(r);
     } catch (x) {
       A.end(p, tm); log('scan: ' + (x.stack || x)); e.stop = false; if (x.stopped) { toast('توقف الفحص.'); try { await e.functional(true); } catch (y) { log('stop: ' + y.message); } } else if (x.message === 'timeout' || x.message === 'disconnected') drop(ERRS[x.message]); else toast(ERRS[x.message] || 'تعطل الفحص. انسخ سجل التشخيص وأرسله لي.'); draw();
     }
@@ -56,6 +58,7 @@ const A = window.A = {
   async del(id) { if (await ask('حذف الفحص', 'ينحذف نهائياً.', 'احذف', true)) { S.scans = S.scans.filter(x => x.id !== id); save(); A.back(); } },
   backup() { giveFile(`نسخة كاشف ${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S), 'application/json'); }, import() { if (NATIVE) native('importFile'); else toast('الاستيراد يشتغل في تطبيق الآيفون.'); },
   imported(t) { let o; try { o = JSON.parse(t); } catch (e) { return toast('الملف غير صالح.'); } if (!o || !Array.isArray(o.scans)) return toast('هذا مو ملف نسخة من كاشف.'); const n = cleanState(o), a = new Set(S.scans.map(x => x.id)), b = new Set(S.cars.map(x => x.id)); S.scans = [...S.scans, ...n.scans.filter(x => !a.has(x.id))].sort((x, y) => x.at < y.at ? 1 : -1); S.cars.push(...n.cars.filter(x => !b.has(x.id))); if (!S.car && S.cars[0]) S.car = S.cars[0].id; save(); draw(); toast('انضافت النسخة.'); },
+  guide(v) { S.guide = v; save(); draw(); },
   theme(t) { S.theme = t; save(); applyTheme(); draw(); Cloud.start(); }, copyLog() { const t = diagText(); if (NATIVE) native('copy', { text: t }); else if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); toast('السجل صار في الحافظة، الصقه في المحادثة.'); }
 };
 const mq = matchMedia('(prefers-color-scheme:dark)'); function applyTheme() { document.documentElement.dataset.theme = S.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : S.theme; native('theme', { theme: S.theme }); } mq.addEventListener('change', applyTheme);

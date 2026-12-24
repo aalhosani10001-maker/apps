@@ -8,7 +8,7 @@ const Cloud = {
   /** نخفي آخر 6 خانات من رقم الهيكل، ونحذف رده الخام */
   clean(r) { const h = v => v ? v.slice(0, 11) + '******' : '', c = JSON.parse(JSON.stringify(r)); c.vin = h(c.vin); if (c.vi) c.vi.vin = h(c.vi.vin); if (c.car) c.car.vin = h(c.car.vin); if (c.raw) c.raw = c.raw.split('\n').map(l => /^(0902|22F190|1A90)/.test(l) ? l.slice(0, 6) + ' → [hidden]' : l).join('\n').slice(-60000); delete c.sent; delete c.reply; return c; },
   path(r) { const c = r.car; return `scans/${r.at.slice(0, 16).replace('T', '_').replace(':', '')}_${[c.make, c.model].filter(Boolean).join('-').replace(/[^\w-]/g, '') || 'car'}_${r.id}.json`; },
-  sum(r) { return `# آخر فحص\n\n- id: ${r.id}\n- الملف: ${Cloud.path(r)}\n- السيارة: ${[r.car.make, r.car.model, r.car.year, r.car.eng].filter(Boolean).join(' ')}\n- الوقت: ${r.at}\n- النوع: ${scanName(r)}\n- القطعة: ${r.stn || r.adapter}\n${r.ask ? `\n## سؤال المستخدم\n${r.ask}\n` : ''}\n${R.text(r)}`; },
+  sum(r) { return `# آخر فحص\n\n- id: ${r.id}\n- الملف: ${Cloud.path(r)}\n- السيارة: ${[r.car.make, r.car.model, r.car.year, r.car.eng].filter(Boolean).join(' ')}\n- الوقت: ${r.at}\n- النوع: ${scanName(r)}\n- القطعة: ${r.stn || r.adapter}\n${r.after ? `- بعد الفحص: ${r.after === 'ok' ? 'السيارة طبيعية' : 'المستخدم قال صارت مشكلة'}\n` : ''}${r.ask ? `\n## سؤال المستخدم\n${r.ask}\n` : ''}\n${R.text(r)}`; },
   queue(r) { if (r.demo) return; r.sent = 0; save(); Cloud.sync(); },
   async sync(loud) {
     if (!S.cloud.on || Cloud.busy || !NATIVE) return; Cloud.busy = true; let err = '';

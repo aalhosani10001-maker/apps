@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة والحفظ والجسر مع الآيفون والاتصال بالقطعة */
-const VERSION = '1.1.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.2.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, d) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(d || {}) }); };
 const LOG = [], log = m => { LOG.push(new Date().toISOString().slice(11, 19) + ' ' + m); if (LOG.length > 150) LOG.shift(); };
 window.addEventListener('error', e => log('error: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
