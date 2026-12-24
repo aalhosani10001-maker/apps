@@ -12,6 +12,17 @@ print(c[-1] if c else '')")
 [ -n "$UDID" ] || { echo "لا يوجد محاكي"; exit 1; }
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/LiWalay.app
+# اختبار حقيقي لنافذة اختيار المجلد
+xcrun simctl launch "$UDID" $BID > /dev/null; sleep 25; xcrun simctl terminate "$UDID" $BID
+python3 ci/demo.py > "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents/liwalay.json"
+xcrun simctl launch "$UDID" com.apple.DocumentsApp > /dev/null; sleep 15; xcrun simctl terminate "$UDID" com.apple.DocumentsApp
+LS=$(xcrun simctl get_app_container "$UDID" com.apple.DocumentsApp groups 2>/dev/null | grep LocalStorage | awk '{print $NF}')
+mkdir -p "$LS/File Provider Storage/debts-backup"
+TEST_RUNNER_SHOT_DIR="$SHOTS" xcodebuild test -project LiWalay.xcodeproj -scheme LiWalay -destination "id=$UDID" -derivedDataPath build/sim CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES > "$ROOT/dist/$APP-uitest.log" 2>&1
+echo "UITEST_EXIT=$?" > "$SHOTS/uitest.txt"; grep -E "error:|Test Case|XCTAssert" "$ROOT/dist/$APP-uitest.log" | tail -30 >> "$SHOTS/uitest.txt"
+DD="$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"; cp "$DD/trace.txt" "$SHOTS/ui-trace.txt"; echo "LS=$LS" >> "$SHOTS/uitest.txt"; find "$LS/File Provider Storage" >> "$SHOTS/uitest.txt"
+xcrun simctl spawn "$UDID" log show --last 6m --predicate 'process == "LiWalay" OR process CONTAINS "DocumentManager"' --style compact 2>/dev/null | grep -iE "error|fail|denied|picker|folder|sandbox" | tail -60 > "$SHOTS/ui-log.txt"
+[ -f ci/uitest-only ] && { echo "اختبار المجلد فقط"; exit 0; }
 D() { echo "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"; }
 # ينتظر اكتمال الفتح فعلياً (حتى 120 ثانية) ويسجل الزمن
 shot() {

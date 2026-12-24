@@ -34,7 +34,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         view.addSubview(web)
-        Store.shared.onFolder = { [weak self] d in self?.reply("folder", d) }
+        Store.shared.onFolder = { [weak self] d in self?.mark("folder \(d)"); self?.reply("folder", d) }
         start()
     }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -71,7 +71,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             if b["data"] as? Bool == true { Store.shared.mirror(j) } // لا نكتب سجلاً فارغاً فوق النسخة الخارجية
         case "pickFolder":
             let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; present(p, animated: true)
-        case "folderUse": Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
+        case "folderUse": mark("use"); Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -125,9 +125,11 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             n.add(UNNotificationRequest(identifier: "due\(i)", content: k, trigger: UNCalendarNotificationTrigger(dateMatching: w, repeats: false)))
         }
     }
-    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { if let u = urls.first { picked(u) } }
+    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls)"); if let u = urls.first { picked(u) } }
+    func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled") }
     private func picked(_ u: URL) {
         Store.shared.inspect(u) { r in
+            self.mark("inspected \(r.keys.sorted()) own=\(r["own"] ?? 0)")
             self.reply("folderPicked", r)
         }
     }
