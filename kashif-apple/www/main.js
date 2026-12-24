@@ -62,4 +62,7 @@ const A = window.A = {
   theme(t) { S.theme = t; save(); applyTheme(); draw(); Cloud.start(); }, copyLog() { const t = diagText(); if (NATIVE) native('copy', { text: t }); else if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); toast('السجل صار في الحافظة، الصقه في المحادثة.'); }
 };
 const mq = matchMedia('(prefers-color-scheme:dark)'); function applyTheme() { document.documentElement.dataset.theme = S.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : S.theme; native('theme', { theme: S.theme }); } mq.addEventListener('change', applyTheme);
+/* فحوصات محفوظة بقواعد أقدم: نعيد الحكم عليها. وموديل الإمبالا معروف من رقم الهيكل */
+for (const c of S.cars) if (!c.model) c.model = vinModel(c.vin);
+for (const r of S.scans) if (r.av !== AV) try { if (!r.car.model) r.car.model = vinModel(r.vin); analyze(r); } catch (e) { log('redo ' + r.id + ' ' + e.message); }
 applyTheme(); draw(); Cloud.start();

@@ -1,6 +1,8 @@
 'use strict';
 /* التقرير: عربي للمستخدم، وبجنبه الاسم الإنجليزي للميكانيكي */
 const VER = { ok: ['ما طلع عطل', 'حسب القراءات المتاحة في هذا الفحص.'], warn: ['فيه أشياء لازم تنفحص', 'السيارة تمشي، بس لا تأجل الفحص.'], bad: ['فيه عطل مهم', 'صلّحه قبل المشاوير الطويلة.'] };
+const prevOf = r => r.car.id ? S.scans.slice(S.scans.indexOf(r) + 1).find(x => x.car.id === r.car.id && !x.demo === !r.demo) : null;
+const cmpText = c => [c.fixed.length ? `راحت: ${c.fixed.join('، ')}` : '', c.fresh.length ? `جديدة: ${c.fresh.join('، ')}` : '', c.same.length ? `باقية: ${c.same.join('، ')}` : '', c.reset ? 'العدادات انمسحت بين الفحصين، فالأرقام الأصغر لا تعني أنها تصلحت.' : '', c.back.length ? `سلندر ${c.back.join(' و')} يقطع في الفحصين${c.reset ? '، يعني رجعت المشكلة بعد المسح' : ''}.` : ''].filter(Boolean);
 const sorted = r => (r.find || []);
 const R = {
   build(r, pics = []) {
@@ -8,8 +10,9 @@ const R = {
     return `<div class="ph"><div><h1>تقرير فحص السيارة</h1><div>${esc(carName(c))}${r.demo ? ' (بيانات تجريبية)' : ''}</div></div><div>${when(r.at)}<br>${esc(scanName(r))}${r.vin ? `<br>${num(r.vin)}` : ''}</div></div>
     <div class="vd ${r.score}">${VER[r.score][0]}. ${F.length ? `عدد الملاحظات: ${num(F.length)}` : VER.ok[1]}</div>
     ${F.length ? `<h2>المشاكل والحلول</h2>${F.map((f, i) => `<div class="fd s${f.sev}"><b>${esc(f.ar)}</b> ${f.code ? `<span class="code">${f.code}</span>` : ''} <span class="mute">${sv[f.sev]}${f.st ? '، ' + f.st.map(s => STAT[s][0]).join('، ') : ''}</span><br>${en(f.en)}${f.ecus && f.ecus.length ? `<p><b>سجّله كمبيوتر:</b> ${esc(f.ecus.join('، '))}</p>` : ''}${f.why ? `<p><b>المشكلة:</b> ${esc(f.why)}</p>` : ''}${f.fix ? `<p><b>الحل:</b> ${esc(f.fix)}</p>` : ''}${f.part ? `<p><b>القطع:</b> ${en(f.part)}</p>` : ''}${pics[i] ? `<img class="pic" src="${pics[i].u}"><p><b>المكان:</b> ${esc(partName(pics[i].q))}${pics[i].w.text ? '، ' + esc(pics[i].w.text) : ''} <span class="mute">(${pics[i].w.sure ? 'من مصدر: ' + pics[i].w.src.map(s => esc(s[0])).join('، ') : 'مكان تقريبي'})</span></p>` : ''}</div>`).join('')}` : ''}
+    ${(() => { const p = prevOf(r), c = p && compare(p, r); return c && (cmpText(c).length || c.rows.length) ? `<h2>مقارنة بفحص ${when(p.at)}</h2>${cmpText(c).map(x => `<p>${esc(x)}</p>`).join('')}${tb(['القراءة', 'قبل', 'الحين'], c.rows.map(x => [esc(x[0]), num(x[1]), num(x[2])]))}` : ''; })()}
     ${r.cyl && Object.keys(r.cyl).length ? `<h2>عداد التقطيع لكل سلندر</h2>${tb(['السلندر', 'آخر رحلة', 'متوسط آخر 10 رحلات'], Object.entries(r.cyl).map(([k, v]) => [num(k), num(v.last ?? '—'), num(v.avg ?? '—')]))}` : ''}
-    ${r.ecus.length ? `<h2>كمبيوترات السيارة</h2>${tb(['الكمبيوتر', 'الأعطال', 'معلومات البرنامج'], r.ecus.map(u => [esc(u.n) + '<br>' + en(u.en), u.read ? (u.codes ? num(u.codes) : 'سليم') : esc(u.why || 'لم تُقرأ'), u.info.map(i => `${esc(i[0])}: ${num(i[1])}`).join('<br>')]))}` : ''}
+    ${r.ecus.length ? `<h2>كمبيوترات السيارة</h2>${tb(['الكمبيوتر', 'الأعطال', 'معلومات البرنامج'], r.ecus.map(u => [esc(u.n) + '<br>' + en(u.en), u.read ? (u.codes ? num(u.codes) : 'بدون أعطال') : esc(u.why || 'لم تُقرأ'), u.info.map(i => `${esc(i[0])}: ${num(i[1])}`).join('<br>')]))}` : ''}
     ${r.mon ? `<h2>فحوصات السيارة الذاتية</h2><p>${r.mon.list.map(m => `${esc(m.ar)}: ${m.done ? 'مكتمل' : 'غير مكتمل'}`).join('، ')}.</p>` : ''}
     ${r.live.length ? `<h2>القراءات</h2>${tb(['القراءة', 'القيمة'], r.live.map(x => [nm(x), val(x)]))}` : ''}
     ${r.tests.length ? `<h2>فحوصات المصنع الداخلية</h2>${tb(['الفحص', 'النتيجة', 'المسموح', 'الحكم'], r.tests.map(t => [nm(t), val(t), `${num(t.lo)} إلى ${num(t.hi)}`, t.ok ? 'ناجح' : 'راسب']))}` : ''}

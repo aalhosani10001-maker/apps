@@ -5,8 +5,8 @@ const mods = (s, r) => s.trim().split('\n').map(l => { const [h, n, en, x] = l.t
 const off = k => h => (parseInt(h, 16) + k).toString(16).toUpperCase().padStart(3, '0');
 const BASE = mods(`7E0|المحرك|Engine (ECM)
 7E1|الجير|Transmission (TCM)
-7E2|كمبيوتر الهايبرد أو الدفع|Hybrid / drive unit
-7E3|بطارية الهايبرد|Hybrid battery
+7E2|كمبيوتر مساعد 2|Module 7E2
+7E3|كمبيوتر مساعد 3|Module 7E3
 7E4|كمبيوتر مساعد 4|Module 7E4
 7E5|كمبيوتر مساعد 5|Module 7E5
 7E6|كمبيوتر مساعد 6|Module 7E6
@@ -117,6 +117,10 @@ const S7 = [0x700, 0x7DE], BR = {
   toyota: { m: TOY, sweep: [S7], kwp13: 1 }, vag: { m: VAG, sweep: [[0x700, 0x77F]] }, hk: { m: HK, sweep: [S7] }, nissan: { m: NIS, sweep: [[0x700, 0x7DE]] }, ford: { m: FORD, sweep: [S7] }, gm: { m: GM, sweep: [[0x240, 0x25F]], gm: 1 }, chr: { m: CHR, sweep: [[0x740, 0x77F]] }, honda: { m: HON, sweep: [] }, bmw: { m: BMWX, sweep: [] }, subaru: { m: SBR, sweep: [S7] },
   mb: { m: [], sweep: [[0x600, 0x6FF], S7] }, any: { m: [], sweep: [S7] }
 };
+/* نفس العنوان معناه يختلف بين الشركات. الأدق هو الاسم الذي يقوله الكمبيوتر عن نفسه */
+const ALT = { toyota: { '7E2': ['كمبيوتر الهايبرد', 'Hybrid control'], '7E3': ['بطارية الهايبرد', 'Hybrid battery'] }, gm: { '7E2': ['الجير', 'Transmission (TCM)'], '7E3': ['كمبيوتر مضخة البترول', 'Fuel pump control (FPCM)'] } };
+const ACR = { ECM: ['المحرك', 'Engine (ECM)'], PCM: ['المحرك والجير', 'Powertrain (PCM)'], TCM: ['الجير', 'Transmission (TCM)'], FPCM: ['كمبيوتر مضخة البترول', 'Fuel pump control (FPCM)'], BECM: ['بطارية الهايبرد', 'Hybrid battery (BECM)'], HPCM: ['كمبيوتر الهايبرد', 'Hybrid control (HPCM)'], DMCM: ['موتور الهايبرد', 'Drive motor (DMCM)'], TCCM: ['الدفع الرباعي', 'Transfer case (TCCM)'], ABS: ['الفرامل ومانع الانغلاق', 'ABS / brakes'], GPCM: ['شمعات التسخين', 'Glow plug (GPCM)'], SCR: ['تنقية عادم الديزل', 'SCR'], OBCM: ['الشاحن الداخلي', 'On-board charger'] };
+const ecuName = (h, make, self) => { const a = ACR[String(self || '').split(/[- ]/)[0]]; return a || (ALT[FAM[make]] || {})[h] || null; };
 const FAM = { Toyota: 'toyota', Lexus: 'toyota', Volkswagen: 'vag', Audi: 'vag', Porsche: 'vag', Skoda: 'vag', Bentley: 'vag', Lamborghini: 'vag', Hyundai: 'hk', Kia: 'hk', Genesis: 'hk', Nissan: 'nissan', Infiniti: 'nissan', Ford: 'ford', Lincoln: 'ford', Mazda: 'ford', 'Land-Rover': 'ford', Jaguar: 'ford', Volvo: 'ford', Chevrolet: 'gm', GMC: 'gm', Cadillac: 'gm', Buick: 'gm', Chrysler: 'chr', Dodge: 'chr', Jeep: 'chr', Ram: 'chr', Fiat: 'chr', 'Alfa-Romeo': 'chr', Honda: 'honda', Acura: 'honda', BMW: 'bmw', Mini: 'bmw', Subaru: 'subaru', 'Mercedes-Benz': 'mb' };
 const brandOf = mk => BR[FAM[mk] || 'any'];
 /* موديلات نرسم شكلها ونفحصها بالقراءات العامة للشركة */
@@ -131,4 +135,4 @@ function vinInfo(v) {
   let year = i < 0 ? 0 : 2010 + i; if (year > new Date().getFullYear() + 1) year -= 30;
   return { vin: v, make, year: year || 0, sure: /^[1-5]/.test(v) };
 }
-if (typeof module !== 'undefined') module.exports = { BASE, BR, FAM, brandOf, vinInfo, MAKEAR, R8 };
+if (typeof module !== 'undefined') module.exports = { ecuName, BASE, BR, FAM, brandOf, vinInfo, MAKEAR, R8 };

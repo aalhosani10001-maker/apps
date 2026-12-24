@@ -53,7 +53,8 @@ class Scan {
     r.mil = m.some(x => x.d[0] & 128);
     for (const [sv, s] of [['03', 'stored'], ['07', 'pending'], ['0A', 'permanent']]) {
       this.step(p0 + (to - p0) * ({ '03': .3, '07': .6, '0A': .8 })[sv], 'أعطال المحرك والجير');
-      for (const x of await e.obd(sv)) pairs(e.can ? x.d.slice(1) : x.d).forEach(c => this.add({ c, s, ecu: this.obdName(x.id) }));
+      const rs = await e.obd(sv); if (sv === '03') r.std = rs.map(x => x.id);
+      for (const x of rs) pairs(e.can ? x.d.slice(1) : x.d).forEach(c => this.add({ c, s, ecu: this.obdName(x.id) }));
     }
     if (r.dtc.some(x => x.s === 'stored')) { // لقطة لحظة العطل
       const f = await e.obd('020200'), y = this.best(f); if (y && y.d.length > 2 && (y.d[1] || y.d[2])) {
@@ -62,7 +63,8 @@ class Scan {
       }
     }
   }
-  obdName(id) { const n = parseInt(id.slice(-2), 16); if (/^7E[89A-F]$/.test(id)) return BASE[parseInt(id, 16) - 0x7E8].n; return n === 0x18 || n === 0x1E || n === 0x1D ? 'الجير' : 'المحرك'; }
+  obdName(id) { const n = parseInt(id.slice(-2), 16); if (/^7E[89A-F]$/.test(id)) { const b = BASE[parseInt(id, 16) - 0x7E8], y = ecuName(b.h, this.car.make, this.selfName(b.h)); return y ? y[0] : b.n; } return n === 0x18 || n === 0x1E || n === 0x1D ? 'الجير' : 'المحرك'; }
+  selfName(h) { const c = (this.r.cal || []).find(x => x.id === off(8)(h)); return c && c.n; }
   async live(list, from, to) {
     const e = this.e, r = this.r, sup = await this.supported('01'); r.sup = Object.fromEntries(Object.entries(sup).map(([k, v]) => [k, v.size]));
     const all = [...new Set(Object.values(sup).flatMap(s => [...s]))].filter(p => PIDS[p] && (!list || list.includes(p))).sort((a, b) => a - b);
@@ -86,7 +88,7 @@ class Scan {
     if (only) list = list.filter(m => only.test(m.n));
     const mid = sweep ? from + (to - from) * .45 : to, seen = new Set();
     for (let i = 0; i < list.length; i++) {
-      const m = list[i]; this.step(from + (mid - from) * i / list.length, 'كمبيوتر: ' + m.n);
+      const m = { ...list[i] }, y = ecuName(m.h, this.car.make, this.selfName(m.h)); if (y && !m.e) [m.n, m.en] = y; this.step(from + (mid - from) * i / list.length, 'كمبيوتر: ' + m.n);
       const u = await this.unit(m, B); if (u) { r.ecus.push(u); seen.add(m.h + m.e); }
     }
     if (!sweep || e.b29) return;

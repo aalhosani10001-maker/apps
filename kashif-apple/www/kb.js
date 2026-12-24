@@ -59,7 +59,7 @@ function partOf(f) {
     if (/^P052/.test(c)) return { id: 'oilp' }; if (/^P056/.test(c)) return { id: 'batt' }; if (/^P06(2)/.test(c)) return { id: 'alt' }; if (/^P061[5-7]/.test(c)) return { id: 'starter' }; if (/^P06/.test(c)) return { id: 'ecm' }; if (/^P0(23[0-3]|08[7-9]|19)|^P062[7-9]/.test(c)) return { id: 'pump' }; if (/^P0(23|24|04[5-9]|29)/.test(c)) return { id: 'turbo' }; if (/^P(07|08|09|17|18|27|28)/.test(c)) return { id: 'trans' }; if (/^P0(A|B|C|D|E)|^P1A/.test(c)) return { id: 'hv' };
     if (NETP[c]) return { id: NETP[c] }; if (/^C00(3[5-7])$|^C0(200|205|210|215)$/.test(c)) return { id: 'wss' }; const u = (f.ecus || []).join(' '); if (c[0] === 'P') return { id: /الجير/.test(u) && !/المحرك/.test(u) ? 'trans' : 'engine' }; x = MODP.find(q => q[0].test(u)); return x ? { id: x[1] } : null;
   }
-  if ((x = m(/Misfire counts, cylinder (\d+)/))) return { id: 'coil', n: +x[1] }; if (/^(Lean|Rich) correction/.test(e)) return { id: 'maf' }; if (/running cold/.test(e)) return { id: 'therm' }; if (/overheating/.test(e)) return { id: 'rad' }; if (/oil too hot/.test(e)) return { id: 'oil' }; if (/charging|Overcharg/i.test(e)) return { id: 'alt' }; if (/battery/i.test(e)) return { id: 'batt' };
+  if ((x = m(/Misfire counts, cylinder (\d+)/))) return { id: 'coil', n: +x[1] }; if (/^(Lean|Rich) correction/.test(e)) return { id: e[0] === 'R' ? 'purge' : 'maf' }; if (/running cold/.test(e)) return { id: 'therm' }; if (/overheating/.test(e)) return { id: 'rad' }; if (/oil too hot/.test(e)) return { id: 'oil' }; if (/charging|Overcharg/i.test(e)) return { id: 'alt' }; if (/battery/i.test(e)) return { id: 'batt' };
   if ((x = m(/O2 (?:sensor|heater) B(\d)S(\d)/))) return { id: 'o2', bank: +x[1], s: +x[2] }; if ((x = m(/Catalyst bank (\d)/))) return { id: 'cat', bank: +x[1] }; if (/purge/i.test(e)) return { id: 'purge' }; if (/EVAP/.test(e)) return { id: 'cap' }; if ((x = m(/VVT bank (\d)/))) return { id: 'vvt', bank: +x[1] }; if ((x = (f.ar || '').match(/حساس الأكسجين صف (\d) رقم (\d)/))) return { id: 'o2', bank: +x[1], s: +x[2] }; return null;
 }
 const PNAME = { coil: 'الكويل', plug: 'البوجي', inj: 'البخاخ', maf: 'حساس الهواء', o2: 'حساس الأكسجين', cat: 'دبة التلوث', purge: 'صمام بخار الوقود', batt: 'البطارية', alt: 'الدينمو', therm: 'الثرموستات', ect: 'حساس الحرارة', thr: 'الثروتل', pedal: 'دعسة البترول', vvt: 'صمام توقيت الكامة', knock: 'حساس الطرق', crank: 'حساس الكرنك', cam: 'حساس الكامة', cap: 'غطاء التانكي', canister: 'علبة بخار الوقود', oilp: 'حساس ضغط الزيت', oil: 'زيت المحرك', starter: 'السلف', ecm: 'كمبيوتر المحرك', pump: 'مضخة البنزين', turbo: 'التيربو', trans: 'الجير', hv: 'بطارية الجهد العالي', abs: 'كمبيوتر الفرامل', srs: 'كمبيوتر الإيرباق', rack: 'الدركسون', cluster: 'الطبلون', hvac: 'المكيف', bcm: 'كمبيوتر البودي', tpms: 'حساسات الإطارات', radar: 'الرادار', fcam: 'الكاميرا الأمامية', screen: 'الشاشة', gw: 'البوابة', wss: 'حساسات سرعة العجلات', shift: 'عصا الجير', wheelst: 'حساس زاوية الدركسون', map: 'حساس ضغط المانيفولد', fan: 'مراوح الراديتر', rad: 'الراديتر', engine: 'المحرك', diff: 'الدفرنس', fuse: 'الفيوزات', obd: 'فتحة الفحص', mount: 'كراسي المكينة', batt48: 'بطارية 48 فولت' };
@@ -67,30 +67,70 @@ const partName = q => PNAME[q.id] + (q.n ? ` رقم ${q.n}` : q.id === 'o2' && q
 /** عدد السلندرات من عداد التقطيع: يصحح شكل المحرك المرسوم */
 const seenEng = r => { const k = Object.keys(r.cyl || {}).map(Number); const n = Math.max(0, ...k); return n >= 3 && [3, 4, 5, 6, 8, 10, 12].includes(n) && k.length === n ? { n } : null; };
 
+/** ننظف النتيجة: أسماء الكمبيوترات، وقراءات ما لها معنى في هذه السيارة */
+function tidy(r) {
+  const off8 = h => (parseInt(h, 16) + 8).toString(16).toUpperCase(), std = r.std || r.engines || [], old = {};
+  for (const u of r.ecus) { const c = (r.cal || []).find(x => x.id === off8(u.h)), y = ecuName(u.h, r.car.make, c && c.n); if (y && y[0] !== u.n) { old[u.n] = y[0]; [u.n, u.en] = y; }
+    if (!u.read && std.includes(off8(u.h))) { u.read = u.std = true; u.codes = new Set(r.dtc.filter(x => x.ecu === u.n || old[x.ecu] === u.n).map(x => x.c)).size; delete u.why; } }
+  for (const x of r.dtc) if (old[x.ecu]) x.ecu = old[x.ecu];
+  const cyls = r.tests.filter(t => t.m >= 0xA2 && t.m <= 0xAD).map(t => t.m - 0xA1), N = cyls.length ? Math.max(...cyls) : 0, amb = (r.live.find(x => x.k === '70') || {}).v;
+  r.live = r.live.filter(x => !(x.k === '66' && x.v < 5)); // كمبيوتر شغال لا يكون جهده صفراً
+  r.tests = r.tests.filter(t => !(t.lo === t.hi && t.v === t.lo)); // ثوابت، مو نتيجة فحص
+  r.mfr = r.mfr.filter(x => { const e = x.en || '', v = x.v, n = e.match(/cylinder (\d+)/i), num = typeof v === 'number';
+    return !((n && N && +n[1] > N) || /^2200/.test(x.q || '') || (num && ((v === -40 && x.u === '°C') || (v === 0 && x.u === 'V' && /ignition|module voltage|set point/i.test(e)) || (v < -5 && x.u === 'psi') || (!x.u && Math.abs(v) > 9999) || (/ambient/i.test(e) && x.u === '°C' && amb !== undefined && Math.abs(v - amb) > 20)))); });
+}
+/** السلندرات التي عدادها أعلى بوضوح من باقي السلندرات، حتى لو الأرقام صغيرة */
+function oddCyl(cyl) {
+  const k = Object.keys(cyl || {}), s = k.map(c => Math.max(cyl[c].avg || 0, cyl[c].last || 0)); if (k.length < 3) return [];
+  const o = [...s].sort((a, b) => a - b), base = o[Math.floor((o.length - 1) / 2)]; return k.filter((c, i) => s[i] >= 4 && s[i] >= 4 * Math.max(1, base) && s[i] >= Math.max(...s) * .3).map(Number);
+}
+const wiped = r => { const g = k => ((r.live || []).find(x => x.k === k) || {}).v; return g('49') !== undefined && g('49') < 500 ? g('49') : null; };
+/** كمبيوترات مهمة سألناها وما ردت */
+function silent(r) {
+  if (!/^(deep|max)$/.test(r.level)) return []; const all = brandOf(r.car.make).m || [], has = x => r.ecus.some(u => x.test(u.n + ' ' + u.en));
+  return [['الفرامل', /فرامل|ABS|brake/i], ['الإيرباق', /إيرباق|airbag|SRS|SDM/i], ['البودي', /بودي|body/i]].filter(([, x]) => !has(x) && (all.some(m => x.test(m.n + ' ' + m.en)) || !all.length)).map(x => x[0]);
+}
+
 /** كل الأحكام على الفحص. ترتيبها: الأخطر أولاً */
+const AV = 2;
 function analyze(r) {
+  tidy(r); r.av = AV;
   const F = [], L = Object.fromEntries((r.live || []).map(x => [x.k, x.v])), T = r.tests || [], add = (sev, ar, en, why, fix, part) => F.push({ sev, ar, en, why, fix, part: part || '' });
   // أعطال مسجلة: عطل واحد لكل رمز
   const seen = {}; for (const x of r.dtc || []) { const o = seen[x.c] = seen[x.c] || { ...x, st: [], ecus: [] }; if (!o.st.includes(x.s)) o.st.push(x.s); if (!o.ecus.includes(x.ecu)) o.ecus.push(x.ecu); if (x.f) o.f = x.f; }
   for (const o of Object.values(seen)) { const i = dtcInfo(o.c, o.f), only = o.st.length === 1 && (o.st[0] === 'permanent' || o.st[0] === 'pending'); F.push({ code: o.c, sev: only ? Math.min(i.sev, 2) - (o.st[0] === 'permanent' ? 1 : 0) || 1 : i.sev, ar: i.ar + (i.ft ? `: ${i.ft}` : ''), en: i.en, why: i.why, fix: o.st.length === 1 && o.st[0] === 'permanent' ? 'عطل قديم صار وانحل، ويختفي بروحه بعد ما تكتمل فحوصات السيارة في السواقة.' : i.fix, part: i.part, st: o.st, ecus: o.ecus, det: i.det }); }
   // التقطيع لكل سلندر
-  const mis = T.filter(t => t.m >= 0xA2 && t.m <= 0xAD), last = mis.filter(t => t.t === 0x0C), avg = mis.filter(t => t.t === 0x0B), bad = {}; for (const t of mis) if (!seen['P03' + String(t.m - 0xA1).padStart(2, '0')] && (!t.ok || t.v >= 15)) (bad[t.m - 0xA1] = bad[t.m - 0xA1] || []).push(t);
-  if (Object.keys(bad).length) { const cy = Object.keys(bad); add(cy.some(c => bad[c].some(t => !t.ok || t.v > 100)) ? 3 : 2, `تقطيع في سلندر ${cy.join(' و ')}`, 'Misfire counts, cylinder ' + cy.join(', '), 'عداد التقطيع الداخلي: ' + cy.map(c => `سلندر ${c} = ${Math.max(...bad[c].map(t => t.v))}`).join('، ') + '. اللمبة ممكن ما تولع في هالعدد.', `بدّل كويل سلندر ${cy[0]} مع سلندر سليم وأعد الفحص بعد سواقة. إذا انتقل الرقم، الكويل. إذا بقي، البوجي ثم البخاخ.`, 'Ignition coil / Spark plug'); }
-  r.cyl = {}; for (const t of [...avg, ...last]) (r.cyl[t.m - 0xA1] = r.cyl[t.m - 0xA1] || {})[t.t === 0x0C ? 'last' : 'avg'] = t.v;
+  const mis = T.filter(t => t.m >= 0xA2 && t.m <= 0xAD); r.cyl = {}; for (const t of [...mis].sort((x, y) => x.t - y.t)) if (t.t === 0x0B || t.t === 0x0C) (r.cyl[t.m - 0xA1] = r.cyl[t.m - 0xA1] || {})[t.t === 0x0C ? 'last' : 'avg'] = t.v;
+  const odd = oddCyl(r.cyl), nc = Object.keys(r.cyl).length, w = wiped(r), top = c => Math.max(r.cyl[c].avg || 0, r.cyl[c].last || 0), big = Object.keys(r.cyl).map(Number).filter(c => top(c) >= 15 || mis.some(t => t.m - 0xA1 === c && !t.ok));
+  r.bad = [...new Set([...odd, ...big])].sort((x, y) => x - y); const fresh = r.bad.filter(c => !seen['P03' + String(c).padStart(2, '0')]);
+  // الصف الواحد: أرقام فردية وزوجية عند هذه الشركات في محركات 6 على شكل في
+  const v6 = nc === 6 && /^(Chevrolet|GMC|Cadillac|Buick|Toyota|Lexus)$/.test(r.car.make) && !/^I/.test(r.car.eng || ''), bk = c => c % 2 ? 1 : 2, rich = b => (L[b === 1 ? 7 : 9] || 0) <= -10, leak = v6 && r.bad.length > 1 && r.bad.every(c => bk(c) === bk(r.bad[0])) && rich(bk(r.bad[0]));
+  if (fresh.length > 3) add(3, `تقطيع في عدة سلندرات: ${fresh.join(' و')}`, 'Misfire counts, several cylinders', 'التقطيع في أكثر من نص المحرك، فالسبب غالباً مشترك مو كويل واحد.', 'افحص ضغط الوقود وتسريب الهواء وحساس الهواء قبل الكويلات.', 'Fuel pressure / Vacuum leak / MAF sensor');
+  else for (const c of fresh) { const o = fresh.filter(x => x !== c), g = Object.keys(r.cyl).map(Number).find(x => !r.bad.includes(x)), v = r.cyl[c];
+    add(top(c) > 100 ? 3 : top(c) >= 15 || w !== null ? 2 : 1, `تقطيع في سلندر ${c}`, `Misfire counts, cylinder ${c}`, `آخر رحلة ${v.last ?? '—'}، ومتوسط الرحلات ${v.avg ?? '—'}. باقي السلندرات قريبة من الصفر.${w !== null ? ` العداد انمسح قبل ${w} كيلو، فالرقم الصغير لا يعني أن المشكلة راحت.` : ''}${o.length ? ` معه سلندر ${o.join(' و')}.` : ''}`, `1. بدّل كويل سلندر ${c}${g ? ` مع سلندر ${g}` : ' مع سلندر سليم'} وأعد الفحص بعد سواقة. إذا انتقل الرقم، الكويل خربان. 2. إذا بقي، افحص البوجي بنفس الطريقة. 3. بعدها البخاخ.${leak ? ' في هذه الجهة بترول زايد، فممكن بخاخ يهرّب.' : ''}`, 'Ignition coil / Spark plug / Injector'); }
   // خليط الوقود
   for (const b of [1, 2]) { const s = L[b === 1 ? 6 : 8], l = L[b === 1 ? 7 : 9]; if (l === undefined) continue; const sum = (r.running && s !== undefined ? s : 0) + l, use = r.running ? sum : l;
     if (use >= 10 && !seen['P017' + (b === 1 ? 1 : 4)]) add(use >= 20 ? 3 : 2, `المحرك يزيد البترول ${Math.round(use)}% في صف ${b}`, `Lean correction, bank ${b}`, 'الكمبيوتر يعوّض نقص وقود أو هواء زايد. الطبيعي بين -8 و +8.', 'فحص تسريب الهواء، تنظيف حساس الهواء، ثم ضغط الوقود.', 'Vacuum leak / MAF sensor');
-    if (use <= -10 && !seen['P017' + (b === 1 ? 2 : 5)]) add(use <= -20 ? 3 : 2, `المحرك يقلل البترول ${Math.abs(Math.round(use))}% في صف ${b}`, `Rich correction, bank ${b}`, 'فيه وقود زايد يدخل المحرك. الطبيعي بين -8 و +8.', 'افحص صمام بخار الوقود وحساس الهواء وفلتر الهواء والبخاخات.', 'Purge valve / MAF sensor / Injectors'); }
-  if (L[5] > 112) add(3, `حرارة المحرك مرتفعة: ${L[5]} درجة`, 'Engine overheating', 'فوق الحد الآمن.', 'طفّ المحرك وخله يبرد. لا تفتح غطاء الماء وهو حار.', 'Cooling system'); else if (r.running && L[31] > 900 && L[5] < 70) add(2, `المحرك بارد: ${L[5]} درجة بعد ربع ساعة`, 'Engine running cold', 'الثرموستات غالباً معلّق مفتوح، فيزيد الصرف.', 'افحص الثرموستات.', 'Thermostat');
+    if (use <= -10 && !seen['P017' + (b === 1 ? 2 : 5)]) add(use <= -20 ? 3 : 2, `المحرك يقلل البترول ${Math.abs(Math.round(use))}% في صف ${b}`, `Rich correction, bank ${b}`, 'فيه وقود زايد يدخل المحرك. الطبيعي بين -8 و +8.', '1. صمام بخار الوقود: ينفحص بسرعة. 2. نظف حساس الهواء وشوف الفلتر. 3. تهريب البخاخات وضغط الوقود.' + (leak && b === bk(r.bad[0]) ? ` سلندر ${r.bad.join(' و')} في نفس الجهة، فلا تهمل البخاخات.` : ''), 'Purge valve / MAF sensor / Injectors'); }
+  if (L[5] > 112) add(3, `حرارة المحرك مرتفعة: ${L[5]} درجة`, 'Engine overheating', 'فوق الحد الآمن.', 'طفّ المحرك وخله يبرد. لا تفتح غطاء الماء وهو حار.', 'Cooling system'); else if (L[5] >= 110) add(1, `حرارة المحرك ${L[5]} درجة`, 'Coolant temperature on the high side', r.running ? 'قريبة من الحد العالي.' : 'المحرك مطفي، والحرارة ترتفع شوي بعد الوقوف، فممكن تكون طبيعية.', 'راقب عداد الحرارة وأنت تمشي. إذا طلع تحذير، وقّف وطفّ المحرك.', ''); else if (r.running && L[31] > 900 && L[5] < 70) add(2, `المحرك بارد: ${L[5]} درجة بعد ربع ساعة`, 'Engine running cold', 'الثرموستات غالباً معلّق مفتوح، فيزيد الصرف.', 'افحص الثرموستات.', 'Thermostat');
   if (L[92] > 135) add(3, `حرارة زيت المحرك ${L[92]} درجة`, 'Engine oil too hot', 'الزيت يفقد حمايته.', 'خفف السرعة، وافحص المستوى والتبريد.', 'Engine oil');
   const V = Math.max(r.volts || 0, 0); if (V) { if (r.running && V < 13) add(V < 12.4 ? 3 : 2, `الشحن ضعيف: ${V} فولت والمحرك شغال`, 'Low charging voltage', 'الطبيعي 13.5 إلى 14.8. بعض السيارات الجديدة تنزل الشحن لتوفير البترول، فتأكد والأنوار شغالة.', 'قِس الشحن بجهاز على البطارية، ثم افحص الدينمو والسير.', 'Alternator / Belt'); else if (r.running && V > 15.2) add(3, `الشحن عالي: ${V} فولت`, 'Overcharging', 'ممكن يخرب الكمبيوترات.', 'افحص منظم الدينمو فوراً.', 'Alternator regulator'); else if (!r.running && V < 12.1) add(2, `البطارية ضعيفة: ${V} فولت`, 'Weak battery', 'أقل من نصف الشحن. البطارية الضعيفة تطلع أعطال وهمية في الكمبيوترات.', 'اشحنها وافحصها قبل ما تبدل أي قطعة ثانية.', 'Battery'); }
   // فحوصات المصنع التي فشلت، والتي نجحت قريباً من الحد
   const fail = T.filter(t => !t.ok && !(t.m >= 0xA1 && t.m <= 0xAD)); for (const t of fail.slice(0, 8)) add(2, `فشل فحص المصنع: ${t.ar}`, 'On-board test failed: ' + t.en, `النتيجة ${t.v} ${t.u} والمسموح من ${t.lo} إلى ${t.hi}.`, 'افحص هذه القطعة وأسلاكها.', t.en);
   const near = T.filter(t => t.ok && t.m <= 0x24 && t.hi > t.lo && t.hi < 60000 && t.lo > 0 && t.v - t.lo < (t.hi - t.lo) * .04 && t.v !== t.lo); if (near.length) add(1, 'قريب من حد الرسوب: ' + [...new Set(near.map(t => t.ar))].slice(0, 3).join('، '), 'Test passed close to its limit', 'نجح بفارق بسيط، فممكن يطلع عطل لاحقاً.', 'راقبه في الفحص الجاي.', '');
   if (r.mon && r.mon.list.some(x => !x.done) && L[49] !== undefined && L[49] < 100) add(1, `الأعطال انمسحت قبل ${L[49]} كيلو`, 'Codes were cleared recently', 'فحوصات السيارة ما اكتملت، فممكن فيه عطل ما طلع للحين.', 'امش بها يومين ثلاثة وأعد الفحص. انتبه إذا كنت تشتري السيارة.', '');
+  const sl = silent(r); if (sl.length) add(1, `كمبيوترات ما ردت: ${sl.join('، ')}`, 'Modules without an answer', 'سألناها وما ردت على هذه القطعة، فما نقدر نقول إنها سليمة.', 'تنفحص بجهاز الشركة أو بقطعة فحص أقوى.', '');
   if (r.mil && !Object.keys(seen).length) add(2, 'لمبة المكينة مطلوبة والرمز ما انقرأ', 'MIL on, no code read', 'كمبيوتر المحرك يقول فيه عطل.', 'أعد الفحص.', '');
   F.sort((a, b) => b.sev - a.sev); r.find = F; r.score = F.some(x => x.sev === 3) ? 'bad' : F.some(x => x.sev === 2) ? 'warn' : 'ok'; return F;
 }
 /** مقارنة فحصين لنفس السيارة */
-function compare(a, b) { const s = r => new Set((r.dtc || []).map(x => x.c)), A = s(a), B = s(b); return { fixed: [...A].filter(x => !B.has(x)), fresh: [...B].filter(x => !A.has(x)), same: [...B].filter(x => A.has(x)) }; }
-if (typeof module !== 'undefined') module.exports = { partOf, partName, seenEng, analyze, dtcInfo, compare, KB, FTB };
+function compare(a, b) { const s = r => new Set((r.dtc || []).map(x => x.c)), A = s(a), B = s(b); return { fixed: [...A].filter(x => !B.has(x)), fresh: [...B].filter(x => !A.has(x)), same: [...B].filter(x => A.has(x)), ...trend(a, b) }; }
+/** أرقام الفحصين جنب بعض، وهل انمسحت العدادات بينهم */
+function trend(a, b) {
+  const g = (r, k) => ((r.live || []).find(x => x.k === k) || {}).v, da = g(a, '49'), db = g(b, '49'), reset = da !== undefined && db !== undefined && db < da, rows = [];
+  for (const [k, n] of [['7', 'تصحيح الوقود الدائم، صف 1'], ['9', 'تصحيح الوقود الدائم، صف 2']]) if (g(a, k) !== undefined && g(b, k) !== undefined) rows.push([n, Math.round(g(a, k)) + '%', Math.round(g(b, k)) + '%']);
+  const A = a.cyl || {}, B = b.cyl || {}, ba = a.bad || oddCyl(A), bb = b.bad || oddCyl(B), t = (c, k) => c[k] ? Math.max(c[k].avg || 0, c[k].last || 0) : '—';
+  for (const c of [...new Set([...ba, ...bb])].sort((x, y) => x - y)) if (A[c] && B[c]) rows.push([`التقطيع، سلندر ${c}`, t(A, c), t(B, c)]);
+  return { reset, rows, back: ba.filter(c => bb.includes(c)) };
+}
+if (typeof module !== 'undefined') module.exports = { AV, oddCyl, tidy, silent, partOf, partName, seenEng, analyze, dtcInfo, compare, KB, FTB };

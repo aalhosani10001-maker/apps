@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة والحفظ والجسر مع الآيفون والاتصال بالقطعة */
-const VERSION = '1.2.1', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.2.2', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, d) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(d || {}) }); };
 const LOG = [], log = m => { LOG.push(new Date().toISOString().slice(11, 19) + ' ' + m); if (LOG.length > 150) LOG.shift(); };
 window.addEventListener('error', e => log('error: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
@@ -50,10 +50,12 @@ async function ready(io) {
   }
 }
 function drop(msg) { const was = C.elm; IO.open = false; if (was) was.stop = true; C.st = 'off'; C.elm = null; C.demo = false; C.msg = msg || ''; native('disconnect'); draw(); }
+/** هذا المصنع بهذه البداية من 2014 إلى 2020: إمبالا فقط */
+const vinModel = v => /^2G11.{5}[EFGHJKL]/.test(v || '') ? 'Impala' : '';
 function matchCar(v) {
   if (!v || v.vin.length !== 17) return; let c = S.cars.find(x => x.vin === v.vin);
-  if (!c) { const cur = curCar(); if (cur && !cur.vin && (!v.make || cur.make === v.make)) { c = cur; c.vin = v.vin; if (!c.year && v.year) c.year = v.year; } else { c = { id: Date.now().toString(36), vin: v.vin, make: v.make, model: '', year: v.year || '', name: '' }; S.cars.push(c); toast(v.make ? `انضافت سيارة ${MAKEAR[v.make] || v.make}. اختر الموديل من صفحة السيارة.` : 'انضافت سيارة جديدة. حدد شركتها وموديلها.'); } }
-  S.car = c.id; save();
+  if (!c) { const cur = curCar(); if (cur && !cur.vin && (!v.make || cur.make === v.make)) { c = cur; c.vin = v.vin; if (!c.year && v.year) c.year = v.year; } else { c = { id: Date.now().toString(36), vin: v.vin, make: v.make, model: vinModel(v.vin), year: v.year || '', name: '' }; S.cars.push(c); toast(v.make ? `انضافت سيارة ${MAKEAR[v.make] || v.make}. اختر الموديل من صفحة السيارة.` : 'انضافت سيارة جديدة. حدد شركتها وموديلها.'); } }
+  if (!c.model) c.model = vinModel(v.vin); S.car = c.id; save();
 }
 /* رسائل الآيفون */
 function fromApp(k, d) {
