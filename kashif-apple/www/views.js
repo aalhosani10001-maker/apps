@@ -64,7 +64,8 @@ const V = window.V = {
   cloud() { return Cloud.page(); },
   about() { return `${bar('المصادر')}<div class="card pad"><p>قراءات المصنع من مشروع ${en('OBDb')}، برخصة ${en('CC BY-SA 4.0')}. البيانات مختصرة ومترجمة، وملفاتها بنفس الرخصة.</p><p>عناوين الكمبيوترات من ${en('opendbc')}، وأوصاف الأعطال من ${en('OBDIICodes')}، كلاهما برخصة ${en('MIT')}.</p><p>الأسماء العربية مترجمة آلياً بقاموس، والاسم الإنجليزي بجنبها هو المرجع.</p><p>مجسمات الأماكن مرسومة بالكود. تحت كل صورة مكتوب إذا المكان من مصدر أو تقريبي، ومصادره داخل الصورة.</p></div>`; }
 };
-const diagText = () => `كاشف ${VERSION} | ${window.__DIAG__ || navigator.userAgent}\nالحالة ${C.st} | ${C.elm ? JSON.stringify(C.elm.cap) + ' ' + C.elm.pn : ''}\n${LOG.join('\n')}\n--- آخر الأوامر\n${C.elm ? C.elm.raw.slice(-120).join('\n') : ''}`;
+const hideVin = l => /^(0902|22F190|1A90)/.test(l) ? l.slice(0, 6) + ' → [hidden]' : l;
+const diagText = () => `كاشف ${VERSION} | ${window.__DIAG__ || navigator.userAgent}\nالحالة ${C.st} | ${C.elm ? JSON.stringify(C.elm.cap) + ' ' + C.elm.pn : ''}\n${LOG.join('\n')}\n--- آخر الأوامر\n${C.elm ? C.elm.raw.slice(-120).map(hideVin).join('\n') : ''}`;
 
 /* ————— صورة المكان ————— */
 const Loc = {

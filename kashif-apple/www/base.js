@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة والحفظ والجسر مع الآيفون والاتصال بالقطعة */
-const VERSION = '1.2.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.2.1', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, d) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(d || {}) }); };
 const LOG = [], log = m => { LOG.push(new Date().toISOString().slice(11, 19) + ' ' + m); if (LOG.length > 150) LOG.shift(); };
 window.addEventListener('error', e => log('error: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
@@ -44,7 +44,7 @@ async function ready(io) {
     if (!C.demo) { S.last = C.dev; save(); }
     const s = new Scan(C.elm, {}); s.r = { dtc: [] }; await s.identity(); C.st = 'on'; C.msg = ''; if (!C.demo) matchCar(s.r.vi); draw();
   } catch (e) {
-    log('ready: ' + e.message + ' | ' + (C.elm ? C.elm.raw.slice(-14).join(' || ') : ''));
+    log('ready: ' + e.message + ' | ' + (C.elm ? C.elm.raw.slice(-14).map(hideVin).join(' || ') : ''));
     if (e.message === 'nolink') { C.st = 'half'; C.msg = 'القطعة شابكة، بس السيارة ما ردت. افتح السويتش وتأكد أن القطعة داخلة للآخر.'; } else { drop(MSG[e.message] || (e.message === 'disconnected' ? MSG.gone : 'تعطل الاتصال: ' + e.message)); }
     draw();
   }

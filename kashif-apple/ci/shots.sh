@@ -17,7 +17,8 @@ LAST=none
 CL="-cloudBase http://127.0.0.1:35001 -cloudToken test"
 run 0-home 40
 run 1-wifi 60 -js "S.host='127.0.0.1';connect({host:'127.0.0.1',port:35000,name:'محاكي'});1"
-run 2-scan 120 $CL -js "S.cloud={on:true};S.cars[0].model='Land-Cruiser';connect({host:'127.0.0.1',port:35000,name:'محاكي'});var t=setInterval(function(){if(C.st==='on'){clearInterval(t);A.scan('max');setTimeout(function(){document.querySelector('#yes').click()},500)}},500);1"
+run 1b-check 45 -js "connect({host:'127.0.0.1',port:35000,name:'محاكي'});var t=setInterval(function(){if(C.st==='on'){clearInterval(t);A.scan('basic')}},500);1"
+run 2-scan 120 $CL -js "S.cloud={on:true};S.cars[0].model='Land-Cruiser';connect({host:'127.0.0.1',port:35000,name:'محاكي'});var t=setInterval(function(){if(C.st==='on'){clearInterval(t);A.scan('max');var u=setInterval(function(){var b=document.querySelector('#gok');if(b&&!b.disabled){clearInterval(u);b.click()}},300)}},500);1"
 run 3-saved 40 $CL -js "A.push('scan',S.scans[0].id);1"
 run 3b-place 35 $CL -js "A.push('scan',S.scans[0].id);setTimeout(function(){Loc.open(S.scans[0].id,0)},6000);1"
 LAST=4-pdf; run 4-pdf 60 -js "A.pdf(S.scans[0].id);1"

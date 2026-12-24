@@ -28,7 +28,7 @@ class Elm {
     const r = await new Promise(ok => { const t = setTimeout(() => { to = true; this.wait = null; ok(this.buf); }, ms); this.wait = { ok, t }; this.io.write(s + '\r'); });
     if (to) { // نوقف القطعة إذا بقيت تسمع، وننتظر رجوعها
       this.lost++; await new Promise(ok => { const t = setTimeout(() => { this.wait = null; ok(); }, 600); this.wait = { ok, t }; this.io.write('\r'); });
-      if (this.lost > 6) throw new Error('timeout');
+      if (this.lost > (this.lim || 6)) throw new Error('timeout');
     } else this.lost = 0;
     const lines = r.split(/[\r\n]+/).map(x => x.trim()).filter(x => x && x.replace(/ /g, '') !== s.replace(/ /g, '') && !/^SEARCHING/.test(x));
     this.log(s + ' → ' + (lines.join(' | ') || (to ? 'timeout' : '-')));
@@ -118,7 +118,7 @@ class Elm {
     const ext = t && t.e; await this.raw1(!!ext);
     const line = ext ? ext + hex(req.length / 2) + req : req;
     for (let i = 0; i < 3; i++) {
-      const L = await this.cmd(line, 6000), all = this.join(this.frames(L), ext), pend = all.filter(x => x.d[0] === 0x7F && x.d[2] === 0x78), rest = all.filter(x => !(x.d[0] === 0x7F && x.d[2] === 0x78));
+      const L = await this.cmd(line, this.ms || 6000), all = this.join(this.frames(L), ext), pend = all.filter(x => x.d[0] === 0x7F && x.d[2] === 0x78), rest = all.filter(x => !(x.d[0] === 0x7F && x.d[2] === 0x78));
       if (rest.length || !pend.length) return { err: rest.length ? '' : (L.find(x => ERR.test(x)) || 'NO DATA'), all: rest };
       await this.time('FF');
     }
