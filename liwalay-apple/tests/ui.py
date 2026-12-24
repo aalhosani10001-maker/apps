@@ -40,6 +40,24 @@ with sync_playwright() as pw:
     b2=p.evaluate("JSON.stringify(S.debts)"); assert a==b2,(a,b2)
     for i in 'jk': p.evaluate(f"A.editCircle('{i}')"); p.click('#save'); p.wait_for_timeout(80)
     assert p.evaluate("Core.circleCalc(S.circles[0],now()).rounds[0].missing.length")==0
+    # زيادة مبلغ: من نموذج جديد ← اختيار الاسم ← الإضافة على الموجود
+    p=page(); p.evaluate("A.newDebt('in')"); shot(p,'50-picks',False); p.fill('#amount','700'); p.fill('#person','محمد'); p.click('[data-name]'); assert p.input_value('#person')=='محمد سالم'; p.wait_for_timeout(100); shot(p,'51-known',False)
+    p.click('[data-join=a]'); assert p.input_value('#amount')=='700'; p.fill('#note','سلفة ثانية للسيارة'); shot(p,'52-topup',False); p.click('#save'); p.wait_for_timeout(200)
+    assert p.evaluate("[debt('a').amount,debt('a').adds.length,debt('a').sched.length,Core.calc(debt('a'),now()).left]")==[220000,2,4,220000]
+    p.evaluate("addPay('a',50000,now(),'')"); over(p,'hist'); shot(p,'53-history'); p.evaluate("A.tab('in')"); shot(p,'54-list',False)
+    p.evaluate("A.editDebt('a')"); shot(p,'55-edit',False); k=p.evaluate("JSON.stringify(debt('a'))"); p.click('#save'); assert k==p.evaluate("JSON.stringify(debt('a'))")
+    p.evaluate("A.editDebt('a')"); p.click('#more'); p.fill('#amount','300'); p.click('[data-how=all]'); p.fill('#n','2'); p.click('#save'); assert p.evaluate("[debt('a').amount,Core.calc(debt('a'),now()).left,debt('a').adds.length]")==[250000,200000,3]
+    p.evaluate("window.print=()=>{};makePDF('debt','a',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/hist.pdf',prefer_css_page_size=True,print_background=True)
+    p.evaluate("A.delAdd('a|'+debt('a').adds[2].id)"); assert p.evaluate("debt('a').amount")==220000; p.click('#toast button'); assert p.evaluate("debt('a').amount")==250000
+    # مجلد الحفظ (جسر وهمي)
+    c=b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1.5); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e)))
+    p.add_init_script("window.OUT=[];window.webkit={messageHandlers:{app:{postMessage:m=>OUT.push(m)}}}"); p.goto('file://'+W+'/index.html'); p.wait_for_timeout(500); shot(p,'60-first')
+    J=json.dumps(SEED); p.evaluate("j=>fromApp('folderPicked',{name:'ديوني',json:j,at:'2026-12-20 10:00'})",J); shot(p,'61-found',False)
+    assert not p.evaluate("OUT.some(m=>m.cmd==='folderUse')"),'لا كتابة قبل القرار'
+    p.click('#yes'); assert p.evaluate("[S.debts.length,S.circles.length]")==[6,2] and p.evaluate("OUT.filter(m=>m.cmd==='folderUse').length")==1
+    p.evaluate("addPay('a',100,now(),'');fromApp('folderPicked',{name:'ديوني',json:%s,at:''})"%json.dumps(J)); assert p.locator('#keep').count()==1; p.click('#keep'); assert p.evaluate("debt('a').pays.length")==1
+    p.evaluate("fromApp('folder',{name:'ديوني',at:'2026-12-24 07:00'});A.tab('more')"); shot(p,'62-more'); p.evaluate("fromApp('folder',{name:'ديوني',error:'x'});A.tab('home')"); shot(p,'63-err')
+    p=page()
     # نسخة احتياطية ذهاباً وإياباً + ملف خبيث
     assert p.evaluate("JSON.stringify(readRaw(JSON.stringify(S)))===JSON.stringify(S)")
     p.evaluate("S=readRaw(JSON.stringify({debts:[{amount:100,person:'<img src=x onerror=window.hacked=1>',note:'<script>'}],circles:[]}));render();A.tab('out')"); p.wait_for_timeout(200); assert not p.evaluate('window.hacked')

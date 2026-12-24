@@ -7,6 +7,16 @@ a.deepEqual(C.makeSched(100000, 3, '2027-01-31', 'm').map(r => r.due), ['2027-01
 let d = debt({ sched: C.makeSched(100000, 4, '2026-11-01', 'm'), pays: [{ amount: 30000 }] }), c = C.calc(d, N);
 a.deepEqual(c.rows.map(r => r.status), ['done', 'late', 'ok', 'ok']); a.equal(c.late, 20000); a.equal(c.left, 70000); a.equal(c.next.i, 1);
 d.pays.push({ amount: 70000 }); a.equal(C.calc(d, N).status, 'done');
+// زيادة مبلغ على نفس الشخص
+const mk = o => debt({ date: '2026-11-01', adds: [{ id: 'x1', date: '2026-11-01', amount: 100000, note: '' }], sched: C.makeSched(100000, 2, '2026-12-01', 'm'), pays: [{ id: 'p', date: '2026-12-01', amount: 60000, note: '' }], ...o }), add = () => ({ id: 'x2', date: N, amount: 50000, note: 'ثاني' });
+let u = C.topUp(mk(), add(), 'new', 1, '2027-02-10', 'm', N); a.equal(u.amount, 150000); a.equal(C.sum(u.sched, r => r.amount), 150000); a.equal(C.calc(u, N).left, 90000); a.deepEqual(u.sched.map(r => r.due), ['2026-12-01', '2027-01-01', '2027-02-10']);
+a.deepEqual(C.history(u).map(e => [e.t, e.n, e.balance]), [['add', 1, 100000], ['pay', 0, 40000], ['add', 2, 90000]]);
+C.dropAdd(u, 'x2'); a.equal(u.amount, 100000); a.deepEqual(u.sched, mk().sched); a.equal(C.dropAdd(u, 'x1').adds.length, 1);
+u = C.topUp(mk(), add(), 'all', 3, '2027-01-05', 'm', N); let q0 = C.calc(u, N); a.equal(q0.total, 150000); a.equal(q0.left, 90000); a.deepEqual(q0.rows.filter(r => r.left).map(r => [r.due, r.left]), [['2027-01-05', 30000], ['2027-02-05', 30000], ['2027-03-05', 30000]]);
+u = C.topUp(mk({ plan: { type: 'open', first: N, every: 'm' }, sched: [] }), add(), 'open', 1, N, 'm', N); a.equal(C.calc(u, N).left, 90000); a.equal(u.plan.type, 'open');
+u = C.topUp(mk({ plan: { type: 'open', first: N, every: 'm' }, sched: [] }), add(), 'all', 2, '2027-01-05', 'm', N); a.equal(u.plan.type, 'inst'); a.equal(C.calc(u, N).left, 90000); a.equal(C.calc(u, N).total, 150000);
+u = C.topUp(mk({ pays: [{ id: 'p', date: N, amount: 100000 }] }), add(), 'new', 1, '2027-02-10', 'm', N); a.equal(C.calc(u, N).left, 50000); a.equal(C.calc(u, N).next.due, '2027-02-10');
+const oldRec = C.clean({ debts: [{ id: 'z', amount: 700, date: '2026-01-02', plan: { type: 'open' } }], circles: [] }).debts[0]; a.equal(oldRec.adds.length, 1); a.equal(oldRec.adds[0].amount, 700); a.equal(oldRec.adds[0].date, '2026-01-02');
 // متكرر
 d = C.normRepeat(debt({ amount: 5000, plan: { type: 'repeat', first: '2026-11-05', every: 'm' } }), N);
 a.deepEqual(d.sched.map(r => r.due), ['2026-11-05', '2026-12-05', '2027-01-05']);

@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة، الحفظ، اللغة، والجسر مع تطبيق الآيفون */
-const VERSION = '1.0.0', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.1.0', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, data) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(data || {}) }); };
 const DEF = { lang: 'ar', theme: 'auto', name: '', remind: false, before: 1, hour: 9, lock: false, pin: '', lastBackup: '', monthly: 0 };
 const blank = () => ({ v: 1, settings: { ...DEF }, debts: [], circles: [] });
@@ -18,6 +18,9 @@ function applySettings(s) {
 }
 function readRaw(text) { const c = Core.clean(JSON.parse(text)); if (c) c.settings = applySettings(c.settings); return c; }
 let loadFailed = false;
+/* مجلد الحفظ التلقائي خارج التطبيق (آيفون): { name, at, error } */
+let FOLDER = window.__FOLDER__ || null;
+const hasData = s => s.debts.length + s.circles.length > 0;
 (function load() {
   const boot = window.__BOOT__; // تطبيق الآيفون يمرّر الملف المحفوظ هنا
   let raw = null; try { raw = boot || localStorage.getItem(KEY); } catch (e) { log('storage: ' + e); }
@@ -28,7 +31,7 @@ let loadFailed = false;
 function save() {
   const t = JSON.stringify(S);
   try { localStorage.setItem(KEY, t); } catch (e) { log('save: ' + e); if (!NATIVE) toast(L('امتلأت مساحة الحفظ. خذ نسخة احتياطية الآن.', 'Storage is full. Back up now.')); }
-  native('save', { json: t }); syncReminders();
+  native('save', { json: t, data: hasData(S) }); syncReminders();
 }
 
 const L = (ar, en) => S.settings.lang === 'en' ? en : ar;
@@ -44,6 +47,8 @@ const date = s => `${+s.slice(8)} ${month(+s.slice(5, 7) - 1)} ${s.slice(0, 4)}`
 const dateS = s => s.slice(0, 4) === now().slice(0, 4) ? `${+s.slice(8)} ${month(+s.slice(5, 7) - 1)}` : date(s);
 const cnt = (n, one, two, few, many, en1, enN) => S.settings.lang === 'en' ? `${n} ${n === 1 ? en1 : enN}` : n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${n} ${few}` : `${n} ${many}`;
 const days = n => cnt(n, 'يوم', 'يومين', 'أيام', 'يوماً', 'day', 'days');
+const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
+const ordAdd = n => S.settings.lang === 'en' ? `Amount ${n}` : 'المبلغ ' + (ORD[n - 1] || n);
 const months = n => cnt(n, 'شهر', 'شهرين', 'أشهر', 'شهراً', 'month', 'months');
 const parts = n => cnt(n, 'دفعة واحدة', 'دفعتين', 'دفعات', 'دفعة', 'payment', 'payments');
 const when = d => d === 0 ? L('اليوم', 'Today') : d === 1 ? L('بكرة', 'Tomorrow') : d > 0 ? L('بعد ', 'In ') + days(d) : L('متأخر ', '') + days(-d) + L('', ' late');

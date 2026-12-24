@@ -70,6 +70,7 @@ html[dir=rtl] .row{padding:14px 16px 14px 14px}
 .row .m b{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.45}
 .row .e{text-align:end;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
 .row .e .n{font-size:18px;font-weight:600;line-height:1.4}
+.row .e .xs .n{font-size:13px;font-weight:600}
 .note{display:block;margin-top:6px;padding-inline-start:10px;border-inline-start:2px solid var(--gold-fill);color:var(--mute);font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
 .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nw{white-space:nowrap}.tag{white-space:nowrap;display:inline-block;font-size:13px;font-weight:600;line-height:1.5;border-radius:6px;padding:1px 8px;background:var(--soft);color:var(--mute)}
@@ -117,6 +118,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink);box-sh
 .err{color:var(--out);font-size:14px;font-weight:600;margin-top:6px}
 .big-in{position:relative}.big-in input{font:650 32px/1.2 Alex!important;height:74px;text-align:center;direction:ltr;padding-inline:60px}
 .big-in span{position:absolute;inset-inline-end:18px;top:50%;transform:translateY(-50%);color:var(--mute)}
+.known{background:var(--gold-soft);border-radius:14px;padding:12px 14px;margin-top:10px}.known button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;padding:6px 14px;border-radius:12px;background:var(--page);font-weight:600}.known button span{flex:1}
+.picks{margin-top:8px}.picks .chip{min-height:44px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .with{display:flex;gap:8px}.with>input{flex:1;min-width:0}.with .btn{padding:0 14px;flex:none}
 .sw{display:flex;align-items:center;gap:12px;min-height:52px;width:100%}.sw>span{flex:1}

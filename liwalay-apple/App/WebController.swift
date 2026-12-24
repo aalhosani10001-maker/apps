@@ -1,11 +1,12 @@
 import ContactsUI
 import LocalAuthentication
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 import WebKit
 
 /// يعرض الواجهة المحفوظة داخل التطبيق ويربطها بخدمات الآيفون. لا يتصل بالإنترنت.
-final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, CNContactPickerDelegate {
+final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, CNContactPickerDelegate, UIDocumentPickerDelegate {
     private var web: WKWebView!
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
     private var crashes = 0
@@ -33,6 +34,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         view.addSubview(web)
+        Store.shared.onFolder = { [weak self] d in self?.reply("folder", d) }
         start()
     }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -42,6 +44,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         u.removeAllUserScripts()
         var js = "window.__DIAG__=\(quote("iOS \(UIDevice.current.systemVersion) restarts \(crashes)"));"
         if let t = Store.shared.load() { js += "window.__BOOT__=\(quote(t));" }
+        if let f = Store.shared.folderState, let d = try? JSONSerialization.data(withJSONObject: f) { js += "window.__FOLDER__=\(String(decoding: d, as: UTF8.self));" }
         u.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.loadFileURL(www.appendingPathComponent("index.html"), allowingReadAccessTo: www)
         mark("load")
@@ -62,7 +65,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard m.frameInfo.isMainFrame, let b = m.body as? [String: Any], let cmd = b["cmd"] as? String else { return }
         switch cmd {
-        case "save": do { try Store.shared.save(b["json"] as? String ?? "") } catch { fail(error) }
+        case "save":
+            let j = b["json"] as? String ?? ""
+            do { try Store.shared.save(j) } catch { fail(error) }
+            if b["data"] as? Bool == true { Store.shared.mirror(j) } // لا نكتب سجلاً فارغاً فوق النسخة الخارجية
+        case "pickFolder":
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; present(p, animated: true)
+        case "folderUse": Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -116,6 +125,12 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             n.add(UNNotificationRequest(identifier: "due\(i)", content: k, trigger: UNCalendarNotificationTrigger(dateMatching: w, repeats: false)))
         }
     }
+    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { if let u = urls.first { picked(u) } }
+    private func picked(_ u: URL) {
+        Store.shared.inspect(u) { r in
+            self.reply("folderPicked", r)
+        }
+    }
     func contactPicker(_ p: CNContactPickerViewController, didSelect c: CNContact) {
         reply("contact", ["name": CNContactFormatter.string(from: c, style: .fullName) ?? c.organizationName, "phone": c.phoneNumbers.first?.value.stringValue ?? ""])
     }
@@ -137,6 +152,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         let d = UserDefaults.standard
         if let js = d.string(forKey: "js") { w.evaluateJavaScript(js) { r, e in
             try? "\(String(describing: r)) \(String(describing: e))".write(to: Store.shared.docs.appendingPathComponent("js.txt"), atomically: true, encoding: .utf8) } }
+        if let f = d.string(forKey: "folder-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.picked(URL(fileURLWithPath: f)) } }
         if let k = d.string(forKey: "pdf") {
             w.evaluateJavaScript("document.getElementById('paper').innerHTML=R.build('\(k)','',true);1")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

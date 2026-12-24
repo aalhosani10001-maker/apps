@@ -19,7 +19,7 @@ shot() {
   xcrun simctl launch "$UDID" $BID "$@" > /dev/null; local s=$SECONDS
   while [ $((SECONDS - s)) -lt 120 ] && ! grep -q finish "$d/trace.txt" 2>/dev/null; do sleep 1; done
   echo "== $n ($((SECONDS - s))s) load $(sysctl -n vm.loadavg)" >> "$SHOTS/trace.txt"; cat "$d/trace.txt" >> "$SHOTS/trace.txt"; echo >> "$SHOTS/trace.txt"
-  sleep 5; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1
+  sleep 8; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1
 }
 sleep 45; shot 0-empty
 DOCS="$(xcrun simctl get_app_container "$UDID" $BID data)/Documents"
@@ -30,8 +30,24 @@ shot 3-form -js "A.editDebt('a')"
 shot 4-pdf -pdf all
 # حفظ عبر الجسر ثم إعادة تشغيل: يجب أن تبقى الدفعة
 shot 5-pay -js "A.tab('in');A.debt('a');A.settle('debt|a|0');JSON.stringify(S.debts[0].pays)"
-for k in 1 2 3 4 5 6; do shot 7-cold; done
 shot 6-relaunch -js "A.tab('in');A.debt('a')"
+# زيادة مبلغ
+shot 7-topup -js "A.tab('in');A.debt('a');A.topUp('a');document.querySelector('#amount').value='700';document.querySelector('#note').value='سلفة ثانية';document.querySelector('#save').click();1"
+shot 8-pick -js "A.newDebt('in');var i=document.querySelector('#person');i.value='محمد سالم';i.dispatchEvent(new Event('input',{bubbles:true}));1"
+# سيناريو المستخدم: مجلد خارجي ← حفظ ← حذف التطبيق ← تثبيت ← استرجاع
+F=/tmp/liw-folder; rm -rf $F; mkdir -p $F
+shot 9-folder -folder-test $F -js "A.tab('more');setTimeout(()=>addPay('a',12300,now(),'بعد المجلد'),3000);1"
+cp "$DOCS/liwalay.json" "$SHOTS/before.json"; ls -R $F > "$SHOTS/folder.txt"
+xcrun simctl uninstall "$UDID" $BID; xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/LiWalay.app
+shot 10-reinstalled
+shot 11-found -folder-test $F
+shot 12-restored -folder-test $F -js "var z=setInterval(()=>{var y=document.querySelector('#yes');if(y){clearInterval(z);y.click()}},200);1"
+DOCS="$(D)"; python3 - "$SHOTS/before.json" "$DOCS/liwalay.json" "$F/لي وعلي - النسخة الاحتياطية.json" >> "$SHOTS/folder.txt" 2>&1 <<'PY'
+import json,sys
+a,b,c=[json.load(open(p)) for p in sys.argv[1:]]
+k=lambda x:(x['debts'],x['circles'],x['settings']['lang'],x['settings']['theme'])
+print('مطابق بعد إعادة التثبيت:',k(a)==k(b),'| الملف الخارجي مطابق:',k(a)==k(c),'| مبالغ:',len(b['debts']),'جمعيات:',len(b['circles']),'| زيادات أ:',[x['amount'] for x in b['debts'][0]['adds']],[p['amount'] for p in b['debts'][0]['pays']])
+PY
 cp "$DOCS"/js.txt "$DOCS"/test.pdf "$DOCS"/pdf-error.txt "$SHOTS/" 2>/dev/null
 ls -R "$DOCS" > "$SHOTS/docs.txt"; python3 -c "import json,sys;print('محفوظ:',json.load(open(sys.argv[1]))['debts'][0]['pays'])" "$DOCS/liwalay.json" >> "$SHOTS/docs.txt"
 cp ~/Library/Logs/DiagnosticReports/LiWalay* "$SHOTS/" 2>/dev/null
