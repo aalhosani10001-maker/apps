@@ -40,7 +40,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         view.addSubview(web)
-        Store.shared.onFolder = { [weak self] d in self?.mark("folder \(d)"); self?.reply("folder", d) }
+        Vault.shared.onState = { [weak self] d in self?.mark("vault \(d)"); self?.reply("vault", d) }
         start()
     }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -50,12 +50,20 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         u.removeAllUserScripts()
         var js = "window.__DIAG__=\(quote("iOS \(UIDevice.current.systemVersion) restarts \(crashes)"));"
         if let t = Store.shared.load() { js += "window.__BOOT__=\(quote(t));" }
-        if let f = Store.shared.folderState, let d = try? JSONSerialization.data(withJSONObject: f) { js += "window.__FOLDER__=\(String(decoding: d, as: UTF8.self));" }
+        // بعد إعادة التثبيت: لا بيانات هنا، وفي الخزنة نسخة سابقة ← نعرضها ولا نكتب فوقها
+        if let v = Vault.shared.load() {
+            js += "window.__VAULTAT__=\(quote(Vault.stamp(v.at)));"
+            if !hasRecords(Store.shared.load()) { Vault.shared.hold = true; js += "window.__VAULT__=\(quote(v.json));" }
+        }
         u.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.loadFileURL(www.appendingPathComponent("index.html"), allowingReadAccessTo: www)
         mark("load")
     }
 
+    private func hasRecords(_ t: String?) -> Bool {
+        guard let t = t, let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
+        return ((o["debts"] as? [Any])?.count ?? 0) + ((o["circles"] as? [Any])?.count ?? 0) > 0
+    }
     private func quote(_ s: String) -> String {
         let d = (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8)
         return String(String(decoding: d, as: UTF8.self).dropFirst().dropLast())
@@ -74,16 +82,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         case "save":
             let j = b["json"] as? String ?? ""
             do { try Store.shared.save(j) } catch { fail(error) }
-            if b["data"] as? Bool == true { Store.shared.mirror(j) } // لا نكتب سجلاً فارغاً فوق النسخة الخارجية
-        case "pickFolder":
-            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; picker = p
-            mark("picker open"); present(p, animated: true)
-        case "folderUse": 
-            mark("use"); let j = b["json"] as? String ?? "", has = b["data"] as? Bool == true
-            #if DEBUG
-            if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { return Store.shared.useFolderOld(j, hasData: has) }
-            #endif
-            Store.shared.useFolder(j, hasData: has)
+            if b["data"] as? Bool == true { Vault.shared.save(j) } // السجل الفارغ لا يُكتب فوق المحفوظ
+        case "vaultAccept": Vault.shared.hold = false
+        case "vaultClear": Vault.shared.clear()
+        case "vaultList": reply("vaultList", ["items": Vault.shared.all().map { ["id": $0.id, "at": Vault.stamp($0.at), "json": $0.json] }])
+        case "importFile": // نسخة من الملف: الفتح في المكان لا يرجع للتطبيق مع بعض طرق التثبيت
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.json, .text, .data], asCopy: true)
+            p.delegate = self; picker = p; mark("import open"); present(p, animated: true)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -140,14 +145,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls.map { $0.lastPathComponent })"); picker = nil; if let u = urls.first { picked(u) } }
     func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled"); picker = nil }
     private func picked(_ u: URL) {
-        var go = Store.shared.inspect
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { go = Store.shared.inspectOld }
-        #endif
-        go(u) { r in
-            self.mark("inspected \(r.keys.sorted()) \(r["failed"] ?? "")")
-            self.reply("folderPicked", r)
-        }
+        let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+        do { reply("imported", ["json": try String(contentsOf: u, encoding: .utf8)]) } catch { mark("import failed \(error)"); reply("imported", ["json": ""]) }
     }
     func contactPicker(_ p: CNContactPickerViewController, didSelect c: CNContact) {
         reply("contact", ["name": CNContactFormatter.string(from: c, style: .fullName) ?? c.organizationName, "phone": c.phoneNumbers.first?.value.stringValue ?? ""])
@@ -171,7 +170,6 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         let d = UserDefaults.standard
         if let js = d.string(forKey: "js") ?? ProcessInfo.processInfo.environment["LIW_JS"] { w.evaluateJavaScript(js) { r, e in
             try? "\(String(describing: r)) \(String(describing: e))".write(to: Store.shared.docs.appendingPathComponent("js.txt"), atomically: true, encoding: .utf8) } }
-        if let f = d.string(forKey: "folder-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.picked(URL(fileURLWithPath: f)) } }
         if let k = d.string(forKey: "pdf") {
             w.evaluateJavaScript("document.getElementById('paper').innerHTML=R.build('\(k)','',true);1")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

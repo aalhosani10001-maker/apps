@@ -6,8 +6,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "5"
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -41,18 +41,6 @@ targets:
         NSFaceIDUsageDescription: لفتح التطبيق وحماية بياناتك المالية
         NSContactsUsageDescription: لاختيار اسم ورقم شخص من جهات الاتصال
         ITSAppUsesNonExemptEncryption: false
-  LiWalayUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - UITests
-    dependencies:
-      - target: LiWalay
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.liwalay.uitests
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: LiWalay
 schemes:
   LiWalay:
     build:
@@ -60,9 +48,5 @@ schemes:
         LiWalay: all
     run:
       config: Debug
-    test:
-      config: Debug
-      targets:
-        - LiWalayUITests
     archive:
       config: Release

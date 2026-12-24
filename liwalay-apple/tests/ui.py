@@ -64,11 +64,12 @@ with sync_playwright() as pw:
     # مجلد الحفظ (جسر وهمي)
     c=b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1.5); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e)))
     p.add_init_script("window.OUT=[];window.webkit={messageHandlers:{app:{postMessage:m=>OUT.push(m)}}}"); p.goto('file://'+W+'/index.html'); p.wait_for_timeout(500); shot(p,'60-first')
-    J=json.dumps(SEED); p.evaluate("j=>fromApp('folderPicked',{name:'ديوني',json:j,at:'2026-12-20 10:00'})",J); shot(p,'61-found',False)
-    assert not p.evaluate("OUT.some(m=>m.cmd==='folderUse')"),'لا كتابة قبل القرار'
-    p.click('#yes'); assert p.evaluate("[S.debts.length,S.circles.length]")==[6,2] and p.evaluate("OUT.filter(m=>m.cmd==='folderUse').length")==1
-    p.evaluate("addPay('a',100,now(),'');fromApp('folderPicked',{name:'ديوني',json:%s,at:''})"%json.dumps(J)); assert p.locator('#keep').count()==1; p.click('#keep'); assert p.evaluate("debt('a').pays.length")==1
-    p.evaluate("fromApp('folder',{name:'ديوني',at:'2026-12-24 07:00'});A.tab('more')"); shot(p,'62-more'); p.evaluate("fromApp('folder',{name:'ديوني',error:'x'});A.tab('home')"); shot(p,'63-err')
+    J=json.dumps(SEED); q=c.new_page(); q.on('pageerror',lambda e:errs.append(str(e)))
+    q.add_init_script("window.OUT=[];window.webkit={messageHandlers:{app:{postMessage:m=>OUT.push(m)}}};window.__VAULTAT__='2026-12-24 07:00';window.__VAULT__="+json.dumps(J)); q.goto('file://'+W+'/index.html'); q.wait_for_timeout(500); shot(q,'61-found',False)
+    q.click('[data-a=close] >> nth=0'); assert q.evaluate("S.debts.length")==0; q.click('[data-a=vaultBack]'); q.click('#yes'); assert q.evaluate("[S.debts.length,S.circles.length,OUT.filter(m=>m.cmd==='save'&&m.data).length>0]")==[6,2,True]
+    q.evaluate("fromApp('vault',{at:'2026-12-24 11:00'});A.tab('more')"); shot(q,'62-more'); q.evaluate("j=>fromApp('vaultList',{items:[{id:'main',at:'2026-12-24 11:00',json:j},{id:'prev',at:'2026-12-23 20:10',json:j}]})",J); shot(q,'63-copies',False)
+    q.click('[data-v="1"]'); q.click('#yes'); q.evaluate("j=>fromApp('imported',{json:j})",J); assert q.locator('#yes').count()==1; q.click('#yes'); q.evaluate("fromApp('imported',{json:'x'})"); assert q.locator('#yes').count()==0
+    q.evaluate("A.wipe()"); q.click('#yes'); assert q.evaluate("OUT.some(m=>m.cmd==='vaultClear')&&!hasData(S)"); q.evaluate("fromApp('vault',{error:'vault -34018'});A.tab('more')"); shot(q,'64-err')
     p=page()
     # نسخة احتياطية ذهاباً وإياباً + ملف خبيث
     assert p.evaluate("JSON.stringify(readRaw(JSON.stringify(S)))===JSON.stringify(S)")

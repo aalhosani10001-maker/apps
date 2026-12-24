@@ -37,7 +37,7 @@ const A = {
   },
   topUp(x) { topUpForm(debt(x)); },
   delAdd(x) { const [id, a] = x.split('|'); change(() => { Core.dropAdd(debt(id), a); }, L('حُذف المبلغ من السجل', 'Amount removed')); },
-  folder() { native('pickFolder'); },
+  vault() { native('vaultList'); }, vaultBack() { offerVault(); },
   delDebt(x) { nav.pop(); change(() => { S.debts = S.debts.filter(d => d.id !== x); }, L('حُذف المبلغ', 'Record deleted')); },
   stopRepeat(x) { change(() => { Core.stopRepeat(debt(x), now()); }, L('توقف التكرار', 'Stopped repeating')); },
   delCircle(x) { nav.pop(); change(() => { S.circles = S.circles.filter(c => c.id !== x); }, L('حُذفت الجمعية', 'Circle deleted')); },
@@ -59,10 +59,9 @@ const A = {
   ics(x) { sendICS(Core.events({ debts: [debt(x)], circles: [] }, now(), far())); }, icsCircle(x) { sendICS(Core.events({ debts: [], circles: [circle(x)] }, now(), far())); }, icsAll() { sendICS(Core.events(S, now(), far())); },
   backup() { S.settings.lastBackup = now(); save(); giveFile(`liwalay-backup-${now()}.json`, JSON.stringify({ app: 'liwalay', at: new Date().toISOString(), ...S }), 'application/json'); render(); },
   restore() {
+    if (NATIVE) return native('importFile');
     const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.style.display = 'none'; document.body.append(f);
-    f.onchange = async () => { let c = null; try { c = readRaw(await f.files[0].text()); } catch (e) { log('import: ' + e); } f.remove(); if (!c) return toast(L('هذا الملف ليس نسخة احتياطية من التطبيق', 'That file isn’t a backup from this app'));
-      ask(L('استيراد النسخة', 'Import backup'), L(`في الملف ${cnt(c.debts.length, 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}. ستحل محل البيانات الحالية على هذا الجهاز.`, `The file has ${c.debts.length} records and ${c.circles.length} circles. It will replace what’s on this device.`), L('استيراد', 'Import'), () => { const lock = S.settings.lock, pin = S.settings.pin; loadFailed = false; change(() => { S = c; S.settings.lock = lock; S.settings.pin = pin; }, L('تم الاستيراد', 'Imported')); }, ''); };
-    f.click();
+    f.onchange = async () => { let t = ''; try { t = await f.files[0].text(); } catch (e) { log('import: ' + e); } f.remove(); importText(t); }; f.click();
   },
   csv() {
     const t = now(), rows = [[L('الجهة', 'Side'), L('النوع', 'Type'), L('الاسم', 'Name'), L('السبب', 'For'), L('المبلغ', 'Amount'), L('المدفوع', 'Paid'), L('المتبقي', 'Left'), L('الموعد القادم', 'Next due'), L('ملاحظة', 'Note')]];
@@ -72,7 +71,7 @@ const A = {
   },
   set(x) { const [k, v] = x.split('|'); S.settings[k] = v; save(); native('theme', { theme: S.settings.theme }); render(); },
   diag() { const t = `${VERSION} ${NATIVE ? 'app' : 'web'}\n${navigator.userAgent}\n${S.debts.length}/${S.circles.length}\n${(window.__DIAG__ || '')}\n${LOG.join('\n') || 'OK'}`; const h = openSheet(L('سجل التشخيص', 'Diagnostics log'), `<textarea readonly dir="ltr" style="min-height:220px">${esc(t)}</textarea>`, `<button type="button" class="btn" id="c">${L('نسخ', 'Copy')}</button>`); h.querySelector('#c').onclick = () => copyText(t); },
-  wipe() { ask(L('حذف كل البيانات', 'Delete all data'), L('تُحذف كل المبالغ والجمعيات من هذا الجهاز. خذ نسخة احتياطية قبلها إن كنت تحتاجها.', 'All records and circles are removed from this device. Back up first if you need them.'), L('احذف الكل', 'Delete all'), () => { nav.length = 0; nav.push({ v: 'home' }); change(() => { const s = S.settings; S = blank(); S.settings = { ...s, lastBackup: '' }; }, L('حُذفت كل البيانات', 'All data deleted')); }); }
+  wipe() { ask(L('حذف كل البيانات', 'Delete all data'), L('تُحذف كل المبالغ والجمعيات من هذا الجهاز. خذ نسخة احتياطية قبلها إن كنت تحتاجها.', 'All records and circles are removed from this device. Back up first if you need them.'), L('احذف الكل', 'Delete all'), () => { nav.length = 0; nav.push({ v: 'home' }); change(() => { const s = S.settings; S = blank(); S.settings = { ...s, lastBackup: '' }; }, L('حُذفت كل البيانات', 'All data deleted')); native('vaultClear'); VSTATE = {}; VAULT = null; }); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !A[b.dataset.a]) return; A[b.dataset.a](b.dataset.x || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetStack.length) closeSheet(); if (e.key === 'Tab' && sheetStack.length) { const f = [...sheetStack[sheetStack.length - 1].host.querySelectorAll('button:not(:disabled),input,select,textarea,summary')].filter(x => x.offsetParent), a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } });
@@ -108,26 +107,23 @@ window.fromApp = (cmd, d) => {
   if (cmd === 'auth') { if (d.tag === 'enable') { S.settings.lock = !!d.ok; save(); render(); if (!d.ok) toast(L('لم يُفعّل القفل. تأكد أن للجهاز رمز دخول.', 'Lock not enabled. Check the device has a passcode.')); } else if (d.ok) { const k = document.getElementById('lock'); k.hidden = true; k.innerHTML = ''; } }
   else if (cmd === 'notify') { S.settings.remind = !!d.ok; save(); render(); toast(d.ok ? L('التذكيرات مفعّلة', 'Reminders are on') : L('اسمح بالإشعارات من إعدادات الآيفون أولاً', 'Allow notifications in iPhone Settings first')); }
   else if (cmd === 'contact' && contactCb) { contactCb(d.name || '', d.phone || ''); contactCb = null; }
-  else if (cmd === 'folder') { FOLDER = d.name ? d : null; if (d.error) log('folder: ' + d.error); if (d.confirm) toast(d.error ? L('لم ينجح الحفظ في هذا المجلد. جرّب مجلداً آخر.', 'Saving to that folder failed. Try another.') : L('تم. كل تعديل يُحفظ في ', 'Done. Every change is saved in ') + d.name); if (!sheetStack.length && ['more', 'home'].includes(cur_().v)) { const y = scrollY; render(); scrollTo(0, y); } }
+  else if (cmd === 'vault') { VSTATE = d.error ? { ...VSTATE, error: d.error } : d; if (d.error) log('vault: ' + d.error); if (!sheetStack.length && cur_().v === 'more') { const y = scrollY; render(); scrollTo(0, y); } }
+  else if (cmd === 'vaultList') vaultList(d.items || []);
+  else if (cmd === 'imported') importText(d.json);
   else if (cmd === 'log') log(d.text);
-  else if (cmd === 'folderPicked') folderPicked(d);
   else if (cmd === 'error') { log('app: ' + d.text); toast(L('تعذّر إكمال العملية', 'Couldn’t complete that')); }
 };
-/* اختيار مجلد الحفظ: لا يُكتب فيه شيء قبل أن نعرف ما بداخله، حتى لا يمحو تطبيق جديد فارغ نسخة قديمة */
-function folderPicked(d) {
-  if (d.own) return toast(L('هذا مجلد التطبيق نفسه ويُحذف معه. اختر مجلداً آخر، مثل آي كلاود.', 'That’s the app’s own folder and is deleted with it. Choose another, such as iCloud Drive.'));
-  if (d.failed) { log('folder: ' + d.failed); return ask(L('لم يسمح النظام بهذا المجلد', 'That folder can’t be used'), L('أنشئ مجلداً جديداً داخل آي كلاود، افتحه، ثم اضغط زر الفتح. لا تختر الصفحة الرئيسية نفسها.', 'Create a new folder inside iCloud Drive, go into it, then tap Open. Don’t pick the top level itself.'), L('اختر مجلداً آخر', 'Choose another'), () => native('pickFolder'), ''); }
-  if (d.unreadable) return toast(L('النسخة موجودة لكنها لم تنزل من السحابة بعد. تأكد من الإنترنت واختر المجلد مرة ثانية.', 'The backup is there but hasn’t downloaded yet. Check your connection and choose the folder again.'));
-  const use = () => native('folderUse', { json: JSON.stringify(S), data: hasData(S) });
-  if (!d.json) return use();
-  let c = null; try { c = readRaw(d.json); } catch (e) { log('folder read: ' + e); }
-  if (!c) return ask(L('الملف الموجود لا يُقرأ', 'The file there can’t be read'), L('في المجلد نسخة تالفة. نحتفظ بها جانباً ونحفظ بياناتك الحالية؟', 'The folder has a damaged backup. Keep it aside and save your current data?'), L('احفظ الحالية', 'Save current'), use, '');
-  const info = L(`${cnt(c.debts.length, 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}`, `${c.debts.length} records and ${c.circles.length} circles`), at = d.at ? L('، آخر حفظ ', ', last saved ') + num(esc(d.at)) : '';
-  const back = () => { loadFailed = false; nav.length = 0; nav.push({ v: 'home' }); change(() => { S = c; }, L('رجع كل شيء مثل ما كان', 'Everything is back')); use(); if (S.settings.remind) native('askNotify'); };
-  if (!hasData(S)) return ask(L('وجدنا بياناتك', 'Found your data'), info + at + '.', L('استرجع الكل', 'Restore all'), back, 'in');
-  const same = JSON.stringify([c.debts, c.circles]) === JSON.stringify([S.debts, S.circles]); if (same) return use();
-  const h = openSheet(L('في المجلد نسخة سابقة', 'There’s an earlier backup'), `<p>${info}${at}.</p><p class="mute sm" style="margin-top:8px">${L('أي خيار تختاره، تبقى النسخة القديمة محفوظة جانباً في المجلد.', 'Either way, the old copy is kept aside in the folder.')}</p>`, `<button type="button" class="btn q" id="keep">${L('احفظ بياناتي الحالية', 'Save my current data')}</button><button type="button" class="btn in" id="yes">${L('استرجع النسخة', 'Restore backup')}</button>`);
-  h.querySelector('#keep').onclick = () => { closeSheet(); use(); }; h.querySelector('#yes').onclick = () => { closeSheet(); back(); };
+const countOf = c => L(`${cnt(c.debts.length, 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}`, `${c.debts.length} records and ${c.circles.length} circles`);
+function bringBack(c) { if (c === VAULT) native('vaultAccept'); loadFailed = false; VAULT = null; nav.length = 0; nav.push({ v: 'home' }); change(() => { S = c; }, L('رجع كل شيء مثل ما كان', 'Everything is back')); if (S.settings.remind) native('askNotify'); }
+function offerVault() { if (VAULT) ask(L('وجدنا بياناتك السابقة', 'Found your earlier data'), `${countOf(VAULT)}${VSTATE.at ? L('، آخر حفظ ', ', last saved ') + num(esc(VSTATE.at)) : ''}.`, L('استرجع الكل', 'Restore all'), () => bringBack(VAULT), 'in'); }
+function vaultList(items) {
+  const N = { main: L('آخر حفظ', 'Latest'), prev: L('حفظ يوم سابق', 'Earlier day'), old: L('قبل البدء من جديد', 'Before starting over') }, l = items.map(x => { try { return { ...x, c: readRaw(x.json) }; } catch (e) { return null; } }).filter(x => x && x.c);
+  const h = openSheet(L('النسخ المحفوظة تلقائياً', 'Automatic copies'), l.length ? `<div class="sheet">${l.map((x, i) => `<button type="button" class="row" data-v="${i}"><span class="m"><b>${N[x.id]}</b><span class="sm mute">${num(esc(x.at))}</span><br><span class="sm mute">${countOf(x.c)}</span></span><span class="tag" style="align-self:center">${L('استرجع', 'Restore')}</span></button>`).join('')}</div>` : `<p class="mute">${L('لا توجد نسخ بعد. تُحفظ أول نسخة عند إضافة مبلغ.', 'No copies yet. The first is saved when you add a record.')}</p>`);
+  h.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const c = l[+b.dataset.v].c; closeSheet(); if (!hasData(S)) return bringBack(c); ask(L('استرجاع النسخة', 'Restore this copy'), L(`${countOf(c)}، تحل محل البيانات الحالية.`, `${countOf(c)} will replace what you have now.`), L('استرجع', 'Restore'), () => bringBack(c), ''); });
+}
+function importText(t) {
+  let c = null; try { c = readRaw(t); } catch (e) { log('import: ' + e); } if (!c) return toast(L('هذا الملف ليس نسخة احتياطية من التطبيق', 'That file isn’t a backup from this app'));
+  ask(L('استيراد النسخة', 'Import backup'), L(`في الملف ${countOf(c)}. ستحل محل البيانات الحالية على هذا الجهاز.`, `The file has ${countOf(c)}. It will replace what’s on this device.`), L('استيراد', 'Import'), () => { const lock = S.settings.lock, pin = S.settings.pin; loadFailed = false; change(() => { S = c; S.settings.lock = lock; S.settings.pin = pin; }, L('تم الاستيراد', 'Imported')); }, '');
 }
 let hidAt = 0, day = now();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { hidAt = Date.now(); return; } if (hidAt && Date.now() - hidAt > 60000) showLock(); if (now() !== day) { day = now(); refreshRepeats(); if (!sheetStack.length) render(); } });
@@ -135,5 +131,5 @@ function refreshRepeats() { const a = JSON.stringify(S.debts); S.debts.forEach(d
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') render(); });
 window.addEventListener('storage', e => { if (e.key === KEY && e.newValue && !NATIVE) { try { S = readRaw(e.newValue); if (!sheetStack.length) render(); } catch (_) {} } });
 
-refreshRepeats(); render(); showLock(); native('theme', { theme: S.settings.theme });
+refreshRepeats(); render(); showLock(); if (VAULT && !hasData(S)) offerVault(); else if (NATIVE && hasData(S)) save(); // يبدأ الحفظ التلقائي من أول فتح بعد التحديث native('theme', { theme: S.settings.theme });
 if (!NATIVE && /^https?:$/.test(location.protocol)) { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => log('sw: ' + e)); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }

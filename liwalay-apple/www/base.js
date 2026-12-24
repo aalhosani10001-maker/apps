@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة، الحفظ، اللغة، والجسر مع تطبيق الآيفون */
-const VERSION = '1.2.0', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.3.0', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, data) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(data || {}) }); };
 const DEF = { lang: 'ar', theme: 'auto', name: '', remind: false, before: 1, hour: 9, lock: false, pin: '', lastBackup: '', monthly: 0 };
 const blank = () => ({ v: 1, settings: { ...DEF }, debts: [], circles: [] });
@@ -18,10 +18,11 @@ function applySettings(s) {
 }
 function readRaw(text) { const c = Core.clean(JSON.parse(text)); if (c) c.settings = applySettings(c.settings); return c; }
 let loadFailed = false;
-/* مجلد الحفظ التلقائي خارج التطبيق (آيفون): { name, at, error } */
-let FOLDER = window.__FOLDER__ || null;
+/* الخزنة: حفظ تلقائي يبقى بعد حذف التطبيق (آيفون). VAULT = نسخة سابقة تنتظر قرار المستخدم */
+let VSTATE = window.__VAULTAT__ ? { at: window.__VAULTAT__ } : {}, VAULT = null;
 const hasData = s => s.debts.length + s.circles.length > 0;
 (function load() {
+  if (window.__VAULT__) try { VAULT = readRaw(window.__VAULT__); } catch (e) { log('vault: ' + e); }
   const boot = window.__BOOT__; // تطبيق الآيفون يمرّر الملف المحفوظ هنا
   let raw = null; try { raw = boot || localStorage.getItem(KEY); } catch (e) { log('storage: ' + e); }
   if (!raw) return;
