@@ -78,7 +78,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         case "pickFolder":
             let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; picker = p
             mark("picker open"); present(p, animated: true)
-        case "folderUse": mark("use"); UserDefaults.standard.bool(forKey: "oldway") ? Store.shared.useFolderOld(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true) : Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
+        case "folderUse": mark("use"); (ProcessInfo.processInfo.environment["LIW_OLD"] == "1") ? Store.shared.useFolderOld(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true) : Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -135,7 +135,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls.map { $0.lastPathComponent })"); picker = nil; if let u = urls.first { picked(u) } }
     func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled"); picker = nil }
     private func picked(_ u: URL) {
-        let go = UserDefaults.standard.bool(forKey: "oldway") ? Store.shared.inspectOld : Store.shared.inspect
+        let go = (ProcessInfo.processInfo.environment["LIW_OLD"] == "1") ? Store.shared.inspectOld : Store.shared.inspect
         go(u) { r in
             self.mark("inspected \(r.keys.sorted()) \(r["failed"] ?? "")")
             self.reply("folderPicked", r)
@@ -161,7 +161,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         #if DEBUG
         // لفحص المحاكي فقط: -js "كود" و -pdf "نوع"
         let d = UserDefaults.standard
-        if let js = d.string(forKey: "js") { w.evaluateJavaScript(js) { r, e in
+        if let js = d.string(forKey: "js") ?? ProcessInfo.processInfo.environment["LIW_JS"] { w.evaluateJavaScript(js) { r, e in
             try? "\(String(describing: r)) \(String(describing: e))".write(to: Store.shared.docs.appendingPathComponent("js.txt"), atomically: true, encoding: .utf8) } }
         if let f = d.string(forKey: "folder-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.picked(URL(fileURLWithPath: f)) } }
         if let k = d.string(forKey: "pdf") {
