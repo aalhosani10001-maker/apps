@@ -1,0 +1,52 @@
+name: Kashif
+options:
+  bundleIdPrefix: com.abdelaziz
+  deploymentTarget:
+    iOS: "15.0"
+  developmentLanguage: ar
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  Kashif:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Resources
+      - path: www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.kashif
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Info-app.plist
+      properties:
+        CFBundleDisplayName: كاشف
+        CFBundleName: كاشف
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {UIColorName: LaunchBG}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSBluetoothAlwaysUsageDescription: للاتصال بقطعة فحص السيارة عن طريق البلوتوث
+        NSLocalNetworkUsageDescription: للاتصال بقطعة فحص السيارة عن طريق الواي فاي
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  Kashif:
+    build:
+      targets:
+        Kashif: all
+    run:
+      config: Debug
+    archive:
+      config: Release
