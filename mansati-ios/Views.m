@@ -130,6 +130,13 @@ void MNRTLStart(UIScrollView *s) {
     self.badgeBox.frame = CGRectMake(6, 6, wn + wd, 18);
     self.badgeNew.frame = CGRectMake(0, 0, wn, 18);
     self.badgeDay.frame = CGRectMake(wn, 0, wd, 18);   // العربي: «نزلت اليوم» يمين، والعدد يسار
+    // 4.8: إذا الشارة وصلت لعلامة الحفظ/المشاهدة، ننزل العلامات تحت الشارة بدل ما تغطي الكلام
+    if (!self.badgeBox.hidden) {
+        CGFloat minX = self.contentView.bounds.size.width;
+        for (UIView *m in @[self.seenMark, self.favMark]) if (!m.hidden) minX = MIN(minX, m.frame.origin.x);
+        if (CGRectGetMaxX(self.badgeBox.frame) > minX - 4)
+            for (UIView *m in @[self.seenMark, self.favMark]) if (!m.hidden) { CGRect f = m.frame; f.origin.y = CGRectGetMaxY(self.badgeBox.frame) + 4; m.frame = f; }
+    }
     CGSize is = [self.icons systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
     self.icons.frame = CGRectMake(w - is.width - 6, ph - 24, is.width, 18);
     self.name.frame = CGRectMake(0, ph + 3, w, 20);

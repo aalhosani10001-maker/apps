@@ -127,3 +127,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 4.7
 - Two-part badge on «مسلسلاتي» posters: yellow «نزلت اليوم» / pale «نزلت أمس» (freshest unseen aired 0/1 days ago, MNTitle.badgeDay) + dark «باقي N». Count badges now say «باقي N حلقات». Hero sub adds «· باقي N». Widget snapshot badge = «نزلت اليوم · باقي 8», widget Badge splits it (widget 4.7 vendored).
+
+## 4.8
+- Poster marks (bookmark/check) drop below the badge when the badge reaches them (was covering «نزلت اليوم»).
