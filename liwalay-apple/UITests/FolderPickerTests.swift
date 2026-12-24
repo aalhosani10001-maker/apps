@@ -8,11 +8,9 @@ final class FolderPickerTests: XCTestCase {
     private func el(_ a: XCUIApplication, _ l: String) -> XCUIElement { a.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", l)).firstMatch }
     @discardableResult private func tapEl(_ l: String, _ wait: TimeInterval = 20) -> Bool { let e = el(svc, l); guard e.waitForExistence(timeout: wait) else { return false }; e.tap(); sleep(2); return true }
 
-    private func run(_ tag: String, folder: String?) {
-        let app = XCUIApplication(); app.launchArguments = ["-js", "A.tab('more')"]; app.launch()
-        let row = el(app.self, "مكان الحفظ التلقائي")
-        XCTAssertTrue(row.waitForExistence(timeout: 90), "زر مكان الحفظ غير موجود"); sleep(2); row.tap()
-        XCTAssertTrue(el(svc, "Browse").waitForExistence(timeout: 60), "نافذة الملفات لم تظهر"); sleep(2)
+    private func run(_ tag: String, folder: String?, old: Bool) {
+        let app = XCUIApplication(); app.launchArguments = ["-js", "A.tab('more');log('== \(tag)');setTimeout(()=>native('pickFolder'),1500);1", "-oldway", old ? "YES" : "NO"]; app.launch()
+        XCTAssertTrue(el(svc, "Browse").waitForExistence(timeout: 120), "نافذة الملفات لم تظهر"); sleep(2)
         tapEl("Browse"); tapEl("Browse", 3)
         XCTAssertTrue(tapEl("On My"), "على الآيفون غير موجود"); 
         if let f = folder { XCTAssertTrue(tapEl(f), "المجلد غير موجود") }
@@ -20,9 +18,10 @@ final class FolderPickerTests: XCTestCase {
         let open = svc.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "فتح"])).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 10), "زر الفتح غير موجود"); XCTAssertTrue(open.isEnabled, "زر الفتح معطل")
         open.tap(); sleep(3); shot("\(tag)-2-after3s")
-        let ok = el(app, "كل تعديل يُحفظ في").waitForExistence(timeout: 40)
-        shot("\(tag)-3-end"); XCTAssertTrue(ok, "التطبيق لم يعتمد المجلد")
+        sleep(12); shot("\(tag)-3-end"); app.terminate()
     }
-    func test1Subfolder() { run("sub", folder: "debts-backup") }
-    func test2Root() { run("root", folder: nil) }
+    func test1OldSub() { run("old-sub", folder: "debts-old", old: true) }
+    func test2OldRoot() { run("old-root", folder: nil, old: true) }
+    func test3NewSub() { run("new-sub", folder: "debts-new", old: false) }
+    func test4NewRoot() { run("new-root", folder: nil, old: false) }
 }

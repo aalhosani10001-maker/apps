@@ -10,12 +10,18 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     private var web: WKWebView!
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
     private var crashes = 0
+    private var finished = false
+    private var picker: UIDocumentPickerViewController?
     private var trace: [String] = []
     private let t0 = Date()
     /// خط زمني للفتح: يظهر في سجل التشخيص، ويُكتب ملفاً في نسخة الفحص
     private func mark(_ s: String) {
-        trace.append(String(format: "%.2f ", Date().timeIntervalSince(t0)) + s)
+        let line = String(format: "%.2f ", Date().timeIntervalSince(t0)) + s
+        trace.append(line); if trace.count > 80 { trace.removeFirst() }
+        if finished { reply("log", ["text": line]) }
         #if DEBUG
+        let all = Store.shared.docs.appendingPathComponent("trace-all.txt")
+        try? (((try? String(contentsOf: all, encoding: .utf8)) ?? "") + line + "\n").write(to: all, atomically: true, encoding: .utf8)
         try? trace.joined(separator: "\n").write(to: Store.shared.docs.appendingPathComponent("trace.txt"), atomically: true, encoding: .utf8)
         #endif
     }
@@ -70,8 +76,9 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             do { try Store.shared.save(j) } catch { fail(error) }
             if b["data"] as? Bool == true { Store.shared.mirror(j) } // لا نكتب سجلاً فارغاً فوق النسخة الخارجية
         case "pickFolder":
-            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; present(p, animated: true)
-        case "folderUse": mark("use"); Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; picker = p
+            mark("picker open"); present(p, animated: true)
+        case "folderUse": mark("use"); UserDefaults.standard.bool(forKey: "oldway") ? Store.shared.useFolderOld(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true) : Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -125,11 +132,12 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             n.add(UNNotificationRequest(identifier: "due\(i)", content: k, trigger: UNCalendarNotificationTrigger(dateMatching: w, repeats: false)))
         }
     }
-    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls)"); if let u = urls.first { picked(u) } }
-    func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled") }
+    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls.map { $0.lastPathComponent })"); picker = nil; if let u = urls.first { picked(u) } }
+    func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled"); picker = nil }
     private func picked(_ u: URL) {
-        Store.shared.inspect(u) { r in
-            self.mark("inspected \(r.keys.sorted()) own=\(r["own"] ?? 0)")
+        let go = UserDefaults.standard.bool(forKey: "oldway") ? Store.shared.inspectOld : Store.shared.inspect
+        go(u) { r in
+            self.mark("inspected \(r.keys.sorted()) \(r["failed"] ?? "")")
             self.reply("folderPicked", r)
         }
     }
@@ -148,6 +156,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { mark("fail0 \(e)") }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         mark("finish")
+        finished = true
         w.evaluateJavaScript("window.__DIAG__+=\(quote("\n" + trace.joined(separator: "\n")));1")
         #if DEBUG
         // لفحص المحاكي فقط: -js "كود" و -pdf "نوع"
