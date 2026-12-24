@@ -10,7 +10,6 @@ final class Store {
     private var backups: URL { docs.appendingPathComponent("النسخ التلقائية", isDirectory: true) }
     private let queue = DispatchQueue(label: "store")
     private let cloud = DispatchQueue(label: "folder")
-    private var pending: URL?
     /// يبلّغ الواجهة بحالة المجلد
     var onFolder: (([String: Any]) -> Void)?
 
@@ -110,7 +109,8 @@ final class Store {
             }
         }
     }
-    // <قديم للمقارنة>
+    #if DEBUG // طريقة 1.1.0 للمقارنة في الاختبار فقط
+    private var pending: URL?
     /// يقرأ ما في المجلد المختار دون كتابة أي شيء
     func inspectOld(_ url: URL, _ done: @escaping ([String: Any]) -> Void) {
         let a = url.resolvingSymlinksInPath().path, own = docs.resolvingSymlinksInPath().path
@@ -145,7 +145,7 @@ final class Store {
             hasData ? mirror(json) : onFolder?(folderState ?? [:])
         } catch { folderFailed(error) }
     }
-    // </قديم>
+    #endif
     private func dailyDir(_ u: URL) throws -> URL {
         let d = u.appendingPathComponent("نسخ يومية", isDirectory: true); try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d
     }

@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة، الحفظ، اللغة، والجسر مع تطبيق الآيفون */
-const VERSION = '1.1.0', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.1.1', KEY = 'liwalay.data', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, data) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(data || {}) }); };
 const DEF = { lang: 'ar', theme: 'auto', name: '', remind: false, before: 1, hour: 9, lock: false, pin: '', lastBackup: '', monthly: 0 };
 const blank = () => ({ v: 1, settings: { ...DEF }, debts: [], circles: [] });

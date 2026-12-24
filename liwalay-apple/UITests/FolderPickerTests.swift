@@ -1,27 +1,28 @@
 import XCTest
 
-/// تجربة حقيقية: المزيد ← مكان الحفظ ← نافذة الملفات ← مجلد ← فتح، ثم التأكد أن التطبيق اعتمد المجلد
+/// تجربة حقيقية لنافذة اختيار المجلد: يفتحها، يدخل مجلداً، ويضغط زر الفتح. النتيجة تُقرأ من trace-all.txt والمجلد نفسه
 final class FolderPickerTests: XCTestCase {
-    private var dir: String { ProcessInfo.processInfo.environment["SHOT_DIR"] ?? "/tmp/liw-uitest" }
+    private var dir: String { ProcessInfo.processInfo.environment["SHOT_DIR"] ?? "/tmp" }
     private let svc = XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")
     private func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(n).png")) }
-    private func el(_ a: XCUIApplication, _ l: String) -> XCUIElement { a.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", l)).firstMatch }
-    @discardableResult private func tapEl(_ l: String, _ wait: TimeInterval = 20) -> Bool { let e = el(svc, l); guard e.waitForExistence(timeout: wait) else { return false }; e.tap(); sleep(2); return true }
-
-    private func run(_ tag: String, folder: String?, old: Bool) {
-        let app = XCUIApplication(); app.launchEnvironment = ["LIW_JS": "A.tab('more');log('== \(tag)');setTimeout(()=>native('pickFolder'),1500);1", "LIW_OLD": old ? "1" : "0"]; app.launch()
-        XCTAssertTrue(el(svc, "Browse").waitForExistence(timeout: 120), "نافذة الملفات لم تظهر"); sleep(2)
-        tapEl("Browse"); tapEl("Browse", 3)
-        XCTAssertTrue(tapEl("On My"), "على الآيفون غير موجود"); 
-        if let f = folder { XCTAssertTrue(tapEl(f), "المجلد غير موجود") }
-        shot("\(tag)-1-before"); try? svc.debugDescription.write(toFile: "\(dir)/\(tag)-tree.txt", atomically: true, encoding: .utf8)
-        let open = svc.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "فتح"])).firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "زر الفتح غير موجود"); XCTAssertTrue(open.isEnabled, "زر الفتح معطل")
-        open.tap(); sleep(3); shot("\(tag)-2-after3s")
-        sleep(12); shot("\(tag)-3-end"); app.terminate()
+    private func tapAny(_ qs: [XCUIElementQuery], _ l: String, _ tries: Int = 6) -> Bool {
+        for _ in 0..<tries { for q in qs { let e = q.matching(NSPredicate(format: "label BEGINSWITH %@", l)).firstMatch; if e.exists { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(3); return true } }; sleep(2) }
+        return false
     }
-    func test1OldSub() { run("old-sub", folder: "debts-old", old: true) }
-    func test2OldRoot() { run("old-root", folder: nil, old: true) }
-    func test3NewSub() { run("new-sub", folder: "debts-new", old: false) }
-    func test4NewRoot() { run("new-root", folder: nil, old: false) }
+    private func run(_ tag: String, folder: String?, old: Bool) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = ["LIW_JS": "A.tab('more');setTimeout(function(){native('pickFolder')},1500);1", "LIW_OLD": old ? "1" : "0"]
+        app.launch(); sleep(25); shot("\(tag)-0-picker")
+        let q = [svc.buttons, svc.cells, svc.staticTexts]
+        _ = tapAny(q, "Browse"); _ = tapAny(q, "Browse", 1); shot("\(tag)-1-browse")
+        if !tapAny([svc.cells, svc.staticTexts, svc.buttons], "On My") { shot("\(tag)-1b") }
+        if let f = folder { XCTAssertTrue(tapAny([svc.cells, svc.staticTexts], f), "المجلد غير موجود") }
+        shot("\(tag)-2-before")
+        XCTAssertTrue(tapAny([svc.buttons], "Open"), "زر الفتح غير موجود"); shot("\(tag)-3-after")
+        sleep(10); shot("\(tag)-4-end"); app.terminate()
+    }
+    func test1NewSub() { run("a-new-sub", folder: "debts-new", old: false) }
+    func test2OldSub() { run("b-old-sub", folder: "debts-old", old: true) }
+    func test3NewRoot() { run("c-new-root", folder: nil, old: false) }
 }

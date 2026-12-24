@@ -78,7 +78,12 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         case "pickFolder":
             let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; picker = p
             mark("picker open"); present(p, animated: true)
-        case "folderUse": mark("use"); (ProcessInfo.processInfo.environment["LIW_OLD"] == "1") ? Store.shared.useFolderOld(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true) : Store.shared.useFolder(b["json"] as? String ?? "", hasData: b["data"] as? Bool == true)
+        case "folderUse": 
+            mark("use"); let j = b["json"] as? String ?? "", has = b["data"] as? Bool == true
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { return Store.shared.useFolderOld(j, hasData: has) }
+            #endif
+            Store.shared.useFolder(j, hasData: has)
         case "keepDamaged": Store.shared.keepDamaged()
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "copy": UIPasteboard.general.string = b["text"] as? String
@@ -135,7 +140,10 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { mark("didPick \(urls.map { $0.lastPathComponent })"); picker = nil; if let u = urls.first { picked(u) } }
     func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { mark("cancelled"); picker = nil }
     private func picked(_ u: URL) {
-        let go = (ProcessInfo.processInfo.environment["LIW_OLD"] == "1") ? Store.shared.inspectOld : Store.shared.inspect
+        var go = Store.shared.inspect
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["LIW_OLD"] == "1" { go = Store.shared.inspectOld }
+        #endif
         go(u) { r in
             self.mark("inspected \(r.keys.sorted()) \(r["failed"] ?? "")")
             self.reply("folderPicked", r)
