@@ -1,0 +1,1 @@
+{"name":"kashif-3d","private":true,"type":"module","scripts":{"build":"esbuild locate.js --bundle --minify --format=iife --global-name=LOC --target=safari15 --legal-comments=eof --outfile=../www/locate.js"},"dependencies":{"three":"0.170.0"},"devDependencies":{"esbuild":"0.28.2"}}

@@ -1,12 +1,12 @@
 'use strict';
 /* الحالة والحفظ والجسر مع الآيفون والاتصال بالقطعة */
-const VERSION = '1.0.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.1.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, d) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(d || {}) }); };
 const LOG = [], log = m => { LOG.push(new Date().toISOString().slice(11, 19) + ' ' + m); if (LOG.length > 150) LOG.shift(); };
 window.addEventListener('error', e => log('error: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
 window.addEventListener('unhandledrejection', e => log('promise: ' + (e.reason && e.reason.stack || e.reason)));
-const blank = () => ({ v: 1, theme: 'auto', cars: [], car: '', scans: [], last: null, host: '192.168.0.10', port: 35000, gauges: ['12', '5', '6', '7', '14', '66'], tests: [] });
-const cleanState = o => { const s = { ...blank(), ...(o && typeof o === 'object' ? o : {}) }; for (const k of ['cars', 'scans', 'gauges', 'tests']) if (!Array.isArray(s[k])) s[k] = []; s.cars = s.cars.filter(c => c && c.id); s.scans = s.scans.filter(r => r && r.id && r.car && Array.isArray(r.dtc)); s.scans.forEach(r => ['live', 'tests', 'mfr', 'ecus', 'notes', 'find', 'cal'].forEach(k => { if (!Array.isArray(r[k])) r[k] = []; })); return s; };
+const blank = () => ({ v: 1, theme: 'auto', cars: [], car: '', scans: [], last: null, host: '192.168.0.10', port: 35000, cloud: { on: false }, gauges: ['12', '5', '6', '7', '14', '66'], tests: [] });
+const cleanState = o => { const s = { ...blank(), ...(o && typeof o === 'object' ? o : {}) }; for (const k of ['cars', 'scans', 'gauges', 'tests']) if (!Array.isArray(s[k])) s[k] = []; if (!s.cloud || typeof s.cloud !== 'object') s.cloud = { on: false }; s.cars = s.cars.filter(c => c && c.id); s.scans = s.scans.filter(r => r && r.id && r.car && Array.isArray(r.dtc)); s.scans.forEach(r => ['live', 'tests', 'mfr', 'ecus', 'notes', 'find', 'cal'].forEach(k => { if (!Array.isArray(r[k])) r[k] = []; })); return s; };
 let S = blank();
 (() => { let t = window.__BOOT__; if (!t && !NATIVE) try { t = localStorage.getItem('kashif'); } catch (e) { /* متصفح يمنع الحفظ */ } if (t) try { S = cleanState(JSON.parse(t)); } catch (e) { log('load: ' + e); native('keepDamaged'); } })();
 function save() {
@@ -62,5 +62,5 @@ function fromApp(k, d) {
   else if (k === 'open') { IO.open = true; IO.onData = null; ready(IO); }
   else if (k === 'closed') { log('closed: ' + d.why + ' ' + (d.text || '')); if (C.st !== 'off' && !C.demo) drop(MSG[d.why] || MSG.gone); }
   else if (k === 'ble') { log('ble ' + d.why); C.msg = MSG[d.why] || ''; if (window.V && V.devs) V.devs(); }
-  else if (k === 'imported') A.imported(d.json); else if (k === 'log' || k === 'error') log(k + ': ' + d.text);
+  else if (k === 'cloud') Cloud.got(d); else if (k === 'imported') A.imported(d.json); else if (k === 'log' || k === 'error') log(k + ': ' + d.text);
 }

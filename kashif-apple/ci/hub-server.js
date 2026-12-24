@@ -1,0 +1,8 @@
+// مستودع وهمي يقلد واجهة هقنق فيس: يستقبل الفحص ويرد عليه
+const http = require('http'), F = {}, log = m => console.log(m);
+http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => {
+  const end = (c, t) => { log(q.method + ' ' + q.url + ' ' + c); r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(t); }; if (q.headers.authorization !== 'Bearer test') return end(401, '{}');
+  if (/\/commit\/main$/.test(q.url)) { const L = b.split('\n').map(x => JSON.parse(x)); if (L[0].key !== 'header' || !L[0].value.summary) return end(400, '{}'); for (const x of L.slice(1)) { const v = x.value, t = Buffer.from(v.content, 'base64').toString(); F[v.path] = t; const m = v.path.match(/^scans\/.*_(\w+)\.json$/); if (m) { const s = JSON.parse(t); log('scan ' + v.path + ' vin=' + s.vin + ' leak=' + /4000000|30303030/.test(t) + ' codes=' + s.dtc.length); F['replies/' + m[1] + '.json'] = JSON.stringify({ id: m[1], at: '2026-12-24T18:00:00Z', title: 'رد كلود', text: 'السلندر 1 هو الأوضح. ابدأ به.', items: [{ ar: 'كويل السلندر 1', why: 'عداد التقطيع 43', fix: 'بدّل مكانه مع سلندر 2 وأعد الفحص' }] }); } } return end(200, '{"success":true}'); }
+  if (/\/tree\/main\/replies$/.test(q.url)) return end(200, JSON.stringify(Object.keys(F).filter(k => k.startsWith('replies/')).map(p => ({ type: 'file', oid: 'o' + F[p].length, path: p }))));
+  const m = q.url.match(/\/resolve\/main\/(.+)$/); if (m && !q.url.includes('cache')) { log('redirect'); r.writeHead(307, { Location: '/cache/resolve/main/' + m[1] }); return r.end(); } if (m) return F[m[1]] ? end(200, F[m[1]]) : end(404, '{}'); end(404, '{}');
+}); }).listen(35001, '127.0.0.1');

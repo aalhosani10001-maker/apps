@@ -43,6 +43,30 @@ function dtcInfo(c, f) {
 }
 const STAT = { active: ['موجود الحين', 3], stored: ['مسجّل', 2], pending: ['تحت المراقبة', 1], permanent: ['دائم', 1] };
 
+/* القطعة التي نرسمها لكل حكم: {id، n سلندر، bank صف، s رقم الحساس، w عجلة} */
+const MODP = [[/المحرك/, 'ecm'], [/الجير/, 'trans'], [/فرامل|ثبات/, 'abs'], [/إيرباق/, 'srs'], [/دركسون/, 'rack'], [/طبلون/, 'cluster'], [/مكيف/, 'hvac'], [/بودي|أبواب|مفتاح|إضاءة/, 'bcm'], [/إطار/, 'tpms'], [/رادار/, 'radar'], [/كاميرا/, 'fcam'], [/شاشة/, 'screen'], [/بوابة/, 'gw'], [/هايبرد|بطارية/, 'hv'], [/رباعي/, 'diff']];
+const NETP = { U0100: 'ecm', U0101: 'trans', U0103: 'shift', U0121: 'abs', U0122: 'abs', U0129: 'abs', U0126: 'wheelst', U0131: 'rack', U0140: 'bcm', U0151: 'srs', U0155: 'cluster', U0164: 'hvac', U0293: 'hv', U0401: 'ecm', U0402: 'trans' };
+function partOf(f) {
+  const c = f.code || '', e = f.en || '', m = (r, s = e) => s.match(r); let x;
+  if (c) {
+    if (/^P03(0[1-9]|1[0-2])$/.test(c)) return { id: 'coil', n: +c.slice(3) }; if (c === 'P0300') return { id: 'coil' }; if (/^P03[56][0-9A-C]$/.test(c) && (x = m(/coil "?([A-L])"?/i))) return { id: 'coil', n: x[1].toUpperCase().charCodeAt(0) - 64 }; if (/^P035[1-9]$/.test(c)) return { id: 'coil', n: +c[4] };
+    if (/^P020[1-9]$/.test(c)) return { id: 'inj', n: +c[4] }; if (/^P02[67]/.test(c) && (x = m(/cylinder (\d+)/i))) return { id: 'inj', n: +x[1] };
+    const bank = (x = m(/bank ?(\d)/i)) ? +x[1] : 0, sn = (x = m(/sensor ?(\d)/i)) ? +x[1] : 0;
+    if (/^P00[3-6]|^P01[3-6]|^P22[0-9]|^P219/.test(c) && /o2|oxygen|a\/f|ho2s|sensor/i.test(e)) return { id: 'o2', bank: bank || (/^P01[56]/.test(c) ? 2 : 1), s: sn || 1 };
+    if (/^P04[23]/.test(c)) return { id: 'cat', bank: bank || (c[3] === '3' ? 2 : 1) }; if (/^P017[0-5]$/.test(c)) return { id: 'maf' }; if (/^P010[0-4]$/.test(c)) return { id: 'maf' }; if (/^P010[5-9]$/.test(c)) return { id: 'map' }; if (/^P011[0-4]$/.test(c)) return { id: 'maf' };
+    if (/^P0(11[5-9]|217)$/.test(c)) return { id: 'ect' }; if (/^P012[5689]$/.test(c)) return { id: 'therm' }; if (/^P012[0-4]|^P02[2][0-9]|^P050[5-9]|^P21[0-3]/.test(c)) return { id: /pedal/i.test(e) ? 'pedal' : 'thr' };
+    if (/^P00[12]/.test(c) && !/coolant/i.test(e)) return { id: 'vvt', bank }; if (/^P03(2[4-9]|3[0-4])/.test(c)) return { id: 'knock' }; if (/^P03(3[5-9]|8)/.test(c)) return { id: 'crank' }; if (/^P03(4|6[5-9]|9)/.test(c)) return { id: 'cam', bank }; if (/^P04(4[3-5]|58|59|9[67])$/.test(c)) return { id: 'purge' }; if (/^P04(5[5-7])$|^P0442$/.test(c)) return { id: 'cap' }; if (/^P04[4-9]/.test(c)) return { id: 'canister' }; if (/^P048/.test(c)) return { id: 'fan' };
+    if (/^P052/.test(c)) return { id: 'oilp' }; if (/^P056/.test(c)) return { id: 'batt' }; if (/^P06(2)/.test(c)) return { id: 'alt' }; if (/^P061[5-7]/.test(c)) return { id: 'starter' }; if (/^P06/.test(c)) return { id: 'ecm' }; if (/^P0(23[0-3]|08[7-9]|19)|^P062[7-9]/.test(c)) return { id: 'pump' }; if (/^P0(23|24|04[5-9]|29)/.test(c)) return { id: 'turbo' }; if (/^P(07|08|09|17|18|27|28)/.test(c)) return { id: 'trans' }; if (/^P0(A|B|C|D|E)|^P1A/.test(c)) return { id: 'hv' };
+    if (NETP[c]) return { id: NETP[c] }; if (/^C00(3[5-7])$|^C0(200|205|210|215)$/.test(c)) return { id: 'wss' }; const u = (f.ecus || []).join(' '); if (c[0] === 'P') return { id: /الجير/.test(u) && !/المحرك/.test(u) ? 'trans' : 'engine' }; x = MODP.find(q => q[0].test(u)); return x ? { id: x[1] } : null;
+  }
+  if ((x = m(/Misfire counts, cylinder (\d+)/))) return { id: 'coil', n: +x[1] }; if (/^(Lean|Rich) correction/.test(e)) return { id: 'maf' }; if (/running cold/.test(e)) return { id: 'therm' }; if (/overheating/.test(e)) return { id: 'rad' }; if (/oil too hot/.test(e)) return { id: 'oil' }; if (/charging|Overcharg/i.test(e)) return { id: 'alt' }; if (/battery/i.test(e)) return { id: 'batt' };
+  if ((x = m(/O2 (?:sensor|heater) B(\d)S(\d)/))) return { id: 'o2', bank: +x[1], s: +x[2] }; if ((x = m(/Catalyst bank (\d)/))) return { id: 'cat', bank: +x[1] }; if (/purge/i.test(e)) return { id: 'purge' }; if (/EVAP/.test(e)) return { id: 'cap' }; if ((x = m(/VVT bank (\d)/))) return { id: 'vvt', bank: +x[1] }; if ((x = (f.ar || '').match(/حساس الأكسجين صف (\d) رقم (\d)/))) return { id: 'o2', bank: +x[1], s: +x[2] }; return null;
+}
+const PNAME = { coil: 'الكويل', plug: 'البوجي', inj: 'البخاخ', maf: 'حساس الهواء', o2: 'حساس الأكسجين', cat: 'دبة التلوث', purge: 'صمام بخار الوقود', batt: 'البطارية', alt: 'الدينمو', therm: 'الثرموستات', ect: 'حساس الحرارة', thr: 'الثروتل', pedal: 'دعسة البترول', vvt: 'صمام توقيت الكامة', knock: 'حساس الطرق', crank: 'حساس الكرنك', cam: 'حساس الكامة', cap: 'غطاء التانكي', canister: 'علبة بخار الوقود', oilp: 'حساس ضغط الزيت', oil: 'زيت المحرك', starter: 'السلف', ecm: 'كمبيوتر المحرك', pump: 'مضخة البنزين', turbo: 'التيربو', trans: 'الجير', hv: 'بطارية الجهد العالي', abs: 'كمبيوتر الفرامل', srs: 'كمبيوتر الإيرباق', rack: 'الدركسون', cluster: 'الطبلون', hvac: 'المكيف', bcm: 'كمبيوتر البودي', tpms: 'حساسات الإطارات', radar: 'الرادار', fcam: 'الكاميرا الأمامية', screen: 'الشاشة', gw: 'البوابة', wss: 'حساسات سرعة العجلات', shift: 'عصا الجير', wheelst: 'حساس زاوية الدركسون', map: 'حساس ضغط المانيفولد', fan: 'مراوح الراديتر', rad: 'الراديتر', engine: 'المحرك', diff: 'الدفرنس', fuse: 'الفيوزات', obd: 'فتحة الفحص', mount: 'كراسي المكينة', batt48: 'بطارية 48 فولت' };
+const partName = q => PNAME[q.id] + (q.n ? ` رقم ${q.n}` : q.id === 'o2' && q.bank ? ` صف ${q.bank} رقم ${q.s || 1}` : q.bank ? ` صف ${q.bank}` : '');
+/** عدد السلندرات من عداد التقطيع: يصحح شكل المحرك المرسوم */
+const seenEng = r => { const k = Object.keys(r.cyl || {}).map(Number); const n = Math.max(0, ...k); return n >= 3 && [3, 4, 5, 6, 8, 10, 12].includes(n) && k.length === n ? { n } : null; };
+
 /** كل الأحكام على الفحص. ترتيبها: الأخطر أولاً */
 function analyze(r) {
   const F = [], L = Object.fromEntries((r.live || []).map(x => [x.k, x.v])), T = r.tests || [], add = (sev, ar, en, why, fix, part) => F.push({ sev, ar, en, why, fix, part: part || '' });
@@ -69,4 +93,4 @@ function analyze(r) {
 }
 /** مقارنة فحصين لنفس السيارة */
 function compare(a, b) { const s = r => new Set((r.dtc || []).map(x => x.c)), A = s(a), B = s(b); return { fixed: [...A].filter(x => !B.has(x)), fresh: [...B].filter(x => !A.has(x)), same: [...B].filter(x => A.has(x)) }; }
-if (typeof module !== 'undefined') module.exports = { analyze, dtcInfo, compare, KB, FTB };
+if (typeof module !== 'undefined') module.exports = { partOf, partName, seenEng, analyze, dtcInfo, compare, KB, FTB };

@@ -1,11 +1,18 @@
 # كاشف (Kashif) — حالة التطبيق
-فاحص سيارات للآيفون والآيباد 15+. النسخة 1.0.0 (بناء 1)، com.abdelaziz.kashif. واجهة ويب بغلاف سويفت (مثل لي وعليّ).
+فاحص سيارات للآيفون والآيباد 15+. النسخة 1.1.0 (بناء 2)، com.abdelaziz.kashif. واجهة ويب بغلاف سويفت (مثل لي وعليّ).
 ## الملفات
 - www/elm.js لغة القطعة (ELM327): أوامر، عناوين، تجميع ISO-TP، قدرات القطعة · pids.js القراءات القياسية والأقسام SECTIONS وMode 06 · brands.js عناوين الكمبيوترات لكل شركة وWMI · scan.js مراحل الفحص Scan.run(level, part) ومسح الأعطال · kb.js التحليل والحلول بالعربي · sim.js سيارة وهمية (وضع التجربة والاختبار)
 - www/base.js الحالة والجسر والاتصال · views.js الشاشات والقراءات الحية · main.js الأوامر A · report.js التقرير
 - www/data مولّد: `python3 tools/build_data.py <signalsets OBDb> <codes.json>`؛ tools/ar.py قاموس الترجمة؛ tools/get-sources.sh ينزّل المصادر
 - App/Link.swift بلوتوث (BLE) وواي فاي (TCP) · WebController.swift الجسر · PDFMaker.swift
 - tests/engine.test.js (node، يشتغل قبل كل بناء) · tests/ui.py لقطات متصفح · ci/shots.sh يختبر الاتصال الحقيقي عبر TCP بقطعة وهمية
+- src3d/ (three.js، يُبنى بـ `npm ci && npm run build` إلى www/locate.js المرفوع): shapes.js جدول شكل ومحرك كل موديل + CHECKED السيارات المراجعة بمصادرها · locate.js الرسم: image صورة ثابتة، open عارض، where وصف المكان ودرجة التأكد
+- www/kb.js partOf(حكم) ← القطعة المرسومة · www/cloud.js + App/Cloud.swift الربط مع كلود
+- tests/parts.py كل عطل له رسم وكل موديل له شكل · ci/hub-server.js مستودع وهمي للاختبار
+## الربط مع كلود
+- مستودع بيانات خاص في هقنق فيس: ABDELAZIZ10001/kashif-scans. التطبيق يكتب scans/*.json و latest.md، وكلود يقرأ بموصل هقنق فيس (hf_fs) ويكتب replies/<id>.json (الصيغة في README هناك) فيظهر في التطبيق.
+- الرمز يدخله المالك في نافذة الآيفون ويُحفظ في Keychain فقط. رقم الهيكل يُرسل مخفي الآخر.
+- إضافة سيارة مراجعة: أضف عنصراً في CHECKED مع src، ثم ابنِ src3d. لا تكتب ok إلا لما يذكره المصدر.
 ## القرارات
 - الفحص قراءة فقط، ويختبره engine.test.js. الكتابة الوحيدة: مسح الأعطال (04 و14) بطلب صريح والمحرك مطفي.
 - لا برمجة مفاتيح ولا تحديث كمبيوترات ولا ترميز: أُبلغ المالك بالسبب. قسم «البرمجة» يقرأ النسخ ويدل على الجهة الرسمية.

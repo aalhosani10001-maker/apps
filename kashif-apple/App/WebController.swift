@@ -6,6 +6,7 @@ import WebKit
 final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var web: WKWebView!
     private let link = Link()
+    private let cloud = Cloud()
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
     private var crashes = 0
     private var picker: UIDocumentPickerViewController?
@@ -59,6 +60,10 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         case "awake": UIApplication.shared.isIdleTimerDisabled = b["on"] as? Bool ?? false
         case "save": Store.shared.save(b["json"] as? String ?? "") { [weak self] e in if let e = e { self?.fail(e) } }
         case "keepDamaged": Store.shared.keepDamaged()
+        case "cloud":
+            let id = b["id"] as? Int ?? 0
+            cloud.run(b["op"] as? String ?? "", b, from: self) { [weak self] why, body in self?.reply("cloud", why == nil ? ["id": id, "ok": true, "body": body] : ["id": id, "ok": false, "why": why ?? ""]) }
+        case "openURL": openWeb(URL(string: b["url"] as? String ?? ""))
         case "copy": UIPasteboard.general.string = b["text"] as? String
         case "theme":
             let t = b["theme"] as? String
@@ -73,6 +78,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         default: break
         }
     }
+    private func openWeb(_ u: URL?) { if let u = u, u.scheme == "https" { UIApplication.shared.open(u) } }
     private func safe(_ s: String) -> String { String(s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").prefix(90)) }
     private func share(_ f: URL) {
         let a = UIActivityViewController(activityItems: [f], applicationActivities: nil)
@@ -87,6 +93,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) { picker = nil }
 
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if a.navigationType == .linkActivated { openWeb(a.request.url); return decisionHandler(.cancel) }
         decisionHandler(a.request.url?.isFileURL == true || a.request.url?.scheme == "about" ? .allow : .cancel)
     }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { crashes += 1; link.close(); start() }
