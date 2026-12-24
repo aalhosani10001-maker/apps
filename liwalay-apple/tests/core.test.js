@@ -17,6 +17,10 @@ u = C.topUp(mk({ plan: { type: 'open', first: N, every: 'm' }, sched: [] }), add
 u = C.topUp(mk({ plan: { type: 'open', first: N, every: 'm' }, sched: [] }), add(), 'all', 2, '2027-01-05', 'm', N); a.equal(u.plan.type, 'inst'); a.equal(C.calc(u, N).left, 90000); a.equal(C.calc(u, N).total, 150000);
 u = C.topUp(mk({ pays: [{ id: 'p', date: N, amount: 100000 }] }), add(), 'new', 1, '2027-02-10', 'm', N); a.equal(C.calc(u, N).left, 50000); a.equal(C.calc(u, N).next.due, '2027-02-10');
 const oldRec = C.clean({ debts: [{ id: 'z', amount: 700, date: '2026-01-02', plan: { type: 'open' } }], circles: [] }).debts[0]; a.equal(oldRec.adds.length, 1); a.equal(oldRec.adds[0].amount, 700); a.equal(oldRec.adds[0].date, '2026-01-02');
+// تم السداد
+u = C.finish(mk(), 'f', '2026-12-20', N, ''); a.equal(C.calc(u, N).status, 'done'); a.equal(C.doneDate(u), '2026-12-20'); a.equal(u.pays[1].amount, 40000); a.equal(C.finish(u, 'g', N, N, '').pays.length, 2);
+a.equal(C.clean({ debts: [u], circles: [] }).debts[0].pays[1].fin, true); C.reopen(u); a.equal(C.calc(u, N).left, 40000); a.equal(C.doneDate(mk({ pays: [] })), '');
+C.finish(u, 'f', N, N, ''); C.topUp(u, add(), 'new', 1, '2027-02-10', 'm', N); a.equal(C.calc(u, N).left, 50000);
 // متكرر
 d = C.normRepeat(debt({ amount: 5000, plan: { type: 'repeat', first: '2026-11-05', every: 'm' } }), N);
 a.deepEqual(d.sched.map(r => r.due), ['2026-11-05', '2026-12-05', '2027-01-05']);

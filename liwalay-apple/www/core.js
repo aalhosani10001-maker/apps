@@ -75,6 +75,11 @@
     let cut = a.amount; while (cut > 0 && d.sched.length) { const r = d.sched[d.sched.length - 1], m = Math.min(cut, r.amount); r.amount -= m; cut -= m; if (!r.amount) d.sched.pop(); }
     d.adds = d.adds.filter(x => x !== a); sortAdds(d); if (d.plan.type !== 'open') refreshPlan(d); return d;
   }
+  /** إقفال المبلغ كامل بتاريخ محدد، fin تميّز دفعة الإقفال حتى يمكن الرجوع عنها */
+  function finish(d, id, date, now, note) { const l = calc(d, now).left; if (l > 0) d.pays.push({ id, date, amount: l, note, fin: true }); return d; }
+  function reopen(d) { d.pays = d.pays.filter(p => !p.fin); return d; }
+  /** تاريخ آخر دفعة = تاريخ السداد أو الاستلام */
+  const doneDate = d => d.pays.reduce((m, p) => p.date > m ? p.date : m, '');
   /** سجل الحركة: كل زيادة وكل دفعة مع المتبقي بعدها */
   function history(d) {
     let bal = 0, k = 0;
@@ -189,7 +194,7 @@
       if (type !== 'open' && !sched.length) sched = makeSched(N(d.amount), 1, first, 'm');
       const date = dt(d.date, now); let adds = (Array.isArray(d.adds) ? d.adds : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, date), amount: N(x.amount), note: S(x.note, 300) }));
       if (!adds.length || (type === 'repeat' && adds.length > 1) || sum(adds, x => x.amount) !== N(d.amount)) adds = [{ id: uid(), date, amount: N(d.amount), note: '' }]; // سجلات النسخة 1.0
-      return { adds, id: idOk(d.id), dir: d.dir === 'in' ? 'in' : 'out', kind: d.kind === 'due' ? 'due' : 'debt', person: S(d.person, 80), phone: S(d.phone, 30), title: S(d.title, 120), note: S(d.note, 2000), amount: N(d.amount), date, plan: { type, first, every: ev(p.every) }, sched, pays: (Array.isArray(d.pays) ? d.pays : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, now), amount: N(x.amount), note: S(x.note, 300) })), ended: !!d.ended };
+      return { adds, id: idOk(d.id), dir: d.dir === 'in' ? 'in' : 'out', kind: d.kind === 'due' ? 'due' : 'debt', person: S(d.person, 80), phone: S(d.phone, 30), title: S(d.title, 120), note: S(d.note, 2000), amount: N(d.amount), date, plan: { type, first, every: ev(p.every) }, sched, pays: (Array.isArray(d.pays) ? d.pays : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, now), amount: N(x.amount), note: S(x.note, 300), ...(x.fin === true ? { fin: true } : {}) })), ended: !!d.ended };
     });
     const circles = raw.circles.filter(c => c && N(c.share) && Array.isArray(c.turns) && c.turns.length).map(c => {
       const turns = c.turns.slice(0, 120).filter(Boolean).map(t => ({ id: idOk(t.id), name: S(t.name, 80), phone: S(t.phone, 30), me: !!t.me })), ids = new Set(turns.map(t => t.id)), pays = {}, got = {};
@@ -200,6 +205,6 @@
     return { v: 1, settings: raw.settings && typeof raw.settings === 'object' ? raw.settings : {}, debts, circles };
   }
 
-  root.Core = { digits, toFils, fmt, uid, today, validDate, addDays, addMonths, addStep, diff, makeSched, normRepeat, stopRepeat, topUp, dropAdd, history, calc, circleCalc, events, totals, cashflow, nameKey, people, payoff, parseQuick, ics, csv, clean, sum };
+  root.Core = { digits, toFils, fmt, uid, today, validDate, addDays, addMonths, addStep, diff, makeSched, normRepeat, stopRepeat, topUp, dropAdd, history, finish, reopen, doneDate, calc, circleCalc, events, totals, cashflow, nameKey, people, payoff, parseQuick, ics, csv, clean, sum };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

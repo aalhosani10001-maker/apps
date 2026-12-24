@@ -49,6 +49,18 @@ with sync_playwright() as pw:
     p.evaluate("A.editDebt('a')"); p.click('#more'); p.fill('#amount','300'); p.click('[data-how=all]'); p.fill('#n','2'); p.click('#save'); assert p.evaluate("[debt('a').amount,Core.calc(debt('a'),now()).left,debt('a').adds.length]")==[250000,200000,3]
     p.evaluate("window.print=()=>{};makePDF('debt','a',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/hist.pdf',prefer_css_page_size=True,print_background=True)
     p.evaluate("A.delAdd('a|'+debt('a').adds[2].id)"); assert p.evaluate("debt('a').amount")==220000; p.click('#toast button'); assert p.evaluate("debt('a').amount")==250000
+    # تم الاستلام / تم السداد ← قسم المنتهي
+    p=page(); p.evaluate("A.tab('in')"); shot(p,'70-list',False); p.click('[data-a=finish][data-x=g]'); assert p.evaluate("[isDone(debt('g')),Core.doneDate(debt('g'))===now()]")==[True,True]
+    assert p.locator('details.fin [data-x=g]').count()==1 and p.locator('#list > .sheet [data-x=g]').count()==0
+    p.click('#toast button'); assert not p.evaluate("isDone(debt('g'))"); p.click('[data-a=finish][data-x=g]')
+    p.click('[data-a=finish][data-x=a]'); shot(p,'71-choice',False); p.click('#all'); assert p.evaluate("isDone(debt('a'))"); p.evaluate("document.querySelector('#toast').innerHTML=''"); over(p,'fin'); shot(p,'72-finished',False)
+    p.click('details.fin [data-x=a]'); shot(p,'73-detail',False); p.click('[data-a=finDate]'); p.fill('#date','2026-12-01'); p.click('#save'); assert p.evaluate("Core.doneDate(debt('a'))")=='2026-12-01'
+    p.click('[data-a=reopen]'); assert p.evaluate("Core.calc(debt('a'),now()).left")==150000
+    p.evaluate("A.tab('in')"); p.click('details.fin summary'); p.wait_for_timeout(100); p.evaluate('render()'); assert not p.evaluate("document.querySelector('details.fin').open"); p.click('details.fin summary'); p.wait_for_timeout(100)
+    p.evaluate("A.tab('out')"); p.click('[data-a=finish][data-x=c]'); p.evaluate("document.querySelector('#toast').innerHTML=''"); shot(p,'74-out',False); assert p.locator('[data-a=finish][data-x=e]').count()==0
+    p.evaluate("A.person(Core.nameKey('محمد سالم'))"); shot(p,'75-person',False)
+    p.evaluate("window.print=()=>{};makePDF('all','',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/fin.pdf',prefer_css_page_size=True,print_background=True)
+    p.evaluate("circle('k').turns.forEach((t,i)=>{circle('k').got[i]=now();circle('k').turns.forEach(m=>circle('k').pays[i+':'+m.id]=now())});A.tab('circles')"); shot(p,'76-circles',False); assert p.locator('details.fin [data-x=k]').count()==1
     # مجلد الحفظ (جسر وهمي)
     c=b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1.5); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e)))
     p.add_init_script("window.OUT=[];window.webkit={messageHandlers:{app:{postMessage:m=>OUT.push(m)}}}"); p.goto('file://'+W+'/index.html'); p.wait_for_timeout(500); shot(p,'60-first')

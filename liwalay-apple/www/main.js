@@ -5,6 +5,7 @@ function pop() { if (nav.length < 2) return; const o = nav.pop(); render(); scro
 window.addEventListener('popstate', () => { if (sheetStack.length) { closeSheet(); try { history.pushState({ n: nav.length }, ''); } catch (e) {} } else pop(); });
 const debt = id => S.debts.find(d => d.id === id), circle = id => S.circles.find(c => c.id === id);
 const icsOf = ev => Core.ics(ev.map(e => ({ uid: `${e.type}-${e.id}-${e.row}`, date: e.date, text: eventText(e) })));
+function finishDebt(id) { native('haptic'); const d = debt(id); change(() => { Core.finish(d, Core.uid(), now(), now(), ''); }, L(`${doneWord(d)}، انتقل إلى قسم المنتهي`, `${doneWord(d)}, moved to Finished`)); }
 const far = () => Core.addMonths(now(), 240);
 function sendICS(ev) { if (!ev.length) return toast(L('لا توجد مواعيد قادمة', 'No upcoming dates')); giveFile('liwalay-dates.ics', icsOf(ev), 'text/calendar'); }
 
@@ -23,6 +24,17 @@ const A = {
     change(() => { const c = circle(id); c.turns.filter(t => t.me).forEach(t => { if (!(c.exempt && c.turns[i].id === t.id)) c.pays[i + ':' + t.id] = c.pays[i + ':' + t.id] || now(); }); }, L('سُجّل القسط', 'Payment recorded'));
   },
   delPay(x) { const [id, p] = x.split('|'); change(() => { const d = debt(id); d.pays = d.pays.filter(q => q.id !== p); Core.normRepeat(d, now()); }, L('حُذفت الدفعة', 'Payment deleted')); },
+  finish(x) {
+    const d = debt(x), c = Core.calc(d, now()), rest = c.rows.filter(r => r.left);
+    if (rest.length < 2) return finishDebt(x);
+    const h = openSheet(d.dir === 'in' ? L('ماذا استلمت؟', 'What did you receive?') : L('ماذا سددت؟', 'What did you pay?'), `<p>${L(`باقي ${money(c.left)} على ${parts(rest.length)}.`, `${money(c.left)} left over ${parts(rest.length)}.`)}</p>`, `<button type="button" class="btn q" id="one">${L('الدفعة القادمة فقط', 'Next payment only')}</button><button type="button" class="btn ${d.dir}" id="all">${L('المبلغ كامل', 'The full amount')}</button>`);
+    h.querySelector('#one').onclick = () => { closeSheet(); addPay(x, rest[0].left, now(), ''); }; h.querySelector('#all').onclick = () => { closeSheet(); finishDebt(x); };
+  },
+  reopen(x) { change(() => { Core.reopen(debt(x)); }, L('رجع إلى القائمة', 'Moved back to the list')); },
+  finDate(x) {
+    const d = debt(x), cur0 = Core.doneDate(d), h = openSheet(d.dir === 'in' ? L('متى استلمته؟', 'When did you receive it?') : L('متى سددته؟', 'When did you pay it?'), field(L('التاريخ', 'Date'), `<input id="date" type="date" value="${cur0}">`), `<button type="button" class="btn" id="save">${L('احفظ التاريخ', 'Save date')}</button>`);
+    h.querySelector('#save').onclick = () => { const v = h.querySelector('#date').value; if (!Core.validDate(v)) return fail(h, '#date', L('اختر التاريخ.', 'Choose a date.')); closeSheet(); change(() => { const o = debt(x), p = o.pays.find(q => q.fin) || o.pays.find(q => q.date === cur0); p.date = v; }, L('حُفظ التاريخ', 'Date saved')); };
+  },
   topUp(x) { topUpForm(debt(x)); },
   delAdd(x) { const [id, a] = x.split('|'); change(() => { Core.dropAdd(debt(id), a); }, L('حُذف المبلغ من السجل', 'Amount removed')); },
   folder() { native('pickFolder'); },
@@ -64,6 +76,7 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !A[b.dataset.a]) return; A[b.dataset.a](b.dataset.x || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetStack.length) closeSheet(); if (e.key === 'Tab' && sheetStack.length) { const f = [...sheetStack[sheetStack.length - 1].host.querySelectorAll('button:not(:disabled),input,select,textarea,summary')].filter(x => x.offsetParent), a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } });
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.fin')) ui.finShut = !e.target.open; }, true);
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.dataset.f !== 'quick') return; const v = f.q.value.trim(); if (!v) return A.newDebt('out'); const r = Core.parseQuick(v, now()); f.q.value = ''; f.q.blur(); debtForm(null, { ...r, dir: r.dir || 'out', note: '' }); });
 document.addEventListener('input', e => {
   const k = e.target.dataset.i, v = e.target.value; if (!k) return;

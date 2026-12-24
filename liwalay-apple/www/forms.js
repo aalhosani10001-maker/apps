@@ -2,6 +2,7 @@
 /* النماذج المنزلقة: مبلغ، دفعة، جمعية، رسائل */
 const sheetStack = [];
 function openSheet(title, body, foot, o = {}) {
+  document.getElementById('toast').innerHTML = '';
   const host = document.createElement('div'); host.className = 'shade';
   host.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2>${ibtn('close', L('إغلاق', 'Close'), 'x')}</header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</div>`;
   document.getElementById('sheets').append(host); document.body.style.overflow = 'hidden';
@@ -138,7 +139,7 @@ function payForm(d) {
 }
 function addPay(id, amount, dt, note) {
   native('haptic');
-  change(() => { const d = S.debts.find(x => x.id === id); d.pays.push({ id: Core.uid(), date: dt, amount, note: note || '' }); Core.normRepeat(d, now()); }, L('سُجّلت ', 'Recorded ') + moneyT(amount));
+  change(() => { const d = S.debts.find(x => x.id === id); d.pays.push({ id: Core.uid(), date: dt, amount, note: note || '' }); Core.normRepeat(d, now()); }, L('سُجّلت ', 'Recorded ') + moneyT(amount) + (Core.calc(S.debts.find(x => x.id === id), now()).left <= amount && S.debts.find(x => x.id === id).plan.type !== 'repeat' ? L('، وانتقل إلى المنتهي', ', moved to Finished') : ''));
 }
 
 /* ————— جمعية ————— */

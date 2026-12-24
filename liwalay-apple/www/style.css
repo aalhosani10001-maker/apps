@@ -130,6 +130,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink);box-sh
 .inst input{min-height:46px;padding:8px 10px}.inst input.a{direction:ltr;text-align:center;font-family:Alex;font-weight:600}
 .turn{display:grid;grid-template-columns:28px 1fr 44px 44px 44px;gap:4px;align-items:center;margin-top:8px}.turn .k{text-align:center;color:var(--mute)}.turn .ib{color:var(--mute)}
 .turn .ib.me{background:var(--gold-soft);color:var(--gold)}
+details.fin{margin-top:22px}details.fin summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 4px;cursor:pointer;list-style:none;font:600 17px Alex}details.fin summary:after{content:"";width:9px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline:12px 6px;transition:transform .2s}details.fin[open] summary:after{transform:rotate(-135deg)}details.fin summary span:first-child{flex:1}.row.old .m b{color:var(--mute)}
 details.more{margin-top:18px;border-top:1px solid var(--line)}details.more summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
 details.more summary:after{content:"+";margin-inline-start:auto;font-size:22px;font-weight:400}details.more[open] summary:after{content:"−"}
 
@@ -190,7 +191,7 @@ details.more summary:after{content:"+";margin-inline-start:auto;font-size:22px;f
 #paper .num{text-align:end;white-space:nowrap}#paper td.num{font-family:Alex;font-weight:500}
 #paper tr.nt td{border-bottom:1px solid var(--line);padding-top:0}#paper tr.has td{border-bottom:0;padding-bottom:3px}
 #paper .note{font-size:9pt;margin:0}
-#paper tfoot td{font-weight:600;border-bottom:0;border-top:1.5px solid #0E3440}
+#paper tfoot{display:table-row-group}#paper tr.has{break-after:avoid}#paper tfoot td{font-weight:600;border-bottom:0;border-top:1.5px solid #0E3440}
 #paper .ft{margin-top:18px;font-size:8.5pt;color:var(--mute);border-top:1px solid var(--line);padding-top:6px}
 #paper .tag{font-size:8.5pt;padding:0 6px}
 #paper .tag.late{background:#F7E3E4}#paper .tag.soon{background:#FBEFD3}#paper .tag.done{background:#DDF0EB}
