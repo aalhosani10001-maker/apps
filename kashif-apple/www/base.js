@@ -40,9 +40,9 @@ function connect(d) {
 }
 async function ready(io) {
   try {
-    C.io = io; C.elm = new Elm(io); C.msg = 'نتعرف على القطعة'; draw(); await C.elm.init(); C.msg = 'ندور لغة السيارة'; draw(); await C.elm.link(); C.st = 'on'; C.msg = '';
+    C.io = io; C.elm = new Elm(io); C.msg = 'نتعرف على القطعة'; draw(); await C.elm.init(); C.msg = 'ندور لغة السيارة'; draw(); await C.elm.link(); C.msg = 'نقرأ رقم الهيكل'; draw();
     if (!C.demo) { S.last = C.dev; save(); }
-    const s = new Scan(C.elm, {}); s.r = { dtc: [] }; await s.identity(); if (!C.demo) matchCar(s.r.vi); draw();
+    const s = new Scan(C.elm, {}); s.r = { dtc: [] }; await s.identity(); C.st = 'on'; C.msg = ''; if (!C.demo) matchCar(s.r.vi); draw();
   } catch (e) {
     log('ready: ' + e.message + ' | ' + (C.elm ? C.elm.raw.slice(-14).join(' || ') : ''));
     if (e.message === 'nolink') { C.st = 'half'; C.msg = 'القطعة شابكة، بس السيارة ما ردت. افتح السويتش وتأكد أن القطعة داخلة للآخر.'; } else { drop(MSG[e.message] || (e.message === 'disconnected' ? MSG.gone : 'تعطل الاتصال: ' + e.message)); }
