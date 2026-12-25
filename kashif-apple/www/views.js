@@ -5,8 +5,8 @@ let tab = 'home', stack = [];
 const TABS = [['home', 'الفحص', 'car'], ['live', 'القراءات الحية', 'live'], ['log', 'السجل', 'log'], ['more', 'المزيد', 'more']];
 const bar = (t, act) => `<div class="bar">${stack.length ? `<button class="ib" onclick="A.back()" aria-label="رجوع">${ic('back')}</button>` : ''}<h1>${esc(t)}</h1>${act || ''}</div>`;
 function draw() {
-  if (C.busy === 'scan') return; if (Guide.g) Guide.refresh(); const top = stack[stack.length - 1]; if (tab !== 'live' || top) Live.stop();
-  $('#view').innerHTML = (top ? V[top[0]](top[1]) : V[tab]()) || ''; $('#tabs').innerHTML = TABS.map(([k, n, i]) => `<button ${tab === k ? 'aria-current="page"' : ''} onclick="A.tab('${k}')">${ic(i)}${n}</button>`).join(''); if (tab === 'live' && !top) Live.mount(); Loc.fill();
+  if (C.busy === 'scan') return; const top = stack[stack.length - 1]; if (C.busy === 'test' && !(top && ['crank', 'idle'].includes(top[0]))) Job.cur.stop = true; if (tab !== 'live' || top) Live.stop();
+  $('#view').innerHTML = (top ? V[top[0]](top[1]) : V[tab]()) || ''; $('#tabs').innerHTML = TABS.map(([k, n, i]) => `<button ${tab === k ? 'aria-current="page"' : ''} onclick="A.tab('${k}')">${ic(i)}${n}</button>`).join(''); if (tab === 'live' && !top) Live.mount(); Loc.fill(); if (Guide.g) Guide.refresh();
 }
 const row = (t, s, act, i) => `<button class="row" onclick="${act}">${i ? ic(i) : ''}<span class="grow"><b class="k">${t}</b>${s ? `<br><span class="sm mute">${s}</span>` : ''}</span>${ic('go')}</button>`;
 const V = window.V = {
@@ -15,7 +15,7 @@ const V = window.V = {
     const c = curCar(), last = S.scans.find(r => c && r.car.id === c.id);
     return `${bar('كاشف')}${V.link()}
     <div class="card"><button class="link" onclick="A.push('cars')"><span class="grow"><span class="sm mute">السيارة</span><br><b class="k">${esc(carName(c))}</b>${c && c.make && !c.model && MAKES[c.make] ? '<br><span class="sm mute">حدد الموديل حتى تطلع قراءات المصنع</span>' : ''}</span>${ic('go')}</button></div>
-    <div class="depth">${[['basic', 'l1', 'فحص أساسي', 'الأعطال وأهم القراءات', 'أقل من دقيقة'], ['full', 'l2', 'فحص دقيق', 'كل القراءات وعداد التقطيع لكل سلندر', '1 إلى 3 دقائق'], ['deep', 'l3', 'فحص عميق', 'كل الكمبيوترات المعروفة: فرامل، إيرباق، بودي', '3 إلى 8 دقائق'], ['max', 'l4', 'فحص أعمق', 'يبحث عن أي كمبيوتر ثاني، ومعه كل قراءات المصنع', 'حتى 20 دقيقة']].map(x => `<button class="${x[1]}" onclick="A.scan('${x[0]}')"><b>${x[2]}</b><span>${x[3]}</span><i>${x[4]}</i></button>`).join('')}</div>
+    <div class="depth">${[['basic', 'l1', 'فحص أساسي', 'الأعطال وأهم القراءات', 'أقل من دقيقة'], ['full', 'l2', 'فحص دقيق', 'كل القراءات وعداد التقطيع لكل سلندر', '1 إلى 3 دقائق'], ['deep', 'l3', 'فحص عميق', 'كل الكمبيوترات المعروفة: فرامل، إيرباق، بودي', '3 إلى 8 دقائق'], ['max', 'l4', 'فحص أعمق', 'العميق، ومعه كل قراءات المصنع المتاحة لموديلك', 'حتى 20 دقيقة']].map(x => `<button class="${x[1]}" onclick="A.scan('${x[0]}')"><b>${x[2]}</b><span>${x[3]}</span><i>${x[4]}</i></button>`).join('')}</div>
     <div class="card">${row('أختار قسم معين', 'كويلات، بخاخات، جير، إضاءة وغيرها', "A.push('parts')")}</div>
     ${last ? `<div class="sec"><h2>آخر فحص</h2></div><div class="card">${V.scanRow(last)}</div>` : ''}`;
   },
@@ -80,17 +80,16 @@ const Loc = {
 
 /* ————— القراءات الحية ————— */
 const Live = {
-  on: false, h: {}, data: null,
-  mount() { Live.paint(); Live.btn(); if (C.st === 'on' && !C.busy && !Live.on) Live.loop(); },
-  stop() { Live.on = false; },
+  j: null, w: false, h: {}, data: null,
+  mount() { Live.paint(); Live.btn(); if (C.st === 'on' && !Guide.g && !['scan', 'clear'].includes(C.busy) && !(Live.j && Job.cur === Live.j && !Live.j.stop)) Live.loop(); },
+  stop() { if (Live.j) Live.j.stop = true; },
   btn() { const b = $('#rec'); if (b) { b.textContent = Live.data ? 'أوقف التسجيل' : 'سجّل'; b.className = 'btn' + (Live.data ? ' red' : ''); } },
   paint() { const e = $('#lv'); if (e) e.innerHTML = `<div class="gs">${S.gauges.map(k => { const p = PIDS[k]; return p ? `<div class="g" id="g${k}"><div class="t">${esc(p[0])}</div><div class="v">—</div><canvas></canvas></div>` : ''; }).join('')}</div>`; },
   async loop() {
-    Live.on = true; C.busy = 'live'; const e = C.elm, s = new Scan(e, {}), miss = {}; native('awake', { on: true });
-    try { while (Live.on && C.st === 'on' && C.elm === e) { const line = { t: Date.now() }; for (const k of [...S.gauges]) { if (!Live.on) break; if (miss[k] > 2) continue; const x = s.best(await e.obd('01' + hex(+k))), v = x && pidRead(+k, x.d)[0]; if (!v) { miss[k] = (miss[k] || 0) + 1; if (miss[k] > 2) Live.set(k, null); continue; } line[k] = v.v; Live.set(k, v); } if (!S.gauges.length || S.gauges.every(k => miss[k] > 2)) break; if (Live.data) { Live.data.push(line); if (Live.data.length > 20000) Live.data.shift(); } } } catch (x) { if (!x.stopped) log('live: ' + x.message); if (['timeout', 'disconnected'].includes(x.message)) drop(MSG.timeout); }
-    Live.on = false; if (C.busy === 'live') C.busy = ''; native('awake', { on: false });
+    if (Live.w) return; Live.w = true; const j = await Job.take('live'); Live.w = false; const e = C.elm; if (!j || !e || C.st !== 'on' || tab !== 'live' || stack.length || Guide.g) return Job.free(j); Live.j = j; e.stop = false; e.ms = 3000; const s = new Scan(e, {}), miss = {}; native('awake', { on: true });
+    try { while (!j.stop && C.st === 'on' && C.elm === e) { const line = { t: Date.now() }; for (const k of [...S.gauges]) { if (j.stop) break; if (miss[k] > 2) continue; const x = s.best(await e.obd('01' + hex(+k))), v = x && pidRead(+k, x.d)[0]; if (!v) { miss[k] = (miss[k] || 0) + 1; if (miss[k] > 2) Live.set(k, null); continue; } line[k] = v.v; Live.set(k, v); } if (!S.gauges.length || S.gauges.every(k => miss[k] > 2)) break; if (Live.data) { Live.data.push(line); if (Live.data.length > 20000) Live.data.shift(); } } } catch (x) { if (!x.stopped) log('live: ' + x.message); if (['timeout', 'disconnected'].includes(x.message)) drop(MSG.timeout); }
+    e.ms = 0; Job.free(j); native('awake', { on: false });
   },
-  async free() { Live.stop(); for (let i = 0; i < 100 && C.busy === 'live'; i++) await new Promise(r => setTimeout(r, 50)); },
   set(k, v) { const g = $('#g' + k); if (!g) return; if (!v) { g.querySelector('.v').innerHTML = '<small>غير مدعومة</small>'; return; } g.querySelector('.v').innerHTML = `${esc(fmt(v.v))}<small>${esc(unit(v.u))}</small>`; const h = Live.h[k] = Live.h[k] || []; h.push(v.v); if (h.length > 80) h.shift(); const c = g.querySelector('canvas'), W = c.width = c.clientWidth * 2, H = c.height = 92, x = c.getContext('2d'), lo = Math.min(...h), d = Math.max(...h) - lo || 1; x.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--d2'); x.lineWidth = 4; x.lineJoin = 'round'; x.beginPath(); h.forEach((q, i) => x.lineTo(i / 79 * W, H - 8 - (q - lo) / d * (H - 16))); x.stroke(); },
   rec() { if (Live.data) { Live.saved = Live.data; Live.data = null; toast(`انحفظ التسجيل: ${Live.saved.length} سطر`); } else { if (C.st !== 'on') return toast('اشبك القطعة أولاً.'); Live.data = []; } Live.btn(); },
   csv() { const d = Live.data || Live.saved; if (!d || !d.length) return toast('ما فيه تسجيل للحين.'); const ks = S.gauges.filter(k => PIDS[k]); giveFile('تسجيل القراءات.csv', '\ufeff' + ['الوقت', ...ks.map(k => PIDS[k][0].replace(/،/g, ' '))].join(',') + '\n' + d.map(r => [new Date(r.t).toISOString(), ...ks.map(k => r[k] ?? '')].join(',')).join('\n'), 'text/csv'); }

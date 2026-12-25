@@ -7,7 +7,7 @@ class SimCar {
     const s = this.s; if (!c) return '?'; if (c.startsWith('AT')) {
       const a = c.slice(2); if (a === 'Z') { this.s = { e: 1, h: 0, caf: 1, sh: '7DF', cra: '', cf: '', cm: '' }; return 'ELM327 v1.5'; } if (a === 'I') return 'ELM327 v1.5'; if (a === 'RV') return this.rpm ? '14.1V' : '12.4V'; if (a === 'DPN') return 'A6';
       if (this.clone && /^(FCS|AL|CRA$)/.test(a)) return '?';
-      if (a.startsWith('SH')) s.sh = a.slice(2); else if (a.startsWith('CRA')) { s.cra = a.slice(3); s.cf = s.cm = ''; } else if (a === 'AR') { s.cra = s.cf = s.cm = ''; } else if (a.startsWith('CF')) { s.cf = a.slice(2); s.cra = ''; } else if (a.startsWith('CM')) s.cm = a.slice(2); else if (a.startsWith('CAF')) s.caf = +a[3]; return 'OK';
+      if (a.startsWith('SH')) { s.sh = a.slice(2); if (!this.b29 && s.sh.length > 3) s.sh = (parseInt(s.sh, 16) & 0x7FF).toString(16).toUpperCase().padStart(3, '0'); (this.heard = this.heard || new Set()).add(s.sh); } else if (a.startsWith('CRA')) { s.cra = a.slice(3); s.cf = s.cm = ''; } else if (a === 'AR') { s.cra = s.cf = s.cm = ''; } else if (a.startsWith('CF')) { s.cf = a.slice(2); s.cra = ''; } else if (a.startsWith('CM')) s.cm = a.slice(2); else if (a.startsWith('CAF')) s.caf = +a[3]; return 'OK';
     } if (c === 'STI') return '?';
     let d = (c.match(/../g) || []).map(x => parseInt(x, 16)), out = []; const fun = s.sh === '7DF';
     for (const u of this.units) {

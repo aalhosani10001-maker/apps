@@ -19,17 +19,19 @@ class Scan {
     const deep = L >= 3 && e.can;
     this.step(.02, 'هوية السيارة'); await this.identity();
     const sp = await this.val(13), rp = await this.val(12); r.running = rp > 300; r.speed = sp;
-    if (deep && sp > 0) throw new Error('moving');
+    if (deep && sp > 0) throw new Error('moving'); if (deep && r.running) throw new Error('engon');
     if (deep && r.volts && r.volts < 11.9) throw new Error('lowbatt');
     this.step(.06, 'أعطال المحرك والجير'); await this.codes(deep ? .1 : .2);
     if (level === 'basic') { await this.live([4, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 17, 33, 47, 48, 49, 66, 70], .2, .95); }
     else if (sec) { await this.live(sec.pids, .15, .35); if (e.can) await this.mode06(.35, .5, sec.mid); }
     else { await this.live(null, deep ? .1 : .2, deep ? .2 : .6); if (e.can) await this.mode06(deep ? .2 : .6, deep ? .28 : .9); else await this.oldTests(); await this.performance(); }
-    if (deep) { const mid = level === 'max' ? .7 : .72; await this.modules(level === 'max', .28, mid); await this.maker(null, mid, .98, level === 'max'); }
-    else if (sec && e.can) { if (sec.ecu) await this.modules(false, .5, .75, sec.ecu); await this.maker(sec.sig, .75, .98); }
+    if (deep) { const mid = level === 'max' ? .7 : .72; await this.modules(.28, mid); await this.maker(null, mid, .98, level === 'max'); }
+    else if (sec && e.can) { if (sec.ecu) await this.modules(.5, .75, sec.ecu); await this.maker(sec.sig, .75, .98); }
     r.volts2 = await e.volts(); r.secs = Math.round((Date.now() - this.t0) / 1000); r.raw = e.raw.join('\n').slice(-90000);
     this.step(1, 'اكتمل'); return r;
   }
+  /** أثناء الأسئلة الخاصة: إذا كمبيوتر المحرك سكت أو السيارة تحركت، نوقف فوراً */
+  async alive() { const sp = await this.val(13); if (sp > 0) throw new Error('moving'); if (sp !== null || (await this.e.obd('0100')).length) { this.quiet = 0; return; } if (this.quiet = (this.quiet || 0) + 1, this.quiet > 1) throw new Error('lostcar'); return this.alive(); }
   async val(p) { const a = await this.e.obd('01' + hex(p)), x = this.best(a); const v = x && pidRead(p, x.d)[0]; return v ? v.v : null; }
   best(a) { return a.find(x => /7E8$|F110$|^10$/.test(x.id)) || a[0]; }
   async supported(sv, max = 0xE0, tail = '') { // خرائط الأرقام المدعومة، لكل كمبيوتر
@@ -81,28 +83,17 @@ class Scan {
     this.r.perf = { ign: w(d, 2), cond: w(d, 0), list: [] }; for (let i = 2; i < 9 && i * 4 - 4 + 3 < d.length; i++) { const k = 4 + (i - 2) * 4; if (d[k + 3] !== undefined && w(d, k + 2)) this.r.perf.list.push({ ar: n[i], n: w(d, k), of: w(d, k + 2) }); }
   }
   // ———— كل كمبيوترات السيارة ————
-  async modules(sweep, from, to, only) {
+  async modules(from, to, only) {
     const e = this.e, r = this.r, B = brandOf(this.car.make); let list = [...BASE, ...B.m];
     if (e.b29) list = list.filter(m => m.h.length > 3).concat(x29('10|المحرك|Engine\n18|الجير|Transmission').filter(m => !B.m.some(q => q.h === m.h)));
     else if (B !== BR.honda && B !== BR.chr) list = list.filter(m => m.h.length === 3);
-    if (only) list = list.filter(m => only.test(m.n));
-    const mid = sweep ? from + (to - from) * .45 : to, seen = new Set();
+    list = list.filter(m => e.safe(m.h)); if (only) list = list.filter(m => only.test(m.n));
+    const mid = to;
     for (let i = 0; i < list.length; i++) {
       const m = { ...list[i] }, y = ecuName(m.h, this.car.make, this.selfName(m.h)); if (y && !m.e) [m.n, m.en] = y; this.step(from + (mid - from) * i / list.length, 'كمبيوتر: ' + m.n);
-      const u = await this.unit(m, B); if (u) { r.ecus.push(u); seen.add(m.h + m.e); }
+      const u = await this.unit(m, B); if (u) r.ecus.push(u); if (i % 3 === 2) await this.alive();
     }
-    if (!sweep || e.b29) return;
-    // بحث عن كمبيوترات غير معروفة: سؤال «هل أنت موجود؟» فقط
-    const ids = []; for (const [a, b] of B.sweep) for (let h = a; h <= b; h++) { const s = h.toString(16).toUpperCase(); if (h !== 0x7DF && !seen.has(s) && !list.some(m => m.h === s && !m.e) && !list.some(m => m.r === s)) ids.push(s); }
-    const found = []; await e.time('14'); let noisy = 0;
-    for (let i = 0; i < ids.length; i++) {
-      if (i % 6 === 0) this.step(mid + (to - mid) * .7 * i / ids.length, `بحث شامل ${i} من ${ids.length}`);
-      await e.raw1(false); await e.at('SH' + ids[i]); if (!i) { await e.at('FCSM0'); await e.at('CF400'); await e.at('CM400'); } e.hdr = '';
-      const fr = e.frames(await e.cmd('3E00', 3000)); if (fr.length > 6 && ++noisy > 2) { r.notes.push('حركة البيانات في المنفذ عالية، فتوقف البحث الشامل قبل نهايته.'); break; }
-      const y = fr.find(f => (f.d[0] === 2 && f.d[1] === 0x7E) || (f.d[0] === 3 && f.d[1] === 0x7F && f.d[2] === 0x3E) || (f.d[0] === 1 && f.d[1] === 0x7E)); if (y && y.id !== ids[i]) found.push({ h: ids[i], r: y.id, e: '', n: 'كمبيوتر ' + ids[i], en: 'Module ' + ids[i] });
-    }
-    await e.time('32'); await e.functional(true);
-    for (let i = 0; i < found.length; i++) { this.step(mid + (to - mid) * (.7 + .3 * i / found.length), found[i].n); const u = await this.unit(found[i], B, true); if (u) r.ecus.push(u); }
+    await e.functional(true);
   }
   /** قراءة كمبيوتر واحد: موجود؟ أعطاله؟ نسخة برنامجه؟ */
   async unit(m, B, known) {
@@ -138,8 +129,8 @@ class Scan {
     const e = this.e, r = this.r, L = sigList(this.sigs, this.car.model).filter(c => !rx || c[5].some(s => rx.test(s[0]))); if (!L.length) { r.notes.push('ما عندنا قراءات مصنع خاصة لهذا الموديل، فاعتمدنا القراءات القياسية.'); return; }
     const by = {}; L.forEach(c => (by[c.slice(0, 4).join('/')] = by[c.slice(0, 4).join('/')] || []).push(c)); const G = Object.values(by), total = L.length; let k = 0; const t0 = Date.now(), cap = (all ? 12 : rx ? 3 : 6) * 60e3;
     for (const g of G) {
-      const t = sigTarget(g[0], e.b29); if (!t) { k += g.length; continue; } let miss = 0, hit = 0;
-      const cells = {}; await e.time('19');
+      const t = sigTarget(g[0], e.b29); if (!t || !e.safe(t.h)) { k += g.length; continue; } let miss = 0, hit = 0;
+      if (k) await this.alive(); await e.time('19');
       for (const c of g) {
         k++; if (Date.now() - t0 > cap) { r.notes.push('وقفنا قراءات المصنع عند الحد الزمني. الباقي يظهر في فحص القسم المختار.'); return; }
         if (!hit && miss > 7) continue; if (k % 3 === 0) this.step(from + (to - from) * k / total, `قراءات المصنع ${k} من ${total}`);
@@ -154,7 +145,7 @@ class Scan {
 const sigList = (S, model) => { if (!S) return []; const m = S.m[model] || S.m['*'] || Object.values(S.m)[0] || []; return m.flatMap(x => Array.isArray(x) ? S.c.slice(x[0], x[1] + 1) : [S.c[x]]); };
 /** عنوان الطلب حسب صيغة قاعدة البيانات */
 function sigTarget(c, b29) {
-  let [h, r, e, p] = c; e = e || ''; r = r || ''; if (h.length === 3) return b29 ? null : { h, r: r.length === 3 ? r : e ? '' : /^7[EF0-9A-F]/.test(h) ? off(8)(h) : '', e };
+  let [h, r, e, p] = c; e = e || ''; r = r || ''; if (h.length > 3 && !b29) return null; if (h.length === 3) return b29 ? null : { h, r: r.length === 3 ? r : e ? '' : /^7[EF0-9A-F]/.test(h) ? off(8)(h) : '', e };
   p = p || '18'; const tail = h === 'FC00' ? r.slice(-2) : /^D0/.test(h) ? '35' : 'F1'; if (!tail) return null;
   return { h: h + tail, r: r.length === 8 ? r : r.length === 6 ? p + r : h.startsWith('DA') ? p + 'DAF1' + h.slice(2) : '', e, p };
 }

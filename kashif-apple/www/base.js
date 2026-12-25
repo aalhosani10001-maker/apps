@@ -1,6 +1,6 @@
 'use strict';
 /* الحالة والحفظ والجسر مع الآيفون والاتصال بالقطعة */
-const VERSION = '1.2.2', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const VERSION = '1.3.0', NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
 const native = (cmd, d) => { if (NATIVE) window.webkit.messageHandlers.app.postMessage({ cmd, ...(d || {}) }); };
 const LOG = [], log = m => { LOG.push(new Date().toISOString().slice(11, 19) + ' ' + m); if (LOG.length > 150) LOG.shift(); };
 window.addEventListener('error', e => log('error: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
@@ -30,26 +30,45 @@ function giveFile(name, text, mime) { name = name.replace(/[^\p{L}\p{N} ._-]/gu,
 const loadSig = mk => new Promise(ok => { if (!mk || !MAKES[mk]) return ok(null); if (SIG[mk]) return ok(SIG[mk]); const s = document.createElement('script'); s.src = `data/sig/${mk}.js`; s.onload = () => ok(SIG[mk] || null); s.onerror = () => { log('sig ' + mk); ok(null); }; document.head.append(s); });
 
 /* ————— الاتصال ————— */
-const C = { st: 'off', dev: null, elm: null, devs: [], msg: '', demo: false, busy: '' };
-const IO = { open: false, onData: null, write(t) { native('write', { text: t }); } };
+const C = { st: 'off', dev: null, elm: null, devs: [], msg: '', demo: false, get busy() { return Job.cur ? Job.cur.name : ''; } };
+/* عملية وحدة فقط تكلم القطعة. الجديدة توقف القديمة وتنتظرها، ولا يبقى قفل بلا صاحب */
+const Job = {
+  cur: null,
+  start(name) { return Job.cur = { name, stop: false, at: Date.now() }; },
+  async take(name) {
+    for (let c; (c = Job.cur);) {
+      if (c.name === 'scan' || c.name === 'clear') return null; c.stop = true;
+      for (let i = 0; i < 150 && Job.cur === c; i++) await new Promise(k => setTimeout(k, 80));
+      if (Job.cur === c) { log('job forced: ' + c.name); Job.cur = null; if (C.elm) C.elm.stop = true; }
+    }
+    return Job.start(name);
+  },
+  free(j) { if (j && Job.cur === j) Job.cur = null; }
+};
+/* قناة جديدة لكل اتصال: القديمة ما تقدر تكتب ولا تستقبل بعد ما تنتهي */
+let IO = { open: false };
+const newIO = () => { IO.open = false; const io = IO = { open: false, onData: null, write(t) { if (IO === io && io.open) native('write', { text: t }); } }; return io; };
 const MSG = { off: 'البلوتوث مطفأ. شغّله من مركز التحكم.', denied: 'التطبيق ما عنده إذن البلوتوث. فعّله من إعدادات الآيفون ثم كاشف.', wifi: 'ما قدرنا نوصل للقطعة. تأكد أن الآيفون على شبكة القطعة، وأن إذن الشبكة المحلية مفعّل.', gone: 'انقطع الاتصال بالقطعة.', noserial: 'هذا الجهاز ما فيه قناة بيانات نعرفها، فغالباً مو قطعة فحص.', timeout: 'القطعة ما ردت. افصلها وركبها من جديد وجرّب.' };
 function connect(d) {
+  if (C.elm) C.elm.stop = true; if (Job.cur) Job.cur.stop = true; C.elm = null; C.io = null; newIO();
   C.st = 'go'; C.msg = 'نشبك مع القطعة'; C.dev = d; C.demo = !!d.demo; draw();
   if (d.demo) { const io = new SimCar({ rpm: 760 }); C.io = io; return ready(io); }
   native('connect', d.host ? { host: d.host, port: d.port } : { id: d.id });
 }
 async function ready(io) {
+  const e = new Elm(io), mine = () => C.elm === e; if (C.elm) C.elm.stop = true;
   try {
-    C.io = io; C.elm = new Elm(io); C.msg = 'نتعرف على القطعة'; draw(); await C.elm.init(); C.msg = 'ندور لغة السيارة'; draw(); await C.elm.link(); C.msg = 'نقرأ رقم الهيكل'; draw();
-    if (!C.demo) { S.last = C.dev; save(); }
-    const s = new Scan(C.elm, {}); s.r = { dtc: [] }; await s.identity(); C.st = 'on'; C.msg = ''; if (!C.demo) matchCar(s.r.vi); draw();
-  } catch (e) {
-    log('ready: ' + e.message + ' | ' + (C.elm ? C.elm.raw.slice(-14).map(hideVin).join(' || ') : ''));
-    if (e.message === 'nolink') { C.st = 'half'; C.msg = 'القطعة شابكة، بس السيارة ما ردت. افتح السويتش وتأكد أن القطعة داخلة للآخر.'; } else { drop(MSG[e.message] || (e.message === 'disconnected' ? MSG.gone : 'تعطل الاتصال: ' + e.message)); }
+    C.io = io; C.elm = e; C.msg = 'نتعرف على القطعة'; draw(); await e.init(); if (!mine()) return; C.msg = 'نكلم السيارة'; draw(); const known = !C.demo && !C.wide && S.last && S.last.id === C.dev.id && S.last.host === C.dev.host && S.last.proto; await e.link(undefined, C.wide ? ['0', '6', '7', '8', '9', '5', '4', '3'] : known ? [known, known] : undefined); C.wide = false; if (!mine()) return; C.msg = 'نقرأ رقم الهيكل'; draw();
+    if (!C.demo) { S.last = { ...C.dev, proto: String(e.proto) }; save(); }
+    const s = new Scan(e, {}); s.r = { dtc: [] }; await s.identity(); if (!mine()) return; C.st = 'on'; C.msg = ''; C.seen = Date.now(); if (!C.demo) matchCar(s.r.vi); draw();
+  } catch (x) {
+    if (!mine()) return; C.wide = false;
+    log('ready: ' + x.message + ' | ' + (e ? e.raw.slice(-14).map(hideVin).join(' || ') : ''));
+    if (x.message === 'nolink') { C.st = 'half'; C.msg = 'القطعة شابكة، بس السيارة ما ردت. افتح السويتش وتأكد أن القطعة داخلة للآخر.'; } else { drop(MSG[x.message] || (x.message === 'disconnected' ? MSG.gone : 'تعطل الاتصال: ' + x.message)); }
     draw();
   }
 }
-function drop(msg) { const was = C.elm; IO.open = false; if (was) was.stop = true; C.st = 'off'; C.elm = null; C.demo = false; C.msg = msg || ''; native('disconnect'); draw(); }
+function drop(msg) { const was = C.elm; IO.open = false; if (was) was.stop = true; if (Job.cur) Job.cur.stop = true; C.io = null; C.st = 'off'; C.elm = null; C.demo = false; C.msg = msg || ''; native('disconnect'); draw(); }
 /** هذا المصنع بهذه البداية من 2014 إلى 2020: إمبالا فقط */
 const vinModel = v => /^2G11.{5}[EFGHJKL]/.test(v || '') ? 'Impala' : '';
 function matchCar(v) {
@@ -59,10 +78,17 @@ function matchCar(v) {
 }
 /* رسائل الآيفون */
 function fromApp(k, d) {
-  if (k === 'rx') { IO.onData && IO.onData(d.t); return; }
+  if (k === 'rx') { if (IO.open && IO.onData) IO.onData(d.t); return; }
   if (k === 'dev') { const i = C.devs.findIndex(x => x.id === d.id); if (i < 0) C.devs.push(d); else C.devs[i] = d; C.devs.sort((a, b) => b.ok - a.ok || b.rssi - a.rssi); if (window.V && V.devs) V.devs(); }
-  else if (k === 'open') { IO.open = true; IO.onData = null; ready(IO); }
+  else if (k === 'open') { if (C.st !== 'go' || IO.open) return log('open ignored'); IO.open = true; ready(IO); }
   else if (k === 'closed') { log('closed: ' + d.why + ' ' + (d.text || '')); if (C.st !== 'off' && !C.demo) drop(MSG[d.why] || MSG.gone); }
   else if (k === 'ble') { log('ble ' + d.why); C.msg = MSG[d.why] || ''; if (window.V && V.devs) V.devs(); }
   else if (k === 'cloud') Cloud.got(d); else if (k === 'imported') A.imported(d.json); else if (k === 'log' || k === 'error') log(k + ': ' + d.text);
 }
+/* نبضة كل 15 ثانية وقت الفراغ: تسأل القطعة نفسها فقط (لا ترسل شيئاً للسيارة). إذا سكتت، نقول مفصول بصدق */
+async function beat() {
+  if (C.st !== 'on' || C.demo || Job.cur || document.hidden) return; const j = Job.start('beat'), e = C.elm; let bad = false;
+  try { e.stop = false; e.ms = 0; const v = await e.volts() || (j.stop ? 1 : await e.volts()); if (!v) bad = true; else if (v !== 1) e.cap.volt = v; } catch (x) { bad = !x.stopped; } finally { Job.free(j); }
+  if (bad && C.elm === e && C.st === 'on') { log('beat lost'); drop('القطعة ما عادت ترد، فاعتبرناها مفصولة. اسحبها وركبها واشبك من جديد.'); }
+}
+setInterval(beat, 15000);

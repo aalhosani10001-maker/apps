@@ -25,29 +25,30 @@ const Guide = {
     L.push({ i: 'check', live: 1, t: 'نتأكد قبل ما نبدأ', p: [] });
     return Guide.show({ L, run, lv, part, title: scanName({ level: lv, part }) });
   },
-  show(o) { return new Promise(ok => { Guide.g = { n: 0, ok, ...o }; let e = $('#guide'); if (!e) { e = document.createElement('div'); e.id = 'guide'; document.body.append(e); } Guide.draw(); }); },
+  show(o) { if (Guide.g) Guide.end(false); return new Promise(ok => { Guide.g = { n: 0, ok, ...o }; let e = $('#guide'); if (!e) { e = document.createElement('div'); e.id = 'guide'; document.body.append(e); } Guide.draw(); }); },
+  /** انفصلنا في صفحة التأكد: نرجع لخطوة الشبك إذا موجودة */
+  toLink() { const g = Guide.g, i = g ? g.L.findIndex(x => x.link) : -1; if (i < 0) return false; g.n = i; Guide.draw(); return true; },
   end(v) { const g = Guide.g; if (!g) return; g.dead = true; Guide.g = null; const e = $('#guide'); if (e) e.remove(); const done = () => { g.ok(v); }; g.poll ? g.poll.then(done) : done(); },
-  go(d) { const g = Guide.g; g.n = Math.max(0, g.n + d); if (g.n >= g.L.length) return Guide.end(true); Guide.draw(); },
+  go(d) { const g = Guide.g; if (!g) return; g.n = Math.max(0, g.n + d); while (g.L[g.n] && g.L[g.n].link && C.st === 'on') g.n += d < 0 ? -1 : 1; if (g.n >= g.L.length) return Guide.end(true); Guide.draw(); },
   /** يناديها رسم الشاشة عند تغير الاتصال */
-  refresh() { const g = Guide.g; if (!g) return; const x = g.L[g.n]; if (x.link && C.st === 'on') return Guide.go(1); if (x.link || (x.live && g.st !== C.st + C.msg)) Guide.draw(); },
+  refresh() { const g = Guide.g; if (!g) return; const x = g.L[g.n]; if (x.link && C.st === 'on') return Guide.go(1); if (x.live && ['off', 'half'].includes(C.st) && Guide.toLink()) return; if (x.link || (x.live && g.st !== C.st + C.msg)) Guide.draw(); },
   draw() {
     const g = Guide.g, x = g.L[g.n], e = $('#guide'), last = g.n === g.L.length - 1;
     e.innerHTML = `<div class="gh"><button class="ib" onclick="Guide.end(false)" aria-label="إغلاق">${ic('x')}</button><span class="grow"><b class="k">${esc(g.title)}</b><br><span class="sm mute">خطوة ${num(g.n + 1)} من ${num(g.L.length)}</span></span></div><div class="gp">${g.L.map((_, i) => `<i class="${i <= g.n ? 'on' : ''}"></i>`).join('')}</div>
     <div class="gb"><svg class="gi" viewBox="0 0 120 92" aria-hidden="true">${GI[x.i]}</svg><h1>${esc(x.t)}</h1>${x.p.map(p => `<p>${esc(p)}</p>`).join('')}${x.obd ? '<div id="gobd"></div>' : ''}${x.live ? '<div class="card" id="glive"><p class="pad">نقرأ حالة السيارة…</p></div>' : ''}${x.w ? `<div class="note w">${esc(x.w)}</div>` : ''}${x.link && C.msg ? `<div class="note">${esc(C.msg)}</div>` : ''}</div>
-    <div class="gf">${x.ask ? `<button class="btn" onclick="Guide.after2(true)">نعم، كل شيء طبيعي</button><button class="btn alt" onclick="Guide.after2(false)">لا، فيه مشكلة</button>` : x.link ? `<button class="btn" ${C.st === 'go' ? 'disabled' : ''} onclick="A.link()">${C.st === 'go' ? 'لحظة' : C.st === 'half' ? 'السيارة ما ردت، افتح الاتصال' : 'اشبك'}</button>` : `<button class="btn" id="gok" ${x.live ? 'disabled' : ''} onclick="Guide.go(1)">${x.live ? 'ابدأ الفحص' : x.done || (last ? 'تم' : 'سويتها، التالي')}</button>`}${g.n && !x.ask ? '<button class="btn alt" onclick="Guide.go(-1)">السابق</button>' : ''}</div>`;
+    <div class="gf">${x.ask ? `<button class="btn" onclick="Guide.after2(true)">نعم، كل شيء طبيعي</button><button class="btn alt" onclick="Guide.after2(false)">لا، فيه مشكلة</button>` : x.link ? `<button class="btn" ${C.st === 'go' ? 'disabled' : ''} onclick="${C.st === 'half' ? 'A.retry()' : 'A.link()'}">${C.st === 'go' ? 'لحظة' : C.st === 'half' ? 'السويتش مفتوح، جرّب مرة ثانية' : 'اشبك'}</button>` : `<button class="btn" id="gok" ${x.live ? 'disabled' : ''} onclick="Guide.go(1)">${x.live ? 'ابدأ الفحص' : x.done || (last ? 'تم' : 'سويتها، التالي')}</button>`}${g.n && !x.ask ? '<button class="btn alt" onclick="Guide.go(-1)">السابق</button>' : ''}</div>`;
     g.st = C.st + C.msg; e.scrollTop = 0; if (x.obd) setTimeout(Guide.obd, 40); if (x.live) { if (g.poll) g.redo = 1; else g.poll = Guide.poll(g).catch(er => { log('guide: ' + (er.stack || er)); Guide.fail('صار خلل في التطبيق.'); }).then(() => { g.poll = null; if (g.redo && !g.dead) { g.redo = 0; Guide.draw(); } }); }
     if (x.enter && !x.did) { x.did = 1; x.enter(); }
   },
   obd() { const e = $('#gobd'), c = curCar(); if (!e || !c) return; try { const u = LOC.image(c, { id: 'obd' }, null); if (u) e.innerHTML = `<img alt="مكان فتحة الفحص" src="${u}"><p class="sm mute">مكان تقريبي. ممكن يكون عليها غطاء صغير.</p>`; } catch (x) { log('obd img: ' + x.message); } },
   /** يتأكد حياً. أي تعثر يظهر للمستخدم مع حل، ولا تبقى الصفحة معلقة */
   async poll(g) {
-    const e = C.elm, here = () => !g.dead && g.L[g.n].live;
+    const e = C.elm; let j = null; const here = () => !g.dead && Guide.g === g && g.L[g.n].live && !(j && j.stop) && C.elm === e;
     if (C.st === 'go') return Guide.live([['نعيد الاتصال', 2, C.msg]], false);
     if (C.st !== 'on') return Guide.fail(C.msg || 'الاتصال مفصول.');
     if (C.demo) C.io.rpm = g.run ? 760 : 0;
-    Live.stop(); for (let i = 0; i < 160 && C.busy && here(); i++) await new Promise(k => setTimeout(k, 100));
-    if (!here()) return; if (C.busy) { log('guide busy: ' + C.busy); return Guide.fail('فيه عملية ثانية شغالة مع القطعة.'); }
-    C.busy = 'guide'; e.stop = false; e.ms = 3000; e.lim = 2; e.lost = 0; let err = null, n = 0; log('guide start');
+    j = await Job.take('guide'); if (!j) return Guide.fail(BUSY); if (!here()) return Job.free(j);
+    e.stop = false; e.ms = 3000; e.lim = 2; e.lost = 0; let err = null, n = 0; log('guide start');
     try {
       const s = new Scan(e, {}), deep = g.lv === 'deep' || g.lv === 'max', wait = 'نقرأها الحين';
       while (here() && C.st === 'on') {
@@ -55,15 +56,15 @@ const Guide = {
         if (first) Guide.live([['القطعة ترد', 1, ''], ['البطارية', v ? 1 : 2, v ? `${v} فولت` : 'ما انقرأت'], ['المحرك والسرعة', 2, wait]], false);
         const rp = await s.val(12), sp = await s.val(13), is = rp > 300, low = v && v < (deep ? 11.9 : 11.5) && !is;
         if (first) log(`guide ok v=${v} rpm=${rp} speed=${sp}`); if (!here()) break; const no = rp === null && sp === null;
-        const R = [['السيارة واقفة', sp > 0 ? 0 : sp === null ? 2 : 1, sp > 0 ? 'السيارة تمشي. وقّف أول' : sp === null ? 'ما انقرأت السرعة، تأكد بنفسك' : ''], ['البطارية', v ? (low ? 0 : 1) : 2, v ? `${v} فولت${low ? '. اشحنها أول' : ''}` : 'ما انقرأت'], no ? ['كمبيوتر المحرك', deep ? 0 : 2, 'ما رد. تأكد أن السويتش مفتوح ولمبات الطبلون شغالة'] : [g.run ? 'المحرك شغال' : 'المحرك مطفي', is === g.run && rp !== null ? 1 : 2, rp === null ? 'اللفات ما انقرأت' : is === g.run ? '' : g.run ? 'شغّل المحرك لقراءات أدق' : 'الأفضل تطفي المحرك وتفتح السويتش']];
+        const R = [['السيارة واقفة', sp > 0 ? 0 : sp === null ? 2 : 1, sp > 0 ? 'السيارة تمشي. وقّف أول' : sp === null ? 'ما انقرأت السرعة، تأكد بنفسك' : ''], ['البطارية', v ? (low ? 0 : 1) : 2, v ? `${v} فولت${low ? '. اشحنها أول' : ''}` : 'ما انقرأت'], no ? ['كمبيوتر المحرك', deep ? 0 : 2, 'ما رد. تأكد أن السويتش مفتوح ولمبات الطبلون شغالة'] : [g.run ? 'المحرك شغال' : 'المحرك مطفي', is === g.run && rp !== null ? 1 : deep && is ? 0 : 2, deep && is ? 'طفّ المحرك وخل السويتش مفتوحاً' : rp === null ? 'اللفات ما انقرأت' : is === g.run ? '' : g.run ? 'شغّل المحرك لقراءات أدق' : 'الأفضل تطفي المحرك وتفتح السويتش']];
         Guide.live(R, R.every(x => x[1])); for (let i = 0; i < 12 && here(); i++) await new Promise(k => setTimeout(k, 100));
       }
-    } catch (x) { err = x; } finally { e.ms = e.lim = 0; if (C.busy === 'guide') C.busy = ''; }
+    } catch (x) { err = x; } finally { e.ms = e.lim = 0; Job.free(j); }
     if (!err || !here()) return; log('guide: ' + (err.stack || err.message) + ' | ' + e.raw.slice(-8).map(hideVin).join(' || '));
     if (!g.re && C.dev && !C.demo && C.st === 'on') { g.re = 1; return setTimeout(Guide.again, 0); }
     Guide.fail(C.st === 'on' ? 'القطعة شابكة مع الآيفون، بس ما ترد على الأوامر.' : C.msg || MSG.gone);
   },
-  again() { const g = Guide.g, d = C.dev || S.last; if (!g || C.busy) return; if (!d) return A.link(); if (C.elm) C.elm.stop = true; C.elm = null; log('guide reconnect'); connect(d); },
+  again() { const g = Guide.g, d = C.dev || S.last; if (!g || C.st === 'go' || ['scan', 'clear'].includes(C.busy)) return; if (!d) return A.link(); log('guide reconnect'); connect(d); },
   fail(t) {
     const e = $('#glive'), b = $('#gok'); if (!e) return; if (b) b.disabled = true;
     e.innerHTML = `<div class="pad"><h3>ما قدرنا نقرأ</h3><p>${esc(t)}</p><p>1. تأكد أن السويتش مفتوح ولمبات الطبلون شغالة.</p><p>2. اسحب القطعة، وانتظر 10 ثواني، وركبها للآخر.</p><p>3. اضغط «أعد الاتصال».</p><button class="btn" onclick="Guide.again()">أعد الاتصال</button><button class="btn alt" style="margin-top:10px" onclick="A.copyLog()">انسخ سجل التشخيص</button></div>`;

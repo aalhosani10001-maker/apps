@@ -6,6 +6,8 @@ const hx = a => a.map(b => hex(b)).join('');
 const ERR = /NO DATA|UNABLE TO CONNECT|CAN ERROR|BUS ERROR|BUS BUSY|BUS INIT: ?\.*ERROR|FB ERROR|BUFFER FULL|STOPPED|LV RESET|ACT ALERT|LP ALERT|ERR\d\d|^\?$/;
 class Stopped extends Error { constructor() { super('stopped'); this.stopped = true; } }
 
+/** عناوين فحص جنرال موتورز المعروفة خارج المدى القياسي */
+const GMDIAG = ['241', '242', '243', '244', '247', '24C', '251', '257', '258'];
 class Elm {
   constructor(io) {
     this.io = io; this.buf = ''; this.wait = null; this.raw = []; this.stop = false; this.cap = {}; this.lost = 0; this.bytes = 0; this.reset();
@@ -18,16 +20,32 @@ class Elm {
   get can() { return this.proto >= 6; }
   get b29() { return this.proto === 7 || this.proto === 9; }
   log(s) { this.raw.push(s); if (this.raw.length > 6000) this.raw.splice(0, 1000); }
+  /** حارس العناوين: لا نرسل للسيارة إلا على عناوين الفحص. القطعة تقص العنوان الطويل في سيارات العناوين القصيرة،
+      فيتحول إلى عنوان رسالة حقيقية للسيارة (وضع التشغيل، دعسة البريك). ممنوع نهائياً */
+  safe(h) { try { this.guard(h); return true; } catch (x) { return false; } }
+  guard(h) {
+    if (!/^[0-9A-F]+$/.test(h)) throw new Error('badaddr'); if (!this.can) return;
+    const n = parseInt(h, 16); if (this.b29 ? h.length === 6 || h.length === 8 : h.length === 3 && ((n >= 0x600 && n <= 0x7EF) || GMDIAG.includes(h))) return;
+    throw new Error('badaddr');
+  }
+  /** بعد أي تأخير: ننتظر رد التعريف بالضبط، حتى لا ينحسب رد متأخر على سؤال ثاني */
+  async sync() {
+    for (let k = 0; k < 4; k++) {
+      const b = await new Promise(ok => { const t = setTimeout(() => { this.wait = null; ok(this.buf); this.buf = ''; }, 900); this.wait = { ok, t }; this.io.write('ATI\r'); });
+      if (/ELM|OBD|STN|v\d/i.test(b)) { await new Promise(ok => setTimeout(ok, 120)); this.buf = ''; return true; } if (this.stop || !this.io.open) return false;
+    } return false;
+  }
   /** أمر واحد حتى علامة الجاهزية */
   async cmd(s, ms = 2500) {
     if (this.stop) throw new Stopped();
     if (!this.io.open) throw new Error('disconnected');
     if (this.wait) throw new Error('busy');
+    if (s.startsWith('ATSH')) this.guard(s.slice(4));
     this.buf = '';
     let to = false;
     const r = await new Promise(ok => { const t = setTimeout(() => { to = true; this.wait = null; ok(this.buf); }, ms); this.wait = { ok, t }; this.io.write(s + '\r'); });
     if (to) { // نوقف القطعة إذا بقيت تسمع، وننتظر رجوعها
-      this.lost++; await new Promise(ok => { const t = setTimeout(() => { this.wait = null; ok(); }, 600); this.wait = { ok, t }; this.io.write('\r'); });
+      this.lost++; if (!await this.sync()) this.lost++;
       if (this.lost > (this.lim || 6)) throw new Error('timeout');
     } else this.lost = 0;
     const lines = r.split(/[\r\n]+/).map(x => x.trim()).filter(x => x && x.replace(/ /g, '') !== s.replace(/ /g, '') && !/^SEARCHING/.test(x));
@@ -50,9 +68,9 @@ class Elm {
   async volts() { const m = (await this.at('RV', 1500)).match(/(\d+\.\d+)/); return m ? +m[1] : null; }
 
   /** يبحث عن لغة السيارة. يرجع اسمها أو يرمي خطأ */
-  async link(on = () => {}) {
+  async link(on = () => {}, list = ['0', '0']) {
     const good = l => l.some(x => /41 ?00/.test(x));
-    for (const p of ['0', '6', '7', '8', '9', '5', '4', '3', '2', '1']) {
+    for (const p of list) {
       on(p); await this.at('SP' + p);
       if (good(await this.cmd('0100', p === '0' ? 12000 : 7000))) {
         const n = parseInt((await this.at('DPN')).replace(/[^0-9A-F]/gi, '').slice(-1), 16) || +p; this.proto = n || 6;

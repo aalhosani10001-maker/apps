@@ -1,5 +1,5 @@
 'use strict';
-/* عناوين الكمبيوترات لكل شركة. المصادر: opendbc (MIT)، OBDb (CC BY-SA)، GMLAN. الباقي يُكتشف بالبحث. */
+/* عناوين الكمبيوترات لكل شركة. المصادر: opendbc (MIT)، OBDb (CC BY-SA)، GMLAN. لا نبحث في عناوين غير معروفة. */
 const R8 = h => (parseInt(h, 16) + 8).toString(16).toUpperCase();
 const mods = (s, r) => s.trim().split('\n').map(l => { const [h, n, en, x] = l.trim().split('|'); const [a, e] = h.split('.'); return { h: a, r: x || r(a), e: e || '', n, en }; });
 const off = k => h => (parseInt(h, 16) + k).toString(16).toUpperCase().padStart(3, '0');
@@ -112,10 +112,9 @@ const SBR = mods(`7B0|الفرامل والثبات|ABS / VDC
 787|الكاميرا|EyeSight
 7A2|المحرك|Engine
 7A3|الجير|Transmission`, off(8));
-/* sweep: مدى البحث عن كمبيوترات غير معروفة */
-const S7 = [0x700, 0x7DE], BR = {
-  toyota: { m: TOY, sweep: [S7], kwp13: 1 }, vag: { m: VAG, sweep: [[0x700, 0x77F]] }, hk: { m: HK, sweep: [S7] }, nissan: { m: NIS, sweep: [[0x700, 0x7DE]] }, ford: { m: FORD, sweep: [S7] }, gm: { m: GM, sweep: [[0x240, 0x25F]], gm: 1 }, chr: { m: CHR, sweep: [[0x740, 0x77F]] }, honda: { m: HON, sweep: [] }, bmw: { m: BMWX, sweep: [] }, subaru: { m: SBR, sweep: [S7] },
-  mb: { m: [], sweep: [[0x600, 0x6FF], S7] }, any: { m: [], sweep: [S7] }
+const BR = {
+  toyota: { m: TOY, kwp13: 1 }, vag: { m: VAG }, hk: { m: HK }, nissan: { m: NIS }, ford: { m: FORD }, gm: { m: GM, gm: 1 }, chr: { m: CHR }, honda: { m: HON }, bmw: { m: BMWX }, subaru: { m: SBR },
+  mb: { m: [] }, any: { m: [] }
 };
 /* نفس العنوان معناه يختلف بين الشركات. الأدق هو الاسم الذي يقوله الكمبيوتر عن نفسه */
 const ALT = { toyota: { '7E2': ['كمبيوتر الهايبرد', 'Hybrid control'], '7E3': ['بطارية الهايبرد', 'Hybrid battery'] }, gm: { '7E2': ['الجير', 'Transmission (TCM)'], '7E3': ['كمبيوتر مضخة البترول', 'Fuel pump control (FPCM)'] } };
