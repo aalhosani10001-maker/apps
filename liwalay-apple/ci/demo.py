@@ -15,4 +15,10 @@ SEED=dict(v=1,settings=dict(lang='ar',theme='light'),debts=[
  debt('f','in','خالد','',90000,[],type='open'),
  debt('g','in','شركة الأفق','تصوير فعالية',620050,[(d(12),620050)],kind='due',type='once')],
  circles=[circ('j','جمعية العائلة','manager',p1,{'0':d(-60),'1':d(-30)},d(-62)),circ('k','جمعية الدوام','member',{},{},d(4))])
-if __name__=='__main__': print(json.dumps(SEED))
+def via(v,f,t,a,note='',ip=(),op=()):
+    r=[]
+    for dr,p,ps in (('out',f,op),('in',t,ip)):
+        x=debt(v+dr,dr,p,'',a,[(d(20),a//2),(d(50),a-a//2)],ps,note); x['via']=v; x['adds']=[dict(id=v+'a',date=d(-40),amount=a,note='')]; r.append(x)
+    return r
+VIAS=via('v1','أخوي أحمد','خالد',500000,'أخذتها له لتصليح السيارة',[(d(-3),100000)])+via('v2','سالم','بو راشد',200000,'',[],[(d(-2),50000)])
+if __name__=='__main__': SEED['debts']+=VIAS; print(json.dumps(SEED))

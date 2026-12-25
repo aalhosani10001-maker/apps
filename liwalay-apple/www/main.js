@@ -5,6 +5,7 @@ function pop() { if (nav.length < 2) return; const o = nav.pop(); render(); scro
 window.addEventListener('popstate', () => { if (sheetStack.length) { closeSheet(); try { history.pushState({ n: nav.length }, ''); } catch (e) {} } else pop(); });
 const debt = id => S.debts.find(d => d.id === id), circle = id => S.circles.find(c => c.id === id);
 const icsOf = ev => Core.ics(ev.map(e => ({ uid: `${e.type}-${e.id}-${e.row}`, date: e.date, text: eventText(e) })));
+const leave = () => { if (nav.length > 1) nav.pop(); };
 function finishDebt(id) { native('haptic'); const d = debt(id); change(() => { Core.finish(d, Core.uid(), now(), now(), ''); }, L(`${doneWord(d)}، انتقل إلى قسم المنتهي`, `${doneWord(d)}, moved to Finished`)); }
 const far = () => Core.addMonths(now(), 240);
 function sendICS(ev) { if (!ev.length) return toast(L('لا توجد مواعيد قادمة', 'No upcoming dates')); giveFile('liwalay-dates.ics', icsOf(ev), 'text/calendar'); }
@@ -36,11 +37,15 @@ const A = {
     h.querySelector('#save').onclick = () => { const v = h.querySelector('#date').value; if (!Core.validDate(v)) return fail(h, '#date', L('اختر التاريخ.', 'Choose a date.')); closeSheet(); change(() => { const o = debt(x), p = o.pays.find(q => q.fin) || o.pays.find(q => q.date === cur0); p.date = v; }, L('حُفظ التاريخ', 'Date saved')); };
   },
   topUp(x) { topUpForm(debt(x)); },
-  delAdd(x) { const [id, a] = x.split('|'); change(() => { Core.dropAdd(debt(id), a); }, L('حُذف المبلغ من السجل', 'Amount removed')); },
+  delAdd(x) { const [id, a] = x.split('|'); change(() => { const d = debt(id), g = d.via && viaOf(d.via); (g ? [g.o, g.i] : [d]).forEach(q => Core.dropAdd(q, a)); }, L('حُذف المبلغ من السجل', 'Amount removed')); },
   vault() { native('vaultList'); }, vaultBack() { offerVault(); },
-  delDebt(x) { nav.pop(); change(() => { S.debts = S.debts.filter(d => d.id !== x); }, L('حُذف المبلغ', 'Record deleted')); },
+  via(x) { go('via', x); }, newVia() { viaForm(); }, editVia(x) { viaForm(viaOf(x)); }, viaPay(x) { viaPayForm(viaOf(x)); }, viaTop(x) { topUpForm(viaOf(x).o); }, makeVia(x) { makeViaForm(debt(x)); },
+  icsVia(x) { const g = viaOf(x); sendICS(Core.events({ debts: [g.o, g.i], circles: [] }, now(), far())); },
+  viaSplit(x) { leave(); change(() => { S.debts.forEach(d => { if (d.via === x) delete d.via; }); }, L('صار كل طرف مبلغاً عادياً في «لي» و«عليّ»', 'Now two normal records')); },
+  delVia(x) { leave(); change(() => { S.debts = S.debts.filter(d => d.via !== x); }, L('حُذف المبلغ', 'Record deleted')); },
+  delDebt(x) { leave(); change(() => { S.debts = S.debts.filter(d => d.id !== x); }, L('حُذف المبلغ', 'Record deleted')); },
   stopRepeat(x) { change(() => { Core.stopRepeat(debt(x), now()); }, L('توقف التكرار', 'Stopped repeating')); },
-  delCircle(x) { nav.pop(); change(() => { S.circles = S.circles.filter(c => c.id !== x); }, L('حُذفت الجمعية', 'Circle deleted')); },
+  delCircle(x) { leave(); change(() => { S.circles = S.circles.filter(c => c.id !== x); }, L('حُذفت الجمعية', 'Circle deleted')); },
   filter(x) { const [d, f] = x.split('|'); ui.filter[d] = f; const s = document.querySelector('.chips.x').scrollLeft; render(); document.querySelector('.chips.x').scrollLeft = s; },
   round(x) { ui.round = +x; render(); if (scrollY > 500) scrollTo({ top: 0, behavior: 'smooth' }); },
   cpay(x) { const [id, k] = x.split('|'), c = circle(id); ui.round = +k.split(':')[0]; native('haptic'); change(() => { if (c.pays[k]) delete c.pays[k]; else c.pays[k] = now(); }); },
@@ -52,8 +57,8 @@ const A = {
   shareCircle(x) { const [id, i] = x.split('|'), c = circle(id), r = Core.circleCalc(c, now()).rounds[+i], paid = r.payers.filter(t => !r.missing.includes(t)); messageForm(L('كشف الدور', 'Turn status'), '', '', [['', L(`${c.name} — الدور ${r.i + 1}\nالمستلم: ${r.who.name}\nالموعد: ${date(r.due)}\nالقسط: ${moneyT(c.share)}\n\nدفعوا (${paid.length}): ${paid.map(t => t.name).join('، ') || 'لا أحد بعد'}\nباقي (${r.missing.length}): ${r.missing.map(t => t.name).join('، ')}`, `${c.name} — turn ${r.i + 1}\nReceives: ${r.who.name}\nDue: ${date(r.due)}\nShare: ${moneyT(c.share)}\n\nPaid (${paid.length}): ${paid.map(t => t.name).join(', ') || 'nobody yet'}\nPending (${r.missing.length}): ${r.missing.map(t => t.name).join(', ')}`)]]); },
   statementWA(k) { const p = Core.people(S, now()).find(q => q.key === k), ln = d => { const c = Core.calc(d, now()); return c.left ? `- ${d.title || (d.plan.type === 'repeat' ? everyName(d.plan.every) : L('مبلغ', 'Amount'))}: ${moneyT(c.left)}${c.next ? L('، الموعد ', ', due ') + date(c.next.due) : ''}` : ''; }, i = p.debts.filter(d => d.dir === 'in').map(ln).filter(Boolean), o = p.debts.filter(d => d.dir === 'out').map(ln).filter(Boolean); messageForm(L('كشف حساب', 'Statement'), p.name, p.phone, [['', [L(`كشف الحساب بيننا — ${date(now())}`, `Our account — ${date(now())}`), i.length ? L('لي عندك:', 'You owe me:') + '\n' + i.join('\n') : '', o.length ? L('لك عندي:', 'I owe you:') + '\n' + o.join('\n') : '', (p.net >= 0 ? L('الصافي لي: ', 'Net to me: ') : L('الصافي لك: ', 'Net to you: ')) + moneyT(Math.abs(p.net))].filter(Boolean).join('\n\n')]]); },
   offset(k) {
-    const p = Core.people(S, now()).find(q => q.key === k), m = Math.min(p.in, p.out);
-    ask(L('مقاصة', 'Offset balances'), L(`يُخصم ${money(m)} من ما لك عند ${esc(p.name)} ومن ما له عندك، ويبقى الصافي فقط.`, `${money(m)} comes off both sides with ${esc(p.name)}, leaving only the net.`), L('خصم', 'Offset'), () => change(() => { ['in', 'out'].forEach(dir => { let b = m; p.debts.filter(d => d.dir === dir).forEach(o => { const d = debt(o.id), l = Math.min(b, Core.calc(d, now()).left); if (l) { d.pays.push({ id: Core.uid(), date: now(), amount: l, note: L('مقاصة', 'Offset') }); b -= l; Core.normRepeat(d, now()); } }); }); }, L('تمت المقاصة', 'Balances offset')), '');
+    const p = Core.people(S, now()).find(q => q.key === k), m = Math.min(p.own.in, p.own.out);
+    ask(L('مقاصة', 'Offset balances'), L(`يُخصم ${money(m)} من ما لك عند ${esc(p.name)} ومن ما له عندك، ويبقى الصافي فقط.`, `${money(m)} comes off both sides with ${esc(p.name)}, leaving only the net.`), L('خصم', 'Offset'), () => change(() => { ['in', 'out'].forEach(dir => { let b = m; p.debts.filter(d => d.dir === dir && !d.via).forEach(o => { const d = debt(o.id), l = Math.min(b, Core.calc(d, now()).left); if (l) { d.pays.push({ id: Core.uid(), date: now(), amount: l, note: L('مقاصة', 'Offset') }); b -= l; Core.normRepeat(d, now()); } }); }); }, L('تمت المقاصة', 'Balances offset')), '');
   },
   pdf(x) { const i = x.indexOf('|'); makePDF(i < 0 ? x : x.slice(0, i), i < 0 ? '' : x.slice(i + 1), ui.paidToo); },
   ics(x) { sendICS(Core.events({ debts: [debt(x)], circles: [] }, now(), far())); }, icsCircle(x) { sendICS(Core.events({ debts: [], circles: [circle(x)] }, now(), far())); }, icsAll() { sendICS(Core.events(S, now(), far())); },
@@ -65,7 +70,7 @@ const A = {
   },
   csv() {
     const t = now(), rows = [[L('الجهة', 'Side'), L('النوع', 'Type'), L('الاسم', 'Name'), L('السبب', 'For'), L('المبلغ', 'Amount'), L('المدفوع', 'Paid'), L('المتبقي', 'Left'), L('الموعد القادم', 'Next due'), L('ملاحظة', 'Note')]];
-    S.debts.forEach(d => { const c = Core.calc(d, t); rows.push([d.dir === 'in' ? L('لي', 'Owed to me') : L('عليّ', 'I owe'), d.kind === 'due' ? L('مستحق', 'Due') : L('دين', 'Debt'), d.person, d.title, c.total / 100, c.paid / 100, c.left / 100, c.next ? c.next.due : '', d.note]); });
+    S.debts.forEach(d => { const c = Core.calc(d, t); rows.push([d.dir === 'in' ? L('لي', 'Owed to me') : L('عليّ', 'I owe'), d.via ? L('عن غيري', 'For others') : d.kind === 'due' ? L('مستحق', 'Due') : L('دين', 'Debt'), d.person, d.title, c.total / 100, c.paid / 100, c.left / 100, c.next ? c.next.due : '', d.note]); });
     S.circles.forEach(c => { const x = Core.circleCalc(c, t); rows.push([L('جمعية', 'Circle'), '', c.name, '', x.myTotal / 100, x.myPaid / 100, x.left / 100, x.focus ? x.focus.due : '', c.note]); });
     giveFile(`liwalay-${t}.csv`, Core.csv(rows), 'text/csv');
   },
@@ -76,7 +81,7 @@ const A = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !A[b.dataset.a]) return; A[b.dataset.a](b.dataset.x || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetStack.length) closeSheet(); if (e.key === 'Tab' && sheetStack.length) { const f = [...sheetStack[sheetStack.length - 1].host.querySelectorAll('button:not(:disabled),input,select,textarea,summary')].filter(x => x.offsetParent), a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } });
 document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.fin')) ui.finShut = !e.target.open; }, true);
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.dataset.f !== 'quick') return; const v = f.q.value.trim(); if (!v) return A.newDebt('out'); const r = Core.parseQuick(v, now()); f.q.value = ''; f.q.blur(); debtForm(null, { ...r, dir: r.dir || 'out', note: '' }); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.dataset.f !== 'quick') return; const v = f.q.value.trim(); if (!v) return A.newDebt('out'); const r = Core.parseQuick(v, now()); f.q.value = ''; f.q.blur(); if (r.via) return viaForm(null, r); debtForm(null, { ...r, dir: r.dir || 'out', note: '' }); });
 document.addEventListener('input', e => {
   const k = e.target.dataset.i, v = e.target.value; if (!k) return;
   if (k === 'search' || k === 'monthly') { if (k === 'search') ui.q = v; else { S.settings.monthly = Core.toFils(v); save(); } const box = k === 'search' ? 'list' : 'plan', n = document.createElement('div'); n.innerHTML = V[cur_().v](cur_().x); document.getElementById(box).innerHTML = n.querySelector('#' + box).innerHTML; }
@@ -113,7 +118,8 @@ window.fromApp = (cmd, d) => {
   else if (cmd === 'log') log(d.text);
   else if (cmd === 'error') { log('app: ' + d.text); toast(L('تعذّر إكمال العملية', 'Couldn’t complete that')); }
 };
-const countOf = c => L(`${cnt(c.debts.length, 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}`, `${c.debts.length} records and ${c.circles.length} circles`);
+const recs = c => c.debts.length - c.debts.filter(d => d.via).length / 2;
+const countOf = c => L(`${cnt(recs(c), 'مبلغ واحد', 'مبلغين', 'مبالغ', 'مبلغاً', '', '')} و${cnt(c.circles.length, 'جمعية واحدة', 'جمعيتين', 'جمعيات', 'جمعية', '', '')}`, `${recs(c)} records and ${c.circles.length} circles`);
 function bringBack(c) { if (c === VAULT) native('vaultAccept'); loadFailed = false; VAULT = null; nav.length = 0; nav.push({ v: 'home' }); change(() => { S = c; }, L('رجع كل شيء مثل ما كان', 'Everything is back')); if (S.settings.remind) native('askNotify'); }
 function offerVault() { if (VAULT) ask(L('وجدنا بياناتك السابقة', 'Found your earlier data'), `${countOf(VAULT)}${VSTATE.at ? L('، آخر حفظ ', ', last saved ') + num(esc(VSTATE.at)) : ''}.`, L('استرجع الكل', 'Restore all'), () => bringBack(VAULT), 'in'); }
 function vaultList(items) {

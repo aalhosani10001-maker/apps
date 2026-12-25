@@ -34,6 +34,8 @@ shot 6-relaunch -js "A.tab('in');A.debt('a')"
 # زيادة مبلغ
 shot 7-topup -js "A.tab('in');A.debt('a');A.topUp('a');document.querySelector('#amount').value='700';document.querySelector('#note').value='سلفة ثانية';document.querySelector('#save').click();1"
 shot 8-pick -js "A.newDebt('in');var i=document.querySelector('#person');i.value='محمد سالم';i.dispatchEvent(new Event('input',{bubbles:true}));1"
+shot 8-vias -js "A.tab('vias');1"
+shot 8-via -js "A.tab('vias');A.via('v1');1"
 # سيناريو المستخدم: حفظ تلقائي ← حذف التطبيق ← تثبيت ← استرجاع
 shot 9-vault -js "addPay('a',12300,now(),'قبل الحذف');A.tab('more');1"
 DOCS="$(D)"; cp "$DOCS/liwalay.json" "$SHOTS/before.json"

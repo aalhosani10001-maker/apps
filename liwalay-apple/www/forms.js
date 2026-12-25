@@ -7,7 +7,8 @@ function openSheet(title, body, foot, o = {}) {
   host.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2>${ibtn('close', L('إغلاق', 'Close'), 'x')}</header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</div>`;
   document.getElementById('sheets').append(host); document.body.style.overflow = 'hidden';
   const s = { host, back: document.activeElement, dirty: false, o }; sheetStack.push(s);
-  host.addEventListener('input', () => { s.dirty = true; });
+  const calm = () => { host.querySelectorAll('.err').forEach(x => x.remove()); host.querySelectorAll('.bad').forEach(x => x.classList.remove('bad')); };
+  host.addEventListener('input', () => { s.dirty = true; calm(); }); host.addEventListener('click', e => { if (e.target.closest('.chip')) calm(); });
   host.addEventListener('mousedown', e => { if (e.target === host && !s.dirty) closeSheet(); });
   if (o.focus) setTimeout(() => { const f = host.querySelector(o.focus); if (f) f.focus(); }, 60); else host.querySelector('.ib').focus({ preventScroll: true });
   return host;
@@ -27,10 +28,10 @@ function debtForm(d, pre) {
     : { dir: p.dir || 'out', kind: p.repeat ? 'due' : 'debt', plan: p.repeat ? 'repeat' : p.n > 1 ? String(p.n) : 'once', every: p.every || 'm', first: p.due || Core.addMonths(t, 1), rows: [] };
   const names = Core.people(S, t), quick = ['once', '2', '3', '4', '6', '12'], q = s => h.querySelector(s);
   const h = openSheet(isNew ? L('مبلغ جديد', 'New amount') : L('تعديل', 'Edit'), `
-    ${seg('dir', st.dir, [['in', L('لي', 'Owed to me'), 'in'], ['out', L('عليّ', 'I owe'), 'out']])}
-    <div class="big-in" style="margin-top:14px"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${L('المبلغ', 'Amount')}" value="${fv(d ? d.amount : p.amount)}" ${d && d.adds.length > 1 ? 'readonly style="opacity:.7"' : ''}><span>${cur()}</span></div>${d && d.adds.length > 1 ? `<p class="sm mute" style="margin-top:8px">${L('مجموع المبالغ المسجلة. لحذف مبلغ منها افتح «سجل المبالغ».', 'Total of the recorded amounts. Remove one from Amount history.')}</p>` : ''}${d && d.plan.type !== 'repeat' ? `<button type="button" class="btn q w" id="more" style="margin-top:10px">${ic('plus')}${L('أضف مبلغاً جديداً على هذا', 'Add a new amount to this')}</button>` : ''}
+    ${d && d.via ? `<p class="mute">${L('طرف من سجل «عن غيري»', 'One side of a For others record')}</p>` : seg('dir', st.dir, [['in', L('لي', 'Owed to me'), 'in'], ['out', L('عليّ', 'I owe'), 'out']])}
+    <div class="big-in" style="margin-top:14px"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${L('المبلغ', 'Amount')}" value="${fv(d ? d.amount : p.amount)}" ${d && (d.via || d.adds.length > 1) ? 'readonly style="opacity:.7"' : ''}><span>${cur()}</span></div>${d && d.adds.length > 1 ? `<p class="sm mute" style="margin-top:8px">${L('مجموع المبالغ المسجلة. لحذف مبلغ منها افتح «سجل المبالغ».', 'Total of the recorded amounts. Remove one from Amount history.')}</p>` : ''}${d && !d.via && d.plan.type !== 'repeat' ? `<button type="button" class="btn q w" id="more" style="margin-top:10px">${ic('plus')}${L('أضف مبلغاً جديداً على هذا', 'Add a new amount to this')}</button>` : ''}
     ${field(L('الشخص أو الجهة', 'Person or company'), `<div class="with"><input id="person" maxlength="80" autocomplete="off" value="${esc(d ? d.person : p.person || '')}">${NATIVE || (navigator.contacts && navigator.contacts.select) ? `<button type="button" class="btn q" id="pick" aria-label="${L('من جهات الاتصال', 'From contacts')}">${ic('people')}</button>` : ''}</div>`)}<div id="picks"></div><div id="known"></div>
-    <div class="f"><span>${L('النوع', 'Type')}</span>${seg('kind', st.kind, [['debt', L('دين', 'Debt')], ['due', L('مستحق أو فاتورة', 'Bill or due')]])}</div>
+    <div class="f" ${d && d.via ? 'hidden' : ''}><span>${L('النوع', 'Type')}</span>${seg('kind', st.kind, [['debt', L('دين', 'Debt')], ['due', L('مستحق أو فاتورة', 'Bill or due')]])}</div>
     <div class="f"><span>${L('كيف يُدفع؟', 'How is it paid?')}</span><div class="chips" id="plans"></div></div>
     <div id="when"></div>
     ${field(L('ملاحظة', 'Note'), `<textarea id="note" maxlength="2000" placeholder="${L('اكتب أي تفاصيل، وتظهر لك تحت المبلغ وفي التقرير', 'Any details. Shown under the amount and in the PDF')}">${esc(d ? d.note : p.note || '')}</textarea>`, 1)}
@@ -43,7 +44,7 @@ function debtForm(d, pre) {
   const total = () => Core.toFils(q('#amount').value), n = () => isNaN(st.plan) ? 1 : +st.plan;
   const regen = () => { st.rows = total() && !['open', 'repeat'].includes(st.plan) ? Core.makeSched(total(), n(), st.first, st.every) : []; };
   if (isNew) regen();
-  const plans = () => { q('#plans').innerHTML = [['once', L('مرة واحدة', 'Once')], ['2', L('دفعتين', '2 payments')], ['3', L('3 دفعات', '3')], ['4', L('4 دفعات', '4')], ['6', L('6 دفعات', '6')], ['12', L('12 دفعة', '12')], ['custom', L('عدد آخر', 'Other')], ['repeat', L('متكرر', 'Repeating')], ['open', L('بدون موعد', 'No date')]].map(([v, l]) => `<button type="button" class="chip" data-plan="${v}" aria-pressed="${custom ? v === 'custom' : v === st.plan}">${l}</button>`).join(''); };
+  const plans = () => { q('#plans').innerHTML = [['once', L('مرة واحدة', 'Once')], ['2', L('دفعتين', '2 payments')], ['3', L('3 دفعات', '3')], ['4', L('4 دفعات', '4')], ['6', L('6 دفعات', '6')], ['12', L('12 دفعة', '12')], ['custom', L('عدد آخر', 'Other')], ...(d && d.via ? [] : [['repeat', L('متكرر', 'Repeating')]]), ['open', L('بدون موعد', 'No date')]].map(([v, l]) => `<button type="button" class="chip" data-plan="${v}" aria-pressed="${custom ? v === 'custom' : v === st.plan}">${l}</button>`).join(''); };
   const sumLine = () => { const s = Core.sum(st.rows, r => r.amount), x = total() - s, el = q('#sum'); if (el) el.innerHTML = x ? `<span class="out">${x > 0 ? L('باقي توزيع ', 'Still to allocate ') : L('زيادة ', 'Over by ')}${money(Math.abs(x))}</span>` : `<span class="in">${L('المجموع مطابق ', 'Total matches ')}${money(s)}</span>`; };
   const whenV = () => {
     const w = q('#when'), many = n() > 1 || custom;
@@ -56,7 +57,7 @@ function debtForm(d, pre) {
   const picks = () => {
     if (!isNew) return; const k = Core.nameKey(q('#person').value), l = names.filter(x => x.key !== k && (!k || x.key.includes(k))).slice(0, 12), hit = names.find(x => x.key === k);
     q('#picks').innerHTML = l.length && !hit ? `<div class="chips x picks">${l.map(x => `<button type="button" class="chip" data-name="${esc(x.key)}">${esc(x.name)}</button>`).join('')}</div>` : '';
-    const rec = hit ? hit.debts.filter(x => x.dir === st.dir && x.plan.type !== 'repeat').map(x => [x, Core.calc(x, t)]).sort((a, b) => b[1].left - a[1].left).slice(0, 4) : [];
+    const rec = hit ? hit.debts.filter(x => x.dir === st.dir && !x.via && x.plan.type !== 'repeat').map(x => [x, Core.calc(x, t)]).sort((a, b) => b[1].left - a[1].left).slice(0, 4) : [];
     q('#known').innerHTML = rec.length ? `<div class="known"><p class="sm">${st.dir === 'in' ? L('مسجل عندك أن عليه مبلغاً لك. تضيف على نفس المبلغ؟', 'They already owe you. Add to the same record?') : L('مسجل عندك أن عليك له مبلغاً. تضيف على نفس المبلغ؟', 'You already owe them. Add to the same record?')}</p>${rec.map(([x, c]) => `<button type="button" data-join="${x.id}">${ic('plus')}<span>${esc(x.title || L('أضف على المبلغ السابق', 'Add to earlier amount'))}</span>${c.left ? money(c.left) : L('مسدد', 'Paid')}</button>`).join('')}<p class="xs mute" style="margin-top:8px">${L('أو أكمل النموذج لتسجيله مبلغاً منفصلاً.', 'Or carry on below to record it separately.')}</p></div>` : '';
   };
   plans(); whenV(); picks(); wireSegs(h, st, picks);
@@ -116,7 +117,9 @@ function topUpForm(d, pre) {
   q('#save').onclick = () => {
     const a = Core.toFils(q('#amount').value), dt = q('#date').value; if (!a) return fail(h, '#amount', L('اكتب المبلغ.', 'Enter the amount.'));
     if (q('#first') && !Core.validDate(q('#first').value)) return fail(h, '#first', L('اختر التاريخ.', 'Choose a date.'));
-    const note = q('#note').value.trim(); closeSheet(true); if (!(cur_().v === 'debt' && cur_().x === d.id)) go('debt', d.id);
+    const note = q('#note').value.trim(); closeSheet(true);
+    if (d.via) return change(() => { const g = viaOf(d.via); Core.viaTopUp(g.o, g.i, { id: Core.uid(), date: Core.validDate(dt) ? dt : t, amount: a, note }, st.how, st.n, st.first, st.every, t); }, L('أُضيف ', 'Added ') + moneyT(a));
+    if (!(cur_().v === 'debt' && cur_().x === d.id)) go('debt', d.id);
     change(() => { Core.topUp(S.debts.find(y => y.id === d.id), { id: Core.uid(), date: Core.validDate(dt) ? dt : t, amount: a, note }, st.how, st.n, st.first, st.every, t); }, L('أُضيف ', 'Added ') + moneyT(a));
   };
 }

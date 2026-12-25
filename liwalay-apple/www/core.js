@@ -69,12 +69,25 @@
     } else if (how === 'new') { d.sched = d.sched.concat(makeSched(add.amount, n, first, every)); if (n > 1) d.plan.every = every; }
     d.adds.push(add); sortAdds(d); if (how !== 'open') refreshPlan(d); return d;
   }
-  /** حذف مبلغ من السجل: يُخصم من آخر المواعيد */
+  /** حذف مبلغ من السجل: يُحذف موعده، وإلا يُخصم من آخر المواعيد */
   function dropAdd(d, id) {
     const a = d.adds.find(x => x.id === id); if (!a || d.adds.length < 2) return d;
-    let cut = a.amount; while (cut > 0 && d.sched.length) { const r = d.sched[d.sched.length - 1], m = Math.min(cut, r.amount); r.amount -= m; cut -= m; if (!r.amount) d.sched.pop(); }
+    let cut = a.amount; const same = d.sched.map(r => r.amount).lastIndexOf(cut); if (same >= 0 && d.sched.length > 1) { d.sched.splice(same, 1); cut = 0; } // الموعد الخاص بهذا المبلغ إن وُجد
+    while (cut > 0 && d.sched.length) { const r = d.sched[d.sched.length - 1], m = Math.min(cut, r.amount); r.amount -= m; cut -= m; if (!r.amount) d.sched.pop(); }
     d.adds = d.adds.filter(x => x !== a); sortAdds(d); if (d.plan.type !== 'open') refreshPlan(d); return d;
   }
+  /** «عن غيري»: مبلغ واحد = دينان مرتبطان، عليّ لصاحب المال ولي عند المستفيد. الزيادات تحمل نفس المعرّف في الاثنين */
+  function viaPair(via, amount, from, to, date, note, sched, every) {
+    const add = uid(), mk = (dir, person) => { const d = { id: uid(), dir, kind: 'debt', person, phone: '', title: '', note, amount, date, adds: [{ id: add, date, amount, note: '' }], plan: { type: 'open', first: date, every }, sched: (sched || []).map(r => ({ ...r })), pays: [], ended: false, via }; if (sched) refreshPlan(d); return d; };
+    return [mk('out', from), mk('in', to)];
+  }
+  /** تغيير مبلغ سجل له زيادة واحدة مع إعادة توزيعه على نفس عدد المواعيد */
+  function setAmount(d, amount, date) {
+    if (amount !== d.amount && d.sched.length) { const n = d.sched.length, r = makeSched(amount, n, d.sched[0].due, d.plan.every); d.sched = d.sched.map((x, i) => ({ due: x.due, amount: r[i].amount })); }
+    d.amount = amount; d.date = date; d.adds[0].amount = amount; d.adds[0].date = date;
+  }
+  /** زيادة على الطرفين: كل طرف حسب خطته */
+  function viaTopUp(o, i, add, how, n, first, every, now) { [o, i].forEach(d => topUp(d, { ...add }, d.plan.type === 'open' && how === 'new' ? 'open' : d.plan.type !== 'open' && how === 'open' ? 'new' : how, n, first, every, now)); }
   /** إقفال المبلغ كامل بتاريخ محدد، fin تميّز دفعة الإقفال حتى يمكن الرجوع عنها */
   function finish(d, id, date, now, note) { const l = calc(d, now).left; if (l > 0) d.pays.push({ id, date, amount: l, note, fin: true }); return d; }
   function reopen(d) { d.pays = d.pays.filter(p => !p.fin); return d; }
@@ -105,7 +118,7 @@
   /** كل المواعيد المالية القادمة والمتأخرة حتى تاريخ معيّن */
   function events(st, now, until) {
     const out = [];
-    st.debts.forEach(d => calc(d, now).rows.forEach(r => { if (r.left && r.due <= until) out.push({ date: r.due, dir: d.dir, amount: r.left, days: r.days, person: d.person, title: d.title, type: 'debt', id: d.id, row: r.i, of: d.plan.type === 'inst' ? d.sched.length : 0 }); }));
+    st.debts.forEach(d => calc(d, now).rows.forEach(r => { if (r.left && r.due <= until) out.push({ date: r.due, dir: d.dir, amount: r.left, days: r.days, person: d.person, title: d.title, type: 'debt', id: d.id, via: d.via || '', row: r.i, of: d.plan.type === 'inst' ? d.sched.length : 0 }); }));
     st.circles.forEach(c => circleCalc(c, now).rounds.forEach(r => {
       if (r.due > until) return;
       if (r.myDue) out.push({ date: r.due, dir: 'out', amount: r.myDue, days: r.days, person: c.name, title: '', type: 'circle', id: c.id, row: r.i, of: c.turns.length });
@@ -114,8 +127,8 @@
     return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount);
   }
   function totals(st, now) {
-    const t = { in: 0, out: 0, inLate: 0, outLate: 0, circle: 0 };
-    st.debts.forEach(d => { const c = calc(d, now); t[d.dir] += c.left; t[d.dir + 'Late'] += c.late; });
+    const t = { in: 0, out: 0, inLate: 0, outLate: 0, circle: 0, viaIn: 0, viaOut: 0 };
+    st.debts.forEach(d => { const c = calc(d, now); if (d.via) { t[d.dir === 'in' ? 'viaIn' : 'viaOut'] += c.left; return; } t[d.dir] += c.left; t[d.dir + 'Late'] += c.late; });
     st.circles.forEach(c => { t.circle += circleCalc(c, now).position; });
     return t;
   }
@@ -127,7 +140,7 @@
   const nameKey = s => String(s || '').trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ');
   function people(st, now) {
     const m = new Map();
-    st.debts.forEach(d => { const k = nameKey(d.person); if (!k) return; const p = m.get(k) || { key: k, name: d.person, phone: '', in: 0, out: 0, debts: [], late: 0 }; const c = calc(d, now); p[d.dir] += c.left; if (d.dir === 'in') p.late += c.late; if (d.phone) p.phone = d.phone; p.debts.push(d); m.set(k, p); });
+    st.debts.forEach(d => { const k = nameKey(d.person); if (!k) return; const p = m.get(k) || { key: k, name: d.person, phone: '', in: 0, out: 0, own: { in: 0, out: 0 }, debts: [], late: 0 }; const c = calc(d, now); p[d.dir] += c.left; if (!d.via) p.own[d.dir] += c.left; if (d.dir === 'in') p.late += c.late; if (d.phone) p.phone = d.phone; p.debts.push(d); m.set(k, p); });
     return [...m.values()].map(p => ({ ...p, net: p.in - p.out })).sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || (a.name < b.name ? -1 : 1));
   }
   /** متى أخلص؟ مبلغ شهري ثابت، الأصغر أولاً (كرة الثلج). بلا فوائد. */
@@ -142,6 +155,9 @@
   /* ————— الإضافة بالكتابة: «سلفت محمد 500 على 3 دفعات من يوم 25» ————— */
   const WORDS = { 'دفعتين': 2, 'قسطين': 2, 'فترتين': 2, 'مرتين': 2, 'ثلاث': 3, 'ثلاثة': 3, 'ثلاثه': 3, 'اربع': 4, 'اربعة': 4, 'اربعه': 4, 'خمس': 5, 'خمسة': 5, 'ست': 6, 'ستة': 6, 'سبع': 7, 'ثمان': 8, 'تسع': 9, 'عشر': 10, 'عشرة': 10 };
   function parseQuick(text, now) {
+    // «أخذت من أخوي 5000 وعطيتها خالد» = مبلغ عن غيري
+    const two = (' ' + text + ' ').match(/ (?:[أا]خذت|خذت|تسلفت|[أا]ستلفت) (?:من )?(.+?) و ?(?:عطيت|[أا]عطيت|سلفت)(?:ها|ه|هم)? (.+)/);
+    if (two) { const a = parseQuick('تسلفت من ' + two[1], now), b = parseQuick('سلفت ' + two[2].replace(/^(?:[إا]لى|حق) |^ل(?=\S{3})/, ''), now); if (a.person && b.person) return { ...a, via: true, dir: 'out', amount: a.amount || b.amount, from: a.person, to: b.person, n: Math.max(a.n, b.n), due: a.due || b.due, every: a.every !== 'm' ? a.every : b.every, repeat: false }; }
     let s = ' ' + digits(text).replace(/[أإآ]/g, 'ا').replace(/[\u064B-\u0652]/g, '').replace(/[،؛!?؟]/g, ' ').replace(/(\d),(?=\d{3})/g, '$1').replace(/\s+/g, ' ') + ' ';
     const r = { dir: null, amount: 0, person: '', n: 1, every: 'm', due: null, repeat: false };
     const take = (re, fn) => { const m = s.match(re); if (m) { fn(m); s = s.replace(m[0], ' '); s = s.replace(/\s+/g, ' '); return true; } return false; };
@@ -194,8 +210,10 @@
       if (type !== 'open' && !sched.length) sched = makeSched(N(d.amount), 1, first, 'm');
       const date = dt(d.date, now); let adds = (Array.isArray(d.adds) ? d.adds : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, date), amount: N(x.amount), note: S(x.note, 300) }));
       if (!adds.length || (type === 'repeat' && adds.length > 1) || sum(adds, x => x.amount) !== N(d.amount)) adds = [{ id: uid(), date, amount: N(d.amount), note: '' }]; // سجلات النسخة 1.0
-      return { adds, id: idOk(d.id), dir: d.dir === 'in' ? 'in' : 'out', kind: d.kind === 'due' ? 'due' : 'debt', person: S(d.person, 80), phone: S(d.phone, 30), title: S(d.title, 120), note: S(d.note, 2000), amount: N(d.amount), date, plan: { type, first, every: ev(p.every) }, sched, pays: (Array.isArray(d.pays) ? d.pays : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, now), amount: N(x.amount), note: S(x.note, 300), ...(x.fin === true ? { fin: true } : {}) })), ended: !!d.ended };
+      return { adds, id: idOk(d.id), dir: d.dir === 'in' ? 'in' : 'out', kind: d.kind === 'due' ? 'due' : 'debt', person: S(d.person, 80), phone: S(d.phone, 30), title: S(d.title, 120), note: S(d.note, 2000), amount: N(d.amount), date, plan: { type, first, every: ev(p.every) }, sched, ...(/^[\w-]{1,40}$/.test(d.via || '') && type !== 'repeat' ? { via: d.via } : {}), pays: (Array.isArray(d.pays) ? d.pays : []).filter(x => x && N(x.amount)).map(x => ({ id: idOk(x.id), date: dt(x.date, now), amount: N(x.amount), note: S(x.note, 300), ...(x.fin === true ? { fin: true } : {}) })), ended: !!d.ended };
     });
+    // الارتباط صحيح فقط إذا كان طرفاً واحداً في كل جهة، وإلا يرجع كل واحد مبلغاً عادياً
+    debts.forEach(d => { if (!d.via) return; const g = debts.filter(x => x.via === d.via); if (g.length !== 2 || g[0].dir === g[1].dir) g.forEach(x => { delete x.via; }); });
     const circles = raw.circles.filter(c => c && N(c.share) && Array.isArray(c.turns) && c.turns.length).map(c => {
       const turns = c.turns.slice(0, 120).filter(Boolean).map(t => ({ id: idOk(t.id), name: S(t.name, 80), phone: S(t.phone, 30), me: !!t.me })), ids = new Set(turns.map(t => t.id)), pays = {}, got = {};
       Object.entries(c.pays || {}).forEach(([k, v]) => { const [i, t] = k.split(':'); if (/^\d+$/.test(i) && ids.has(t) && validDate(v)) pays[k] = v; });
@@ -205,6 +223,6 @@
     return { v: 1, settings: raw.settings && typeof raw.settings === 'object' ? raw.settings : {}, debts, circles };
   }
 
-  root.Core = { digits, toFils, fmt, uid, today, validDate, addDays, addMonths, addStep, diff, makeSched, normRepeat, stopRepeat, topUp, dropAdd, history, finish, reopen, doneDate, calc, circleCalc, events, totals, cashflow, nameKey, people, payoff, parseQuick, ics, csv, clean, sum };
+  root.Core = { digits, toFils, fmt, uid, today, validDate, addDays, addMonths, addStep, diff, makeSched, normRepeat, stopRepeat, topUp, viaPair, setAmount, viaTopUp, dropAdd, history, finish, reopen, doneDate, calc, circleCalc, events, totals, cashflow, nameKey, people, payoff, parseQuick, ics, csv, clean, sum };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

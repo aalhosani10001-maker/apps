@@ -21,6 +21,14 @@ const oldRec = C.clean({ debts: [{ id: 'z', amount: 700, date: '2026-01-02', pla
 u = C.finish(mk(), 'f', '2026-12-20', N, ''); a.equal(C.calc(u, N).status, 'done'); a.equal(C.doneDate(u), '2026-12-20'); a.equal(u.pays[1].amount, 40000); a.equal(C.finish(u, 'g', N, N, '').pays.length, 2);
 a.equal(C.clean({ debts: [u], circles: [] }).debts[0].pays[1].fin, true); C.reopen(u); a.equal(C.calc(u, N).left, 40000); a.equal(C.doneDate(mk({ pays: [] })), '');
 C.finish(u, 'f', N, N, ''); C.topUp(u, add(), 'new', 1, '2027-02-10', 'm', N); a.equal(C.calc(u, N).left, 50000);
+// عن غيري
+const [vo, vi] = C.viaPair('v1', 500000, 'أخوي', 'خالد', '2026-12-01', '', C.makeSched(500000, 2, '2027-01-01', 'm'), 'm'); a.equal(vo.dir, 'out'); a.equal(vi.plan.type, 'inst'); vo.sched[0].amount++; a.equal(vi.sched[0].amount, 250000); vo.sched[0].amount--;
+const vs = { debts: [vo, vi, debt({ sched: C.makeSched(100000, 1, '2027-01-01', 'm') })], circles: [] }; let vt = C.totals(vs, N); a.deepEqual([vt.in, vt.out, vt.viaIn, vt.viaOut], [0, 100000, 500000, 500000]); a.equal(C.events(vs, N, '2027-01-01').filter(e => e.via).length, 2);
+C.viaTopUp(vo, vi, { id: 'z', date: N, amount: 100000, note: '' }, 'new', 1, '2027-05-01', 'm', N); a.equal(vo.amount, 600000); a.equal(vi.sched.length, 3); C.dropAdd(vo, 'z'); C.dropAdd(vi, 'z'); a.equal(vi.amount, 500000);
+C.setAmount(vi, 300000, N); a.deepEqual(vi.sched.map(r => r.amount), [150000, 150000]); C.setAmount(vi, 500000, N);
+const vm = C.viaPair('v2', 1000, 'أ', 'ب', N, '', null, 'm'); a.equal(vm[0].plan.type, 'open'); C.viaTopUp(vm[0], vm[1], { id: 'q', date: N, amount: 500, note: '' }, 'new', 1, N, 'm', N); a.equal(C.calc(vm[0], N).left, 1500);
+let vc = C.clean(JSON.parse(JSON.stringify(vs))); a.equal(vc.debts.filter(d => d.via === 'v1').length, 2); vc = C.clean({ debts: [vo], circles: [] }); a.equal(vc.debts[0].via, undefined);
+let vq = C.parseQuick('أخذت من أخوي 5000 وعطيتها خالد الشهر الجاي', N); a.deepEqual([vq.via, vq.amount, vq.from, vq.to, vq.due], [true, 500000, 'أخوي', 'خالد', '2027-01-23']); vq = C.parseQuick('تسلفت من سالم وعطيت محمد 300', N); a.deepEqual([vq.via, vq.amount, vq.from, vq.to], [true, 30000, 'سالم', 'محمد']);
 // متكرر
 d = C.normRepeat(debt({ amount: 5000, plan: { type: 'repeat', first: '2026-11-05', every: 'm' } }), N);
 a.deepEqual(d.sched.map(r => r.due), ['2026-11-05', '2026-12-05', '2027-01-05']);
@@ -33,7 +41,7 @@ let q = C.circleCalc(j, N); a.equal(q.payout, 1000000); a.equal(q.position, 3000
 j.got[2] = N; q = C.circleCalc(j, N); a.equal(q.position, -700000); a.equal(q.left, 700000); a.equal(q.focus.i, 3);
 j.exempt = true; a.equal(C.circleCalc(j, N).payout, 900000); a.equal(C.circleCalc(j, N).myTotal, 900000); j.exempt = false;
 const st = { debts: [debt({ sched: C.makeSched(100000, 2, '2026-12-01', 'm') }), debt({ id: 'b', dir: 'in', person: 'محمّد', plan: { type: 'once' }, sched: [{ due: '2027-01-10', amount: 40000 }], amount: 40000 })], circles: [j] };
-a.deepEqual(C.totals(st, N), { in: 40000, out: 100000, inLate: 0, outLate: 50000, circle: -700000 });
+a.deepEqual(C.totals(st, N), { in: 40000, out: 100000, inLate: 0, outLate: 50000, circle: -700000, viaIn: 0, viaOut: 0 });
 a.equal(C.people(st, N).length, 1); a.equal(C.people(st, N)[0].net, -60000);
 const f = C.cashflow(st, N, 3); a.deepEqual(f.map(x => [x.in, x.out]), [[0, 50000], [40000, 150000], [0, 100000]]);
 const p = C.payoff([{ id: 1, left: 50000 }, { id: 2, left: 20000 }], 30000); a.equal(p.months, 3); a.deepEqual(p.order.map(x => [x.id, x.month]), [[2, 1], [1, 3]]);

@@ -2,7 +2,7 @@
 import json,os,sys,datetime as dt
 from playwright.sync_api import sync_playwright
 W=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','www')); O='/tmp/shots'; os.makedirs(O,exist_ok=True)
-sys.path.insert(0,os.path.join(W,'..','ci')); from demo import SEED
+sys.path.insert(0,os.path.join(W,'..','ci')); from demo import SEED,VIAS
 errs=[]
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--no-sandbox'])
@@ -61,6 +61,27 @@ with sync_playwright() as pw:
     p.evaluate("A.person(Core.nameKey('محمد سالم'))"); shot(p,'75-person',False)
     p.evaluate("window.print=()=>{};makePDF('all','',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/fin.pdf',prefer_css_page_size=True,print_background=True)
     p.evaluate("circle('k').turns.forEach((t,i)=>{circle('k').got[i]=now();circle('k').turns.forEach(m=>circle('k').pays[i+':'+m.id]=now())});A.tab('circles')"); shot(p,'76-circles',False); assert p.locator('details.fin [data-x=k]').count()==1
+    # عن غيري
+    X=json.loads(json.dumps(SEED)); p=page(seed=X); t0=p.evaluate("JSON.stringify([Core.totals(S,now()).in,Core.totals(S,now()).out])")
+    p.click('[data-a=tab][data-x=vias]'); shot(p,'80-empty',False); p.click('.fab'); p.fill('#amount','5000'); p.fill('#from','أخوي'); p.click('#save'); assert p.locator('.err').count()==1
+    p.fill('#to','أخوي'); p.click('#save'); assert p.locator('.err').count()==1; p.fill('#to','خا'); p.click('[data-for=to]'); p.click('[data-n="2"]'); p.fill('#note','تصليح سيارته'); shot(p,'81-form',False); p.click('#save'); p.wait_for_timeout(200)
+    assert p.evaluate("[viaAll().length,JSON.stringify([Core.totals(S,now()).in,Core.totals(S,now()).out]),Core.totals(S,now()).viaOut]")==[1,t0,500000]
+    p.click('[data-a=viaPay]'); shot(p,'82-pay',False); p.fill('#amount','1000'); p.click('#save'); assert p.evaluate("viaState(viaAll()[0])[0]")=='hold'
+    p.click('.sheet [data-a=via]'); over(p,'via'); shot(p,'83-via'); p.click('.btn[data-a=viaPay]'); assert p.input_value('#amount')=='1,000'; p.click('#save'); assert p.evaluate("viaState(viaAll()[0])[0]")==''
+    p.click('[data-a=viaTop]'); p.fill('#amount','500'); p.click('#save'); assert p.evaluate("[viaAll()[0].o.amount,viaAll()[0].i.amount]")==[550000,550000]
+    p.evaluate("A.delAdd(viaAll()[0].i.id+'|'+viaAll()[0].i.adds[1].id)"); assert p.evaluate("[viaAll()[0].o.amount,viaAll()[0].i.amount]")==[500000,500000]
+    p.click('[data-a=editVia]'); p.fill('#amount','6000'); p.click('#save'); assert p.evaluate("[viaAll()[0].xo.total,viaAll()[0].xi.total,viaAll()[0].xi.left]")==[600000,600000,500000]
+    p.evaluate("A.debt(viaAll()[0].o.id)"); shot(p,'84-leg',False); p.click('[data-a=editDebt]'); k=p.evaluate("JSON.stringify(S.debts)"); p.click('#save'); assert k==p.evaluate("JSON.stringify(S.debts)")
+    p.evaluate("nav.pop();render()"); p.click('.btn[data-a=viaPay]'); p.click('[data-v=b]'); p.fill('#amount','5000'); p.click('#save'); assert p.evaluate("viaDone(viaAll()[0])"); p.evaluate("A.tab('vias')"); assert p.locator('details.fin [data-a=via]').count()==1
+    p.evaluate("A.tab('out');A.debt('c')"); p.click('[data-a=makeVia]'); p.fill('#who','سيف'); p.click('#save'); assert p.evaluate("viaAll().length")==2
+    p.evaluate("A.viaSplit(debt('c').via)"); assert p.evaluate("[viaAll().length,S.debts.filter(d=>d.person==='سيف'&&!d.via).length]")==[1,1]
+    so="(o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v))"
+    assert p.evaluate(so+"(readRaw(JSON.stringify(S)))")==p.evaluate(so+"(S)")
+    p.evaluate("A.tab('home')"); p.fill('[name=q]','أخذت من أخوي 5000 وعطيتها خالد'); p.click('.quick .btn'); assert [p.input_value('#from'),p.input_value('#to'),p.input_value('#amount')]==['أخوي','خالد','5,000']; p.evaluate('closeSheet()')
+    X['debts']+=VIAS; p=page(seed=X); over(p,'home-via'); shot(p,'85-home'); p.evaluate("A.tab('vias')"); over(p,'vias'); shot(p,'86-vias',False); p.evaluate("A.via('v1')"); shot(p,'87-via'); p.evaluate("A.person(Core.nameKey('خالد'))"); shot(p,'88-person',False)
+    for k,i in [('all',''),('via','v1')]:
+        p.evaluate(f"window.print=()=>{{}};makePDF('{k}','{i}',true)"); p.wait_for_timeout(300); p.pdf(path=f'{O}/v-{k}.pdf',prefer_css_page_size=True,print_background=True)
+    X['settings']=dict(lang='en',theme='dark'); p=page(320,640,X); over(p,'en-via'); p.evaluate("A.tab('vias')"); over(p,'en-vias'); shot(p,'89-en',False); p.evaluate("A.via('v1')"); over(p,'en-via1'); shot(p,'90-en',False)
     # مجلد الحفظ (جسر وهمي)
     c=b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1.5); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e)))
     p.add_init_script("window.OUT=[];window.webkit={messageHandlers:{app:{postMessage:m=>OUT.push(m)}}}"); p.goto('file://'+W+'/index.html'); p.wait_for_timeout(500); shot(p,'60-first')
