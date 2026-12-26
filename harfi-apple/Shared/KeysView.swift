@@ -537,8 +537,12 @@ final class Bubble: UIView {
         let rows = (items.count + cols - 1) / cols
         var out: [Int] = []
         for r in 0..<rows {
-            let line = (0..<cols).sorted { abs($0 - anchor) == abs($1 - anchor) ? $0 > $1 : abs($0 - anchor) < abs($1 - anchor) }
-            out += line.map { (rows - 1 - r) * cols + $0 }   // الصف الأقرب للإصبع أولاً
+            let line: [Int] = Array(0..<cols).sorted { (a: Int, b: Int) -> Bool in
+                let x = abs(a - anchor), y = abs(b - anchor)
+                return x == y ? a > b : x < y
+            }
+            let base: Int = (rows - 1 - r) * cols
+            for c in line { out.append(base + c) }   // الصف الأقرب للإصبع أولاً
         }
         return Array(out.prefix(items.count))
     }
