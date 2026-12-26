@@ -6,7 +6,7 @@ xcodebuild -project Fahis.xcodeproj -scheme FahisMac -configuration Debug -desti
 BIN=build/macd/Build/Products/Debug/FahisMac.app/Contents/MacOS/FahisMac
 rm -rf ~/Library/Application\ Support/FahisMac
 FAHIS_OUT="$SHOTS" FAHIS_STEPS="$(cat ci/steps.txt)" "$BIN" > "$SHOTS/mac.txt" 2>&1 & M=$!
-for i in $(seq 200); do kill -0 $M 2>/dev/null || break; sleep 1; done; kill -9 $M 2>/dev/null; wait $M; echo "exit $?" >> "$SHOTS/mac.txt"
+for i in $(seq 290); do kill -0 $M 2>/dev/null || break; sleep 1; done; kill -9 $M 2>/dev/null; wait $M; echo "exit $?" >> "$SHOTS/mac.txt"
 cp ~/Library/Application\ Support/FahisMac/fahis.json "$SHOTS/mac.json" 2>/dev/null
 [ -s ci/phone.txt ] || { cp ~/Library/Logs/DiagnosticReports/Fahis* "$SHOTS/" 2>/dev/null; exit 0; }
 xcodebuild -project Fahis.xcodeproj -scheme FahisPhone -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES build >> "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | head; exit 1; }

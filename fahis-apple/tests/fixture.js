@@ -1,0 +1,15 @@
+// عينة بشكل بيانات النظام الحقيقي لجهاز محمول بمعالج أبل (قيم مخترعة)
+module.exports=(o={})=>{const at=Date.UTC(2026,11,20)/1000;const r={at,product:'MacBook Pro (14-inch, 2021)',
+hw:{SPHardwareDataType:[{machine_model:'MacBookPro18,3',machine_name:'MacBook Pro',chip_type:'Apple M1 Pro',number_processors:'proc 8:6:2',serial_number:'ABCDE12345',activation_lock_status:'activation_lock_disabled',physical_memory:'16 GB'}],SPSoftwareDataType:[{os_version:'macOS 26.3 (25D100)'}]},
+sys:{model:'MacBookPro18,3',cpu:'Apple M1 Pro',arm:true,mem:17179869184,up:190000,setup:Date.UTC(2022,2,1)/1000},
+power:{SPPowerDataType:[{sppower_battery_health_info:{sppower_battery_cycle_count:412,sppower_battery_health:'Good',sppower_battery_health_maximum_capacity:'88%'}}]},
+battery:{CycleCount:412,DesignCapacity:6068,AppleRawMaxCapacity:5310,DesignCycleCount9C:1000,Temperature:3065,PermanentFailureStatus:0,Serial:'F5D0000AAA',BatteryData:{CellVoltage:[4012,4010,4015],ManufactureDate:Number(BigInt('0x'+Buffer.from('201192').toString('hex'))),LifetimeData:{TotalOperatingTime:43100}},AdapterDetails:{Watts:67}},
+disp:{SPDisplaysDataType:[{sppci_model:'Apple M1 Pro',sppci_cores:'14',spdisplays_ndrvs:[{_name:'Color LCD',spdisplays_connection_type:'spdisplays_internal',_spdisplays_pixels:'3024 x 1964'}]}]},displays:[],
+disk:{SPNVMeDataType:[{_items:[{_name:'APPLE SSD AP0512R',device_model:'APPLE SSD AP0512R',device_serial:'0ba000',smart_status:'Verified'}]}],SPStorageDataType:[{mount_point:'/System/Volumes/Data',size_in_bytes:494384795648,free_space_in_bytes:182000000000}]},
+nvme:{warn:0,temp:34,spare:100,spareMin:99,used:4,readTB:210,writtenTB:96.4,cycles:310,hours:2210,unsafe:18,errors:0},
+io:{SPCameraDataType:[{_name:'FaceTime HD Camera'}],SPAudioDataType:[{_items:[{_name:'MacBook Pro Microphone',coreaudio_device_input:1,coreaudio_device_transport:'coreaudio_device_type_builtin'},{_name:'MacBook Pro Speakers',coreaudio_device_output:2,coreaudio_device_transport:'coreaudio_device_type_builtin'}]}],SPBluetoothDataType:[{controller_properties:{controller_state:'attrib_on'}}]},
+mem:{SPMemoryDataType:[{dimm_type:'LPDDR5',SPMemoryDataType:'16 GB'}]},trueTone:{supported:true,available:true},touch:{type:1,ok:true,code:0},wifi:{on:true,rssi:-52,noise:-92,rate:866},
+mdm:'Enrolled via DEP: No\nMDM enrollment: No\n',sip:'System Integrity Protection status: enabled.\n',vault:'FileVault is On.\n',
+crash:{readable:true,panics:[],apps:[{n:'Photos',t:at-86400}]},shutdowns:'x Previous shutdown cause: 5\nx Previous shutdown cause: 3\nx Previous shutdown cause: 5',installs:{SPInstallHistoryDataType:[{_name:'macOS 26.3',install_version:'26.3',install_date:'2026-11-02T10:00:00Z'},{_name:'macOS 15.1',install_version:'15.1',install_date:'2025-01-02T10:00:00Z'}]},
+live:{temps:[{n:'Tp01',g:'cpu',v:46.2},{n:'Tp05',g:'cpu',v:48.9},{n:'Tg05',g:'gpu',v:44},{n:'TB1T',g:'bat',v:30.6},{n:'NAND CH0 temp',g:'ssd',v:34}],fans:[{rpm:0,min:1200,max:5779},{rpm:0,min:1200,max:5779}]}};
+return Object.assign(r,o)};
