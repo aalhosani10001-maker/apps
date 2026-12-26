@@ -1,3 +1,21 @@
+1-home|14|1
+2-self|9|A.scan('self');1
+3-live|14|go('live');1
+4-colors|7|A.scan('self');setTimeout(function(){openTest('screen');A.run()},3000);1
+5-touch|12|A.scan('self');setTimeout(function(){openTest('panel');A.run()},3000);1
+6-disk|16|A.scan('self');setTimeout(function(){openTest('disk');A.run();setTimeout(function(){A.fin('ok')},9000)},3000);1
+7-mem|14|A.scan('self');setTimeout(function(){openTest('memory');A.run();setTimeout(function(){A.fin('ok')},8000)},3000);1
+8-heat|26|A.scan('self');setTimeout(function(){openTest('heat');T.min=0.2;A.run();setTimeout(function(){A.fin('ok')},19000)},3000);1
+9-spk|40|A.scan('self');setTimeout(function(){openTest('speakers');A.measureP()},3000);1
+10-net|14|A.scan('self');setTimeout(function(){openTest('net')},3000);1
+11-buttons|9|A.scan('self');setTimeout(function(){openTest('buttons')},3000);1
+12-cams|9|A.scan('self');setTimeout(function(){openTest('cams');A.run()},3000);1
+13-face|9|A.scan('self');setTimeout(function(){openTest('face');A.run()},3000);1
+14-pick|10|A.scan('self');setTimeout(function(){openTest('batt');A.pickFile()},3000);1
+15-pdf|14|A.scan('self');setTimeout(function(){push('report',cur);A.pdf()},3000);1
+16-mac|12|post({ev:'connect',mac:'',host:'127.0.0.1',port:35777,code:'123456'});var u=setInterval(function(){if(H.st==='on'){clearInterval(u);A.macs()}},300);1
+17-macscan|105|post({ev:'connect',mac:'',host:'127.0.0.1',port:35777,code:'123456'});var u=setInterval(function(){if(H.st==='on'){clearInterval(u);A.scan('mac')}},300);1
+18-maclive|12|post({ev:'connect',mac:'',host:'127.0.0.1',port:35777,code:'123456'});var u=setInterval(function(){if(H.st==='on'){clearInterval(u);go('live');A.src('mac')}},300);1
 1-home|25|1
 5-touch|28|A.scan('self');var q=setInterval(function(){if(cur&&V.page==='report'){clearInterval(q);openTest('panel');A.run()}},300);1
 6-disk|45|A.scan('self');var q=setInterval(function(){if(cur&&V.page==='report'){clearInterval(q);openTest('disk');A.run();var z=setInterval(function(){if(T&&T.res){clearInterval(z);A.fin(T.res)}},300)}},300);1

@@ -1,1 +1,12 @@
-m1-home|2|1
+m1-home|2|innerWidth
+m2-scan|100|A.scan();1
+m3-report|2|S.reports.length+' '+(S.reports[0]?JSON.stringify([S.reports[0].hist,J(S.reports[0]).title,J(S.reports[0]).done]):'')
+m4-live|8|go('live');1
+m5-tests|2|go('tests');LV.last?JSON.stringify([LV.last.cores,LV.last.gpu,LV.h.length]):'no live'
+m6-disk|25|openTest('disk');A.run();1
+m7-mem|12|JSON.stringify(T.m)+(closeTest(),openTest('memory'),A.run(),'')
+m8-heat|18|JSON.stringify(T.m)+(closeTest(),openTest('heat'),T.min=0.2,A.run(),'')
+m9-keys|2|JSON.stringify([T.m,T.s.length])+(closeTest(),openTest('keys'),'')
+m10-meas|24|closeTest();openTest('speakers');A.measure();1
+m11-host|3|JSON.stringify(T.m)+$('#say').textContent+(closeTest(),A.page('host'),'')
+m12-rep|2|JSON.stringify(H.phone)+(A.hostOff(),push('report',S.reports[0].id),$('#print').innerHTML=printRep(S.reports[0]),'')
