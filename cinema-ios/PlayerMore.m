@@ -48,7 +48,44 @@ static BOOL CNOn(NSString *k) { return ![[CNStore.shared setting:k] isEqualToStr
         if (!self.creditsStart && i > 0 && [credits firstMatchInString:t options:0 range:NSMakeRange(0, t.length)]) self.creditsStart = tm;
     }
     self.nextItem = CNNextEpisode(self.item);
+    // الترجمة التلقائية: بعد لحظة حتى تُضاف الترجمات المحفوظة وتظهر ترجمات الملف
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self autoSubtitle]; });
     CNLog(@"chapters %lu intro %.0f-%.0f credits %.0f next %@", (unsigned long)ch.count, self.introStart, self.introEnd, self.creditsStart, self.nextItem.name);
+}
+
+#pragma mark - الترجمة التلقائية
+
+// هل في الملف (أو المحفوظة) ترجمة بهذه اللغة؟
+- (BOOL)hasSubLang:(NSString *)pl {
+    NSArray *codes = [pl isEqualToString:@"en"] ? @[@"en", @"eng", @"english"] : @[@"ar", @"ara", @"arabic", @"عربي", @"العربية"];
+    for (NSDictionary *t in [self tracks:@"sub"]) {
+        NSString *l = [t[@"lang"] lowercaseString], *ti = [t[@"title"] lowercaseString];
+        for (NSString *c in codes) if ([l isEqualToString:c] || [ti containsString:c]) return YES;
+    }
+    return NO;
+}
+
+- (void)autoSubtitle {
+    if (self.closing || !self.mpv || !CNOn(@"autosub")) return;
+    if ([CNStore.shared folderOf:self.item]) return;   // الفيديوهات الخاصة لا يُرسل عنها شيء للإنترنت
+    NSString *pl = [CNStore.shared setting:@"sublang"] ?: @"ar";
+    if ([CNStore.shared subtitlesFor:self.item].count) return;   // عنده ترجمة محفوظة من قبل
+    if ([self hasSubLang:pl]) { CNLog(@"autosub: file already has %@", pl); return; }
+    NSDate *tried = [CNStore.shared stateFor:self.item][@"autosubTried"];
+    if (tried && -tried.timeIntervalSinceNow < 86400) return;   // لم يجد شيئاً اليوم، لا يكرر كل مرة
+    [CNStore.shared setState:NSDate.date key:@"autosubTried" item:self.item];
+    CNLog(@"autosub: searching %@ for %@", pl, self.item.name);
+    __weak CNPlayerVC *ws = self;
+    [CNSubs.shared searchFor:self.item langs:@[pl] completion:^(NSArray *res, NSString *err) {
+        NSDictionary *best = res.firstObject;   // مرتبة: المطابقة لبصمة الملف أولاً، ثم الأكثر تحميلاً
+        if (!best || ws.closing || !ws.mpv) { CNLog(@"autosub: none (%@)", err); return; }
+        [CNSubs.shared download:best forItem:ws.item completion:^(NSString *path, NSString *e2) {
+            if (!path || ws.closing || !ws.mpv) { CNLog(@"autosub: download failed %@", e2); return; }
+            [ws command:@[@"sub-add", path, @"select"]];
+            CNLog(@"autosub: loaded %@ match=%@", best[@"name"], best[@"match"]);
+            [ws flash:[pl isEqualToString:@"en"] ? L(@"أُضيفت ترجمة إنجليزية تلقائياً") : L(@"أُضيفت ترجمة عربية تلقائياً")];
+        }];
+    }];
 }
 
 #pragma mark - كل تحديث للوقت

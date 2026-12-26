@@ -55,6 +55,7 @@
 - (void)bump;
 - (void)close;
 - (void)sheet:(UIAlertController *)a from:(UIView *)v;
+- (NSArray<NSDictionary *> *)tracks:(NSString *)type;
 @end
 
 @interface CNPlayerVC (Extras)
