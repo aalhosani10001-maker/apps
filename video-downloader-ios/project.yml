@@ -38,7 +38,7 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         OTHER_LDFLAGS: ["-framework", "WebKit", "-framework", "AVKit", "-framework", "Photos", "-framework", "LocalAuthentication", "-framework", "Network", "-framework", "UserNotifications"]
     info:
       path: Generated/Info.plist
@@ -49,7 +49,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [ar, en]
-        CFBundleIcons: {CFBundlePrimaryIcon: {CFBundleIconFiles: [AppIcon60x60]}}
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         LSApplicationCategoryType: public.app-category.utilities

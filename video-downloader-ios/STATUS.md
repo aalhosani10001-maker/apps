@@ -1,5 +1,5 @@
 # محمّل الفيديو — iPhone (video-downloader-ios)
-Browser + video downloader. Latest: 4.1 (build 8), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
+Browser + video downloader. Latest: 5.0 (build 9) — iPhone .ipa via theos; Mac version (Catalyst) via project.yml + ci/build.sh on build-apple.yml (dispatch app=video-downloader-ios), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
 
 ## Files
 - main.m — app delegate, VGRTL container (VGWrapRTL), app lock / hide cover, crash reporter, VGArNum (Western digits), VGSize, localization.
@@ -11,6 +11,13 @@ Browser + video downloader. Latest: 4.1 (build 8), bundle com.abdelaziz.videogra
 
 ## Tab persistence (4.1)
 - Application Support/VG/tabs/tabs.json (id, url, title, priv, desktop, cur) + <id>.state (WKWebView interactionState, back/forward history) + <id>.jpg thumbnail. Saved on URL/title KVO (debounced), navigation, snapshot, resign active, terminate. Private tabs kept too unless setting vg_keep_private is off (their cookies still wiped). Old NSUserDefaults vg_tabs migrated.
+
+## 5.0 additions
+- YouTube: detector reads movie_player.getPlayerResponse()/ytInitialPlayerResponse → hlsManifestUrl + progressive formats; googlevideo MSE pieces ignored. Experimental (not verified on device).
+- Search suggestions (Google suggest, only when engine = Google and not private). Copied-link banner on becoming active (hasURLs + changeCount, reads pasteboard only on tap).
+- Tab cards swipe to close. Keyboard shortcuts (Cmd T/W/L/R/[/]/D/Y/F, Shift-Cmd N/B/J/S/\, Esc).
+- Library: extract audio to .m4a (AVAssetExportPresetAppleM4A); Mac: Show in Finder (NSWorkspace via runtime).
+- Mac (Catalyst): VGDocs = ~/Downloads/تحميلات الفيديو; auto-save to Photos off by default on Mac (VGIsMac).
 
 ## Decisions
 - No UIContextMenu (mirrored Arabic): long-press → action sheets. Panels presented through VGWrapRTL.

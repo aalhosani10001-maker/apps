@@ -318,3 +318,18 @@
 "اضغط مطولاً على أي موقع لخيارات أكثر. المفضلة تظهر أيضاً في صفحة البداية." = "Long-press any site for more options. Favorites also appear on the start page.";
 "لا توجد مواقع في المفضلة بعد. افتح أي موقع ثم اضغط زر النجمة في القائمة." = "No favorites yet. Open any site, then tap the star in the menu.";
 "الإبقاء على الصفحات الخفية بعد إغلاق التطبيق" = "Keep private pages after closing the app";
+
+/* v5 */
+"  فتح الرابط المنسوخ" = "  Open copied link";
+"خانة العنوان" = "Address bar";
+"تحديث" = "Reload";
+"رجوع" = "Back";
+"تقدّم" = "Forward";
+"عرض الصفحات" = "Show pages";
+"في مجلد التنزيلات" = "in the Downloads folder";
+"هذا الفيديو لا يحتوي على صوت" = "This video has no audio";
+"تعذّر استخراج الصوت من هذا الملف" = "Couldn't extract audio from this file";
+"تعذّر استخراج الصوت" = "Couldn't extract audio";
+"إظهار في الفايندر" = "Show in Finder";
+"حفظ الصوت فقط (ملف صوتي)" = "Save audio only (audio file)";
+"تم حفظ الصوت ✓\n%@" = "Audio saved ✓\n%@";
