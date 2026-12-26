@@ -64,6 +64,7 @@ enum SelfTest {
             core.keysGlide(path); check("سحب", w)
         }
         press(" "); check("مسافة بعد السحب", "keyboard ")
+        reset("ar"); press("لاكن"); core.use(lang: "en"); press("dont "); check("لغتان متلاصقتان", "لاكنdon't ")
         // تشكيل: الحذف والاستبدال
         reset("ar"); v.text = "أيضاً"; v.selectedRange = NSRange(location: 5, length: 0); core.sync(force: true)
         core.replaceTail("أيضاً", with: "نعم"); check("استبدال نص مشكّل", "نعم")

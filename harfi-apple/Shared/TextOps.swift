@@ -13,7 +13,9 @@ enum TextOps {
 
     /// آخر كلمة قبل المؤشر
     static func lastWord(_ s: String) -> String {
-        var w = String(s.reversed().prefix { isWordChar($0) }.reversed())
+        // الكلمة تنتهي عند تغيّر الكتابة: «شيئاhello» كلمتان
+        let ar = s.last.map { isArabic(String($0)) } ?? false
+        var w = String(s.reversed().prefix { isWordChar($0) && (!$0.isLetter || isArabic(String($0)) == ar) }.reversed())
         while let f = w.first, f == "-" || f == "'" { w.removeFirst() }
         return w
     }

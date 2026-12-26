@@ -153,10 +153,10 @@ final class KeyboardCore: UIView, KeysDelegate {
     }
 
     func use(lang id: String) {
+        if glided { finishGlide(); insert(" "); autoSpaced = true }
         engine.use(id)
         keys.page = .letters
         touches = []
-        glided = false
         autoShift()
         reloadKeys()
         refreshBar()

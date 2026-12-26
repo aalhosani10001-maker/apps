@@ -250,6 +250,7 @@ struct LiveKeyboard: UIViewRepresentable {
         if let l = lang, c.langID != l { c.use(lang: l) }
         c.keys.picked = picked
         c.keys.onPick = onPick.map { f in { k in f(k.base) } }
+        if let d = Args.value("-hold"), onPick == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { c.keys.demoHold(d) } }
         if c.cfg != cfg { c.apply(cfg) } else { c.keys.setNeedsDisplay() }
     }
     func sizeThatFits(_ p: ProposedViewSize, uiView: KeyboardCore, context: Context) -> CGSize? {

@@ -473,6 +473,11 @@ final class KeysView: UIView {
     }
 
     // MARK: الفقاعات
+    /// للمعاينة والاختبار: يعرض خيارات الضغطة الطويلة لحرف
+    func demoHold(_ base: String) {
+        guard let k = keys.first(where: { $0.base == base }) else { return }
+        _ = bubble(k.alts, over: k, wide: false)
+    }
     private func showPreview(_ k: Key) {
         guard let o = overlay else { return }
         hidePreview()

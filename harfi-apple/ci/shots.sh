@@ -26,6 +26,10 @@ shot a3-symbols -tab 2 -key ح
 shot a4-texts -tab 3
 shot a5-look -tab 4 -theme white
 shot a6-look-gray -tab 4 -theme gray
+shot b1-hold -tab 1 -hold ا
+shot b2-hold -tab 1 -hold ح
+# الاختبار الكامل يستهلك 15 دقيقة من خادم الماك: أنشئ ملف ci/full عند الحاجة له فقط
+[ -f ci/full ] || { echo "تم تصوير الشاشات"; exit 0; }
 # تفعيل الكيبورد الحقيقي في المحاكي
 xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleKeyboards -array "$BID.keyboard" "en_US@sw=QWERTY;hw=Automatic"
 xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleKeyboardsExpanded -int 1

@@ -30,15 +30,15 @@ final class Emoji {
     func search(_ q: String) -> [String] {
         let t = Emoji.norm(q).split(separator: " ").map(String.init)
         guard !t.isEmpty else { return recent }
-        var a: [String] = [], b: [String] = []
+        var x: [String] = [], a: [String] = [], b: [String] = []
         for g in groups {
             for i in g.items {
-                let k = " " + Emoji.norm(i.k)
-                if t.allSatisfy({ k.contains(" " + $0) || k.contains(" ال" + $0) }) { a.append(i.e) } else if t.allSatisfy({ k.contains($0) }) { b.append(i.e) }
-                if a.count > 40 { return a }
+                let k = " " + Emoji.norm(i.k) + " "
+                if t.allSatisfy({ k.contains(" \($0) ") || k.contains(" ال\($0) ") }) { x.append(i.e) }
+                else if t.allSatisfy({ k.contains(" " + $0) || k.contains(" ال" + $0) }) { a.append(i.e) } else if t.allSatisfy({ k.contains($0) }) { b.append(i.e) }
             }
         }
-        return a + b
+        return Array((x + a + b).prefix(40))
     }
     private static func norm(_ s: String) -> String {
         var o = ""
