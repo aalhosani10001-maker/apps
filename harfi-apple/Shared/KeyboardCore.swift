@@ -129,12 +129,13 @@ final class KeyboardCore: UIView, KeysDelegate {
     }
 
     /// تغيّر النص أو المؤشر من خارجنا
-    func sync() {
+    func sync(force: Bool = false) {
         let t = target?.before ?? ""
         // بعض التطبيقات تعيد جزءاً من النص فقط، وبعضها يتأخر لحظة بعد الكتابة السريعة
         let same = t == ctx || (!t.isEmpty && ctx.hasSuffix(t)) || (!ctx.isEmpty && t.hasSuffix(ctx))
-        if !same, Date().timeIntervalSince(lastEdit) < 0.15 {
+        if !same, !force, Date().timeIntervalSince(lastEdit) < 0.15 {
             resync?.invalidate()
+            // يشمل مسح المربع بعد الإرسال
             resync = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: false) { [weak self] _ in self?.sync() }
             return
         }

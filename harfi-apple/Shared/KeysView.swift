@@ -266,7 +266,7 @@ final class KeysView: UIView {
                 text(k.label, size, weight, ink, CGPoint(x: r.midX, y: r.minY + r.height * 0.68), r.width - 4)
                 continue
             }
-            text(k.label, size, weight, color, CGPoint(x: r.midX, y: r.midY - (showHint ? r.height * 0.13 : 0)), r.width - 2)
+            text(k.label, size, weight, color, CGPoint(x: r.midX, y: r.midY - (showHint ? r.height * 0.13 : 0)), k.kind == .char ? r.width * 0.84 : r.width - 4)
             if showHint {
                 let h = k.hint.count > 3 ? String(k.hint.prefix(2)) + "…" : k.hint
                 text(h, min(11, r.height * 0.26), .medium, theme.sub, CGPoint(x: r.midX, y: r.maxY - r.height * 0.17), r.width - 2)

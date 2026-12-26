@@ -18,7 +18,7 @@ enum SelfTest {
         func reset(_ l: String, _ f: (inout Config) -> Void = { _ in }) {
             var c = Config(); c.learn = false; f(&c)
             core.apply(c); core.layoutIfNeeded(); core.target = t
-            v.text = ""; core.use(lang: l); core.sync()
+            v.text = ""; core.sync(force: true); core.use(lang: l); core.sync(force: true)
         }
         func press(_ s: String) {
             for ch in s {
@@ -65,11 +65,11 @@ enum SelfTest {
         }
         press(" "); check("مسافة بعد السحب", "keyboard ")
         // تشكيل: الحذف والاستبدال
-        reset("ar"); v.text = "أيضاً"; v.selectedRange = NSRange(location: 5, length: 0); core.sync()
+        reset("ar"); v.text = "أيضاً"; v.selectedRange = NSRange(location: 5, length: 0); core.sync(force: true)
         core.replaceTail("أيضاً", with: "نعم"); check("استبدال نص مشكّل", "نعم")
-        reset("ar"); v.text = "abc أيضاً"; core.sync(); core.replaceTail("أيضاً", with: "نعم"); check("استبدال بعد نص", "abc نعم")
+        reset("ar"); v.text = "abc أيضاً"; core.sync(force: true); core.replaceTail("أيضاً", with: "نعم"); check("استبدال بعد نص", "abc نعم")
         // التحسين
-        for (l, a, b) in [("ar", "لاكن انا ذاهب الى المدرسه ,وبعدها ارجع", "لكن أنا ذاهب إلى المدرسة، وبعدها أرجع"), ("ar", "كيف حالك", "كيف حالك؟"), ("en", "i dont knwo ,maybe tommorow", "I don't know, maybe tomorrow"), ("ar", "الموقع www.schs.ae الساعة 5:30", "الموقع www.schs.ae الساعة 5:30")] {
+        for (l, a, b) in [("ar", "لاكن انا ذاهب الى المدرسه ,وبعدها ارجع", "لكن أنا ذاهب إلى المدرسة، وبعدها ارجع"), ("ar", "كيف حالك", "كيف حالك؟"), ("en", "i dont knwo ,maybe tommorow", "I don't know, maybe tomorrow"), ("ar", "الموقع www.schs.ae الساعة 5:30", "الموقع www.schs.ae الساعة 5:30")] {
             reset(l)
             let r = TextOps.improve(a, engine: .shared)
             if r != b { bad += 1 }

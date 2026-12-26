@@ -33,6 +33,9 @@ final class Flow: XCTestCase {
         snap("c3-fix")
         at(" ").tap()
         note("بعد التصحيح: \(value)")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) { self.snap("c3b-hold") }
+        at("ا").press(forDuration: 2.2)
+        note("بعد ضغطة طويلة على الألف: \(value)")
         at("ح").press(forDuration: 1.0)
         note("بعد الضغطة الطويلة على ح: \(value)")
         at("ا").press(forDuration: 1.2, thenDragTo: at("ي"), withVelocity: .slow, thenHoldForDuration: 0.6)
@@ -60,6 +63,8 @@ final class Flow: XCTestCase {
         at("emoji").tap(); sleep(2); snap("d6-emoji")
         app.buttons["بحث"].firstMatch.tap(); sleep(1)
         type("car"); sleep(1); snap("d7-search")
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); snap("d8-land")
+        XCUIDevice.shared.orientation = .portrait; sleep(1)
     }
 
     func test2Real() throws {

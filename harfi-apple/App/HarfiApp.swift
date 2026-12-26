@@ -155,7 +155,10 @@ final class TextTarget: NSObject, KeyTarget, UITextViewDelegate {
 
 final class HostInput: UIInputView, UIInputViewAudioFeedback {
     var enableInputClicksWhenVisible: Bool { true }
-    var tall: NSLayoutConstraint?
+    var tall: NSLayoutConstraint? { didSet { invalidateIntrinsicContentSize() } }
+    func grow(_ h: CGFloat) { tall?.constant = h; invalidateIntrinsicContentSize() }
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: (tall?.constant ?? 300) + safeAreaInsets.bottom) }
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); invalidateIntrinsicContentSize() }
 }
 
 /// مربع تجربة يستخدم كيبورد حرفي نفسه حتى قبل تفعيله من الإعدادات
@@ -174,15 +177,17 @@ struct TryField: UIViewRepresentable {
         core.pad = UIDevice.current.userInterfaceIdiom == .pad
         let host = HostInput(frame: CGRect(x: 0, y: 0, width: 390, height: 300), inputViewStyle: .keyboard)
         host.allowsSelfSizing = true
+        host.translatesAutoresizingMaskIntoConstraints = false
         core.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(core)
         let h = core.heightAnchor.constraint(equalToConstant: 300)
+        h.priority = UILayoutPriority(999)
         host.tall = h
         NSLayoutConstraint.activate([
             core.leadingAnchor.constraint(equalTo: host.leadingAnchor), core.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             core.topAnchor.constraint(equalTo: host.topAnchor), core.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor), h,
         ])
-        core.onHeight = { [weak host] in host?.tall?.constant = $0 }
+        core.onHeight = { [weak host] in host?.grow($0) }
         let t = context.coordinator
         t.view = v
         t.core = core
