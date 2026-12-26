@@ -1,0 +1,40 @@
+نجح الكل
+✓ تصحيح عربي | لكن أنا بخير 
+✓ تراجع | لاكن
+✓ لا يعيد التصحيح | لاكن 
+✓ اختصار | السلام عليكم ورحمة الله وبركاته 
+✓ تراجع الاختصار | سل
+✓ كلمة ملتصقة | إن شاء الله 
+✓ تنوين لا يُفرض | أيضا 
+✓ تصحيح إنجليزي | The cat don't 
+✓ حروف كبيرة ونقطة | I am in London. Hello. 
+✓ إيقاف التصحيح | لاكن 
+✓ أرقام | 123 
+✓ ar ضصثقفغعهخحجشسيبلاتنمكطذءؤرىةوزظد | السلام،صباح،مساء
+✓ en Qwertyuiopasdfghjklzxcvbnm | I،the،hi
+✓ fr Azertyuiopqsdfghjklmwxcvbn' | il،le،la
+✓ es Qwertyuiopasdfghjklñzxcvbnm | en،el،la
+✓ de Qwertzuiopüasdfghjklöäyxcvbnm | die،der،das
+✓ it Qwertyuiopasdfghjklzxcvbnm | la،il،in
+✓ pt Qwertyuiopasdfghjklzxcvbnm | a،que،em
+✓ tr Qwertyuıopğüasdfghjklşizxcvbnmöç | bu،bir،ama
+✓ ru Йцукенгшщзхфывапролджэячсмитьбю | что،на،по
+✓ fa ضصثقفغعهخحجشسیبلاتنمکگظطزرذدپوچ | در،به،اگر
+✓ ur قوعرتےءیہپاسدفگھجکلزشچطبنم | اس،انہوں،یہ
+✓ hi ौैाीूबहगदजडोे्िुपरकतचटॆंमनवलसय़ | उन्होंने،इस،लेकिन
+✓ id Qwertyuiopasdfghjklzxcvbnm | dan،pada،yang
+✓ fil Qwertyuiopasdfghjklzxcvbnm | 
+✓ سحب | السلام
+✓ سحب | مرحبا
+✓ سحب | hello
+✓ سحب | keyboard
+✓ مسافة بعد السحب | keyboard 
+✓ لغتان متلاصقتان | لاكنdon't 
+✓ استبدال نص مشكّل | نعم
+✓ استبدال بعد نص | abc نعم
+✓ تحسين | لكن أنا ذاهب إلى المدرسة، وبعدها ارجع
+✓ تحسين | كيف حالك؟
+✓ تحسين | I don't know, maybe tomorrow
+✓ تحسين | الموقع www.schs.ae الساعة 5:30
+الـسـلام عـلـيـكـم 🥰😍😘🥵😻 🥰😘😻💌💘 🚋🚑🚒🚓
+زمن الحرف 24 مللي
