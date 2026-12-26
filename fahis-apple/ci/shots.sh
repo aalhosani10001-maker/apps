@@ -8,11 +8,22 @@ rm -rf ~/Library/Application\ Support/FahisMac
 FAHIS_OUT="$SHOTS" FAHIS_STEPS="$(cat ci/steps.txt)" "$BIN" > "$SHOTS/mac.txt" 2>&1 & M=$!
 for i in $(seq 290); do kill -0 $M 2>/dev/null || break; sleep 1; done; kill -9 $M 2>/dev/null; wait $M; echo "exit $?" >> "$SHOTS/mac.txt"
 cp ~/Library/Application\ Support/FahisMac/fahis.json "$SHOTS/mac.json" 2>/dev/null
-O="$SHOTS/dns.txt"; dns-sd -R control _fahismac._tcp local 4444 > "$SHOTS/reg.txt" 2>&1 & R=$!
-FAHIS_OUT="$SHOTS" FAHIS_HOST=1 "$BIN" >> "$SHOTS/mac.txt" 2>&1 & M=$!; sleep 8
-(script -q /dev/null dns-sd -B _fahismac._tcp > "$O" 2>&1 & sleep 5; pkill dns-sd); kill $M
-echo "--- via open" >> "$O"; dns-sd -R control2 _fahismac._tcp local 4445 >> "$SHOTS/reg.txt" 2>&1 &
-open -n build/macd/Build/Products/Debug/FahisMac.app --env FAHIS_OUT="$SHOTS" --env FAHIS_HOST=1; sleep 8
-(script -q /dev/null dns-sd -B _fahismac._tcp >> "$O" 2>&1 & sleep 5; pkill dns-sd); screencapture -x "$SHOTS/desk.png"
-log show --last 1m --style compact --predicate '(process == "mDNSResponder" OR process == "FahisMac" OR process == "nehelper" OR process == "UserNotificationCenter") AND (eventMessage CONTAINS[c] "fahis" OR eventMessage CONTAINS[c] "local network" OR eventMessage CONTAINS[c] "policy")' | cut -c1-260 | tail -60 > "$SHOTS/log.txt"; sw_vers >> "$O"
-exit 0
+[ -s ci/phone.txt ] || { cp ~/Library/Logs/DiagnosticReports/Fahis* "$SHOTS/" 2>/dev/null; exit 0; }
+xcodebuild -project Fahis.xcodeproj -scheme FahisPhone -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES build >> "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | head; exit 1; }
+FAHIS_OUT="$SHOTS" FAHIS_HOST=1 "$BIN" >> "$SHOTS/mac.txt" 2>&1 & M=$!
+sleep 6; (script -q /dev/null dns-sd -B _fahismac._tcp > "$SHOTS/dns.txt" 2>&1 & D=$!; sleep 6; kill $D); lsof -nP -iTCP:35777 >> "$SHOTS/dns.txt"
+UDID=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+c=[x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone 1')]
+print(c[-1] if c else '')")
+BID=com.abdelaziz.fahis; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/FahisPhone.app; sleep 20
+while IFS='|' read -r n w js; do
+  [ -n "$n" ] || continue
+  xcrun simctl launch "$UDID" $BID -js "$js" > /dev/null; sleep "$w"; xcrun simctl io "$UDID" screenshot "$SHOTS/p-$n.png" 2>/dev/null
+  D="$(xcrun simctl get_app_container "$UDID" $BID data)"; echo "$n $(cat "$D/Documents/js.txt" 2>/dev/null)" >> "$SHOTS/phone.txt"
+  cp "$D/Documents/fahis.json" "$SHOTS/phone.json" 2>/dev/null; find "$D/tmp" -name '*.pdf' -exec cp {} "$SHOTS/phone-report.pdf" \;
+  xcrun simctl terminate "$UDID" $BID 2>/dev/null
+done < ci/phone.txt
+kill -9 $M; cp ~/Library/Logs/DiagnosticReports/Fahis* "$SHOTS/" 2>/dev/null; ls "$SHOTS" | wc -l

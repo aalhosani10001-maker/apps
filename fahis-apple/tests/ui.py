@@ -26,7 +26,7 @@ with sync_playwright() as p:
         if k=='heat': m.evaluate("A.run()")
         m.wait_for_timeout(120);s(m,'t-'+k,False);m.evaluate("closeTest()")
     m.evaluate("push('manual')");s(m,'p7-manual');m.evaluate("V.form.cap='88';V.form.cycles='300';A.manualGo()");m.wait_for_timeout(80);s(m,'p8-mseq',False);m.evaluate("closeTest(true)");s(m,'p9-mrep')
-    d=pg('mac',1120,760);s(d,'m1-home');d.evaluate("BAD=1;A.scan()");d.wait_for_timeout(200);s(d,'m2-bad');d.evaluate("BAD=0;S.reports[0].at-=9e6;A.scan()");d.wait_for_timeout(200);s(d,'m3-good');d.evaluate("H.phone={on:true,code:'482913',ip:'192.168.1.20',port:52011};push('host')");s(d,'m4-host');d.evaluate("go('live')");d.wait_for_timeout(100);s(d,'m5-live');d.evaluate("go('hist')");s(d,'m6-hist')
+    d=pg('mac',1120,760);s(d,'m1-home');d.evaluate("BAD=1;A.scan()");d.wait_for_timeout(200);s(d,'m2-bad');d.evaluate("BAD=0;S.reports[0].at-=9e6;A.scan()");d.wait_for_timeout(200);s(d,'m3-good');d.evaluate("H.phone={on:true,seen:false,code:'482913',ip:'192.168.1.20',port:52011};push('host')");s(d,'m4-host');d.evaluate("go('live')");d.wait_for_timeout(100);s(d,'m5-live');d.evaluate("go('hist')");s(d,'m6-hist')
     k=pg('mac',1120,760,True);k.evaluate("BAD=1;A.scan()");k.wait_for_timeout(200);s(k,'d1-bad')
     d.evaluate("push('report',S.reports[1].id);A.pdf()");d.pdf(path=str(out/'report.pdf'),format='A4');br.close()
 print('أخطاء:',errs or 'لا يوجد')
