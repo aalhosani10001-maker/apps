@@ -23,7 +23,7 @@ final class PhoneHost {
             if self.listener != nil { return self.report() }
             self.code = fixed ?? String(format: "%06d", Int.random(in: 0...999_999))
             guard let l = try? NWListener(using: Link.params(self.code), on: NWEndpoint.Port(rawValue: port) ?? .any) else { self.onState?(["err": "listener"]); return }
-            l.service = NWListener.Service(name: Foundation.Host.current().localizedName ?? "Mac", type: Link.service)
+            l.service = NWListener.Service(name: PhoneHost.name, type: Link.service)
             l.serviceRegistrationUpdateHandler = { c in if case .add = c { self.seen = true } else { self.seen = false }; NSLog("fahis service %@", "\(c)"); self.report() }
             l.stateUpdateHandler = { s in NSLog("fahis listener %@", "\(s)"); if case .failed(let e) = s { self.listener = nil; self.onState?(["err": "\(e)"]) } else { self.report() } }
             l.newConnectionHandler = { c in self.accept(c) }
@@ -36,7 +36,7 @@ final class PhoneHost {
         ch.onMessage = { m in Core.shared.handle(m, from: who) { [weak ch] d in ch?.send(d) } }
         ch.onState = { [weak self, weak ch] s in
             switch s {
-            case .ready: if let ch = ch { self?.chans.append(ch); ch.send(["hello": ["name": Foundation.Host.current().localizedName ?? "Mac", "model": Live.sysctl("hw.model")]]); self?.report() }
+            case .ready: if let ch = ch { self?.chans.append(ch); ch.send(["hello": ["name": PhoneHost.name, "model": Live.sysctl("hw.model")]]); self?.report() }
             case .failed, .cancelled:
                 if let i = self?.chans.firstIndex(where: { $0 === ch }) { self?.chans.remove(at: i); Core.shared.stop(who) }; self?.pending[who] = nil; self?.report()
             default: break
@@ -48,6 +48,8 @@ final class PhoneHost {
     private var seen = false
     private var pending: [String: Channel] = [:]
     private func report() { onState?(["on": listener != nil, "code": code, "seen": seen, "phones": chans.count, "port": Int(listener?.port?.rawValue ?? 0), "ip": PhoneHost.ip()]) }
+    /// اسم الخدمة حده 63 بايت، والحرف العربي يأخذ اثنين: الاسم الأطول لا يظهر أبداً
+    static var name: String { var n = Foundation.Host.current().localizedName ?? "Mac"; while n.utf8.count > 60 { n.removeLast() }; return n }
     static func ip() -> String {
         var p: UnsafeMutablePointer<ifaddrs>?; guard getifaddrs(&p) == 0 else { return "" }; defer { freeifaddrs(p) }
         var best = ""; var c = p

@@ -11,7 +11,7 @@ cp ~/Library/Application\ Support/FahisMac/fahis.json "$SHOTS/mac.json" 2>/dev/n
 [ -s ci/phone.txt ] || { cp ~/Library/Logs/DiagnosticReports/Fahis* "$SHOTS/" 2>/dev/null; exit 0; }
 xcodebuild -project Fahis.xcodeproj -scheme FahisPhone -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES build >> "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | head; exit 1; }
 FAHIS_OUT="$SHOTS" FAHIS_HOST=1 "$BIN" >> "$SHOTS/mac.txt" 2>&1 & M=$!
-sleep 6; (dns-sd -B _fahismac._tcp > "$SHOTS/dns.txt" 2>&1 & D=$!; sleep 6; kill $D); lsof -nP -iTCP:35777 >> "$SHOTS/dns.txt"
+sleep 6; (script -q /dev/null dns-sd -B _fahismac._tcp > "$SHOTS/dns.txt" 2>&1 & D=$!; sleep 6; kill $D); lsof -nP -iTCP:35777 >> "$SHOTS/dns.txt"
 UDID=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=json.load(sys.stdin)['devices']
