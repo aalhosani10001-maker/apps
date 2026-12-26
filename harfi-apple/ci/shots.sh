@@ -17,9 +17,12 @@ PRODUCT=build/sim/Build/Products/Debug-iphonesimulator/Harfi.app
 xcrun simctl install "$UDID" "$PRODUCT"
 shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; sleep 7; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2> /dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1; }
 sleep 15
-shot a0-selftest -selftest
-cp "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents/selftest.txt" "$SHOTS/" 2>/dev/null
+xcrun simctl launch "$UDID" $BID -selftest > /dev/null
+OUT="$(xcrun simctl get_app_container "$UDID" $BID data)/Documents/selftest.txt"
+for i in $(seq 1 60); do [ -s "$OUT" ] && break; sleep 2; done
+cp "$OUT" "$SHOTS/"; xcrun simctl terminate "$UDID" $BID
 head -1 "$SHOTS/selftest.txt"
+[ -f ci/logic ] && exit 0   # المنطق فقط بلا لقطات
 shot a1-home -tab 0
 shot a2-features -tab 1
 shot a3-symbols -tab 2 -key ح
