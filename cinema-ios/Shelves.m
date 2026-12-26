@@ -104,9 +104,8 @@ void CNThumb(CNItem *item, void (^done)(UIImage *img)) {
         [self.empty.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:30],
         [self.empty.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-30],
     ]];
-    UIAction *addCopy = [UIAction actionWithTitle:L(@"إضافة من الملفات (نسخ إلى المجلد)") image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(UIAction *_) { [self pick:YES]; }];
-    UIAction *addLink = [UIAction actionWithTitle:L(@"إضافة من الملفات (تشغيل من مكانه)") image:[UIImage systemImageNamed:@"link"] identifier:nil handler:^(UIAction *_) { [self pick:NO]; }];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[UIMenu menuWithChildren:@[addCopy, addLink]]];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] style:UIBarButtonItemStylePlain target:self action:@selector(addMenu:)];
+    [self.cv addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(longPress:)]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:CNLibraryChanged object:nil];
     // المجلد المقفل: يُغلق عند الخروج من التطبيق، ويُغطّى في قائمة التطبيقات المفتوحة
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(resign) name:UIApplicationWillResignActiveNotification object:nil];
@@ -171,29 +170,40 @@ void CNThumb(CNItem *item, void (^done)(UIImage *img)) {
 }
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip { [self play:self.items[ip.item] fromStart:NO]; }
 
-- (UIContextMenuConfiguration *)collectionView:(UICollectionView *)cv contextMenuConfigurationForItemAtIndexPath:(NSIndexPath *)ip point:(CGPoint)p {
+// الضغط المطوّل: ورقة إجراءات (قوائم السياق تقلب العربي على آيفون بلغة إنجليزية)
+- (void)longPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    NSIndexPath *ip = [self.cv indexPathForItemAtPoint:[g locationInView:self.cv]];
+    if (!ip) return;
     CNItem *it = self.items[ip.item];
-    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) {
-        NSMutableArray *acts = [NSMutableArray array];
-        [acts addObject:[UIAction actionWithTitle:L(@"تشغيل من البداية") image:[UIImage systemImageNamed:@"backward.end.fill"] identifier:nil handler:^(UIAction *_) { [self play:it fromStart:YES]; }]];
-        NSMutableArray *dest = [NSMutableArray array];
-        for (NSDictionary *f in CNStore.shared.folders) {
-            if ([f[@"id"] isEqualToString:self.fid]) continue;
-            [dest addObject:[UIAction actionWithTitle:f[@"name"] image:[UIImage systemImageNamed:@"folder"] identifier:nil handler:^(UIAction *_) {
-                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:f[@"id"]]; });
-            }]];
-        }
-        if (dest.count) [acts addObject:[UIMenu menuWithTitle:L(@"نقل إلى مجلد آخر") image:[UIImage systemImageNamed:@"folder"] identifier:nil options:0 children:dest]];
-        [acts addObject:[UIAction actionWithTitle:L(@"إرجاع إلى المكتبة") image:[UIImage systemImageNamed:@"arrow.uturn.backward"] identifier:nil handler:^(UIAction *_) {
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:nil]; });
+    UIView *src = [self.cv cellForItemAtIndexPath:ip];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:it.name.stringByDeletingPathExtension message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"تشغيل من البداية") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self play:it fromStart:YES]; }]];
+    for (NSDictionary *f in CNStore.shared.folders) {
+        if ([f[@"id"] isEqualToString:self.fid]) continue;
+        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:L(@"نقل إلى «%@»"), f[@"name"]] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:f[@"id"]]; });
         }]];
-        UIAction *del = [UIAction actionWithTitle:L(@"حذف نهائياً") image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *_) {
-            [CNStore.shared removeItem:it deleteFile:it.path != nil || it.vault != nil];
-        }];
-        del.attributes = UIMenuElementAttributesDestructive;
-        [acts addObject:del];
-        return [UIMenu menuWithChildren:acts];
-    }];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إرجاع إلى المكتبة") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [CNStore.shared moveItem:it toFolder:nil]; });
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"حذف نهائياً") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
+        [CNStore.shared removeItem:it deleteFile:it.path != nil || it.vault != nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.sourceView = src ?: self.view;
+    a.popoverPresentationController.sourceRect = src ? src.bounds : self.view.bounds;
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)addMenu:(UIBarButtonItem *)b {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"إضافة") message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إضافة من الملفات (نسخ إلى المجلد)") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self pick:YES]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إضافة من الملفات (تشغيل من مكانه)") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self pick:NO]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"إلغاء") style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.barButtonItem = b;
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)pick:(BOOL)copy {

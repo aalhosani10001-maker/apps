@@ -87,7 +87,7 @@
     [self.seg setTitleTextAttributes:@{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: CNFont(13, UIFontWeightBold)} forState:UIControlStateSelected];
     [self.seg setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.85], NSFontAttributeName: CNFont(13, UIFontWeightRegular)} forState:UIControlStateNormal];
     [self.seg addTarget:self action:@selector(tabChanged) forControlEvents:UIControlEventValueChanged];
-    [self.seg.widthAnchor constraintEqualToConstant:250].active = YES;
+    [self.seg.widthAnchor constraintEqualToConstant:230].active = YES;
     self.navigationItem.titleView = self.seg;
 
     self.empty = [UILabel new];

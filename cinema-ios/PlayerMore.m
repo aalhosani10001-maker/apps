@@ -244,9 +244,12 @@ static BOOL CNOn(NSString *k) { return ![[CNStore.shared setting:k] isEqualToStr
 }
 
 - (void)toggleNight {
-    int rc = [self commandRC:@[@"af", @"toggle", @"@night:lavfi=[acompressor=threshold=0.06:ratio=6:attack=5:release=150:makeup=4]"]];
+    // محرك العرض لا يحوي ضاغط صوت، فالوضع الليلي: يرفع ترددات الكلام ويخفف الصوت العميق (الانفجارات)،
+    // ويدمج القنوات المحيطية بتوازن يُبرز القناة الوسطى (الحوار)
+    int rc = [self commandRC:@[@"af", @"toggle", @"@night:lavfi=[equalizer=f=120:t=q:w=0.9:g=-7,equalizer=f=2600:t=q:w=1.3:g=6,volume=0.85]"]];
     if (rc < 0) { CNLog(@"night mode failed %d", rc); [self flash:L(@"الوضع الليلي غير متاح لهذا الملف")]; return; }
     self.nightMode = !self.nightMode;
+    [self setProp:"audio-normalize-downmix" string:self.nightMode ? @"yes" : @"no"];
     [self flash:self.nightMode ? L(@"الوضع الليلي: يعمل") : L(@"الوضع الليلي: متوقف")];
 }
 
