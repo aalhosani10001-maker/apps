@@ -45,32 +45,8 @@
 }
 @end
 
-@interface CNPlayerVC () <UIGestureRecognizerDelegate, CNAirPlayHost, AVRoutePickerViewDelegate>
-@property (nonatomic, strong) CNItem *item;
-@property (nonatomic) BOOL fromStart;
-@property (nonatomic) mpv_handle *mpv;
-@property (nonatomic, strong) dispatch_queue_t queue;
-@property (nonatomic, strong) CNVideoView *video;
-@property (nonatomic, strong) UIView *controls, *top, *bottom;
-@property (nonatomic, strong) UIButton *playBtn, *closeBtn;
-@property (nonatomic, strong) UISlider *slider;
-@property (nonatomic, strong) UILabel *timeL, *remainL, *titleL, *hud, *extLabel;
-@property (nonatomic, strong) UIActivityIndicatorView *spinner;
-@property (nonatomic) double pos, dur, lastSaved, panStart, speed;
-@property (nonatomic) BOOL paused, scrubbing, controlsShown, locked, closing;
-@property (nonatomic, strong) NSTimer *hideTimer;
-@property (nonatomic, strong) UIWindow *extWindow;
-@property (nonatomic) NSInteger panMode; // 1 seek, 2 volume, 3 brightness
-@property (nonatomic) int zoomMode;      // 0 fit, 1 fill, 2 stretch
-@property (nonatomic, strong) UIButton *lockBtn;
-@property (nonatomic) double volume;
-@property (nonatomic) BOOL started, fileLoaded;
-@property (nonatomic, copy) NSString *loadTarget;
-@property (nonatomic, strong) CNAirPlay *air;
-@property (nonatomic) BOOL airGaveUp;
-@property (nonatomic, copy) NSString *lastRoute;
-@property (nonatomic) CFTimeInterval lastRouteCheck;
-@end
+#import "PlayerPriv.h"
+
 
 static void wakeup(void *ctx);
 
@@ -188,7 +164,8 @@ static void wakeup(void *ctx);
     UIButton *audio = [self iconButton:@"speaker.wave.2" size:20 action:@selector(audioMenu:)];
     UIButton *spd = [self iconButton:@"speedometer" size:20 action:@selector(speedMenu:)];
     UIButton *zoom = [self iconButton:@"arrow.up.left.and.arrow.down.right" size:18 action:@selector(cycleZoom)];
-    UIStackView *tools = [[UIStackView alloc] initWithArrangedSubviews:@[subs, audio, spd, zoom]];
+    UIButton *more = [self iconButton:@"ellipsis.circle" size:20 action:@selector(moreMenu:)];
+    UIStackView *tools = [[UIStackView alloc] initWithArrangedSubviews:@[subs, audio, spd, zoom, more]];
     tools.spacing = 18; tools.translatesAutoresizingMaskIntoConstraints = NO;
     for (UIView *v in @[self.timeL, self.slider, self.remainL, tools]) [self.bottom addSubview:v];
 
@@ -258,6 +235,7 @@ static void wakeup(void *ctx);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fg) name:UIApplicationWillEnterForegroundNotification object:nil];
     self.air = [CNAirPlay new];
     self.air.host = self;
+    [self extrasSetup];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(routeChanged:) name:AVAudioSessionRouteChangeNotification object:nil];
 }
 
@@ -311,6 +289,7 @@ static void wakeup(void *ctx);
     [self setOpt:"hwdec" :hw ? @"videotoolbox" : @"no"];
     [self setOpt:"video-rotate" :@"no"];
     [self setOpt:"keep-open" :@"yes"];
+    [self setOpt:"volume-max" :@"200"];
     [self setOpt:"input-default-bindings" :@"no"];
     [self setOpt:"input-vo-keyboard" :@"no"];
     [self setOpt:"osd-level" :@"0"];
@@ -379,7 +358,7 @@ static void wakeup(void *ctx) {
                 break;
             }
             case MPV_EVENT_FILE_LOADED: {
-                dispatch_async(dispatch_get_main_queue(), ^{ self.fileLoaded = YES; [self.spinner stopAnimating]; [self loadExternalSubs];
+                dispatch_async(dispatch_get_main_queue(), ^{ self.fileLoaded = YES; [self.spinner stopAnimating]; [self loadExternalSubs]; [self extrasFileLoaded];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self routeChanged:nil]; }); });
                 break;
             }
@@ -397,6 +376,14 @@ static void wakeup(void *ctx) {
     }
 }
 
+- (int)commandRC:(NSArray<NSString *> *)args {
+    if (!self.mpv) return -1;
+    const char **a = calloc(args.count + 1, sizeof(char *));
+    for (NSUInteger i = 0; i < args.count; i++) a[i] = args[i].UTF8String;
+    int rc = mpv_command(self.mpv, a);
+    free(a);
+    return rc;
+}
 - (void)command:(NSArray<NSString *> *)args {
     if (!self.mpv) return;
     const char **a = calloc(args.count + 1, sizeof(char *));
@@ -424,6 +411,7 @@ static void wakeup(void *ctx) {
     self.remainL.text = self.dur > 0 ? [@"-" stringByAppendingString:CNTime(self.dur - self.pos)] : @"";
     if (fabs(self.pos - self.lastSaved) > 5) { self.lastSaved = self.pos; [self saveProgress]; }
     [self updateNowPlaying];
+    [self extrasTick];
     // فحص دوري للمخرج: لا نعتمد على إشعار النظام وحده
     if (!self.air.active && CACurrentMediaTime() - self.lastRouteCheck > 1) { self.lastRouteCheck = CACurrentMediaTime(); [self checkRoute]; }
 }
@@ -463,6 +451,7 @@ static void wakeup(void *ctx) {
 - (void)ended {
     [CNStore.shared setState:@0 key:@"pos" item:self.item];
     [CNStore.shared setState:@YES key:@"watched" item:self.item];
+    if ([self extrasEnded]) return;
     [self showControls:YES];
 }
 
@@ -507,7 +496,7 @@ static void wakeup(void *ctx) {
             [self flash:[NSString stringWithFormat:@"%@ / %@", CNTime(target), CNTime(self.dur)]];
             self.slider.value = target / self.dur;
         } else if (self.panMode == 2) {
-            self.volume = MAX(0, MIN(150, self.panStart - t.y / self.view.bounds.size.height * 150));
+            self.volume = MAX(0, MIN(200, self.panStart - t.y / self.view.bounds.size.height * 150));
             [self setProp:"volume" string:[NSString stringWithFormat:@"%.0f", self.volume]];
             [self flash:[NSString stringWithFormat:L(@"الصوت %@٪"), CNNum(self.volume, 0)]];
         } else if (self.panMode == 3) {
@@ -827,6 +816,7 @@ static void wakeup(void *ctx) {
     self.closing = YES;
     if (self.air.active) { self.pos = self.air.position; }
     [self.air cancel];
+    [self extrasCleanup];
     [self saveProgress];
     [self.hideTimer invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];
@@ -842,7 +832,10 @@ static void wakeup(void *ctx) {
     self.extWindow.hidden = YES; self.extWindow = nil;
     [self.item closeURL];
     [NSNotificationCenter.defaultCenter postNotificationName:CNLibraryChanged object:self.item];
-    [self dismissViewControllerAnimated:YES completion:nil];
+    // الحلقة التالية: تُفتح بعد إغلاق هذا المشغّل من نفس الشاشة
+    CNItem *next = self.pendingNext;
+    UIViewController *presenter = self.presentingViewController;
+    [self dismissViewControllerAnimated:!next completion:^{ if (next && presenter) CNPlay(presenter, next, NO); }];
 }
 
 @end

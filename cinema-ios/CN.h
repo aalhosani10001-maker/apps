@@ -72,6 +72,9 @@ UIViewController *CNDiagController(void);
 - (void)search:(NSString *)q tv:(BOOL)tv completion:(void (^)(NSArray<NSDictionary *> *results, NSString *err))done;
 - (void)apply:(NSDictionary *)result toItem:(CNItem *)item completion:(void (^)(BOOL ok, NSString *err))done;
 - (void)image:(NSString *)path size:(NSString *)size completion:(void (^)(UIImage *img))done;
+- (void)refresh:(CNItem *)item;     // يكمل المعلومات القديمة (الشعار، الإعلانات…)
+- (void)refreshAll;
+- (void)person:(NSString *)name completion:(void (^)(NSString *imageURL, NSString *imdbID))done;
 @end
 
 @interface CNSubs : NSObject
@@ -123,7 +126,8 @@ UIViewController *CNDiagController(void);
 
 // خانة الملصق في الشبكات (مكتبة، مجلدات)
 @interface CNPosterCell : UICollectionViewCell
-@property (nonatomic, strong) UIImageView *img;
+@property (nonatomic, strong) UIImageView *img, *check;
+@property (nonatomic, strong) UILabel *badge;
 @property (nonatomic, strong) UILabel *title, *sub, *fallback;
 @property (nonatomic, strong) UIProgressView *bar;
 @property (nonatomic, copy) NSString *posterPath;
@@ -143,3 +147,77 @@ UIViewController *CNDiagController(void);
 void CNUnlock(NSString *reason, void (^done)(BOOL ok, NSString *err));
 void CNThumb(CNItem *item, void (^done)(UIImage *img));
 NSString *CNVault(void);
+
+// الواجهة (UI.m)
+void CNRegisterFonts(void);
+UIFont *CNFont(CGFloat size, UIFontWeight w);
+NSString *CNGenre(NSString *g);
+NSString *CNRuntime(double minutes);
+NSInteger CNResolution(CNItem *it);
+NSArray<NSString *> *CNBadges(CNItem *it);
+NSString *CNBackdropURL(NSDictionary *meta);
+NSString *CNLogoURL(NSDictionary *meta);
+BOOL CNWatched(CNItem *it);
+BOOL CNInProgress(CNItem *it);
+void CNSetWatched(CNItem *it, BOOL w);
+BOOL CNIsEpisode(CNItem *it);
+NSString *CNShowKey(CNItem *it);
+NSArray<CNItem *> *CNEpisodesSorted(NSArray<CNItem *> *eps);
+CNItem *CNNextEpisode(CNItem *it);
+CNItem *CNUpNext(NSArray<CNItem *> *eps, BOOL *started);
+NSDate *CNLastActivity(NSArray<CNItem *> *items);
+void CNPlay(UIViewController *from, CNItem *it, BOOL fromStart);
+void CNShowTrailer(UIViewController *from, NSString *youtubeID);
+void CNItemActions(UIViewController *from, CNItem *it, UIView *src, void (^moveToFolder)(void));
+UILabel *CNBadgeLabel(NSString *t);
+UIView *CNBadgeRow(NSArray<NSString *> *badges, NSString *rating);
+void CNKenBurns(UIView *v);
+
+@interface CNGradientView : UIView
+- (void)setColors:(NSArray<UIColor *> *)c locations:(NSArray<NSNumber *> *)l;
+@end
+
+@interface CNWideCell : UICollectionViewCell
+@property (nonatomic, strong) UIImageView *img;
+@property (nonatomic, strong) UILabel *title, *sub;
+@property (nonatomic, strong) UIProgressView *bar;
+@property (nonatomic, copy) NSString *path;
+- (void)setItem:(CNItem *)it;
+@end
+
+@interface CNHeroCell : UICollectionViewCell
+@property (nonatomic, strong) UIImageView *img, *logo;
+@property (nonatomic, strong) UILabel *title, *info;
+@property (nonatomic, strong) UIButton *playBtn;
+@property (nonatomic, strong) UIProgressView *bar;
+@property (nonatomic, copy) NSString *path;
+@property (nonatomic, copy) void (^onPlay)(void);
+@property (nonatomic, copy) void (^onInfo)(void);
+- (void)setItem:(CNItem *)it title:(NSString *)showTitle;
+@end
+
+@interface CNHeaderView : UICollectionReusableView
+@property (nonatomic, strong) UILabel *title, *detail;
+@property (nonatomic, strong) UIButton *sortBtn, *filterBtn;
+@property (nonatomic, strong) UIStackView *buttons;
+@property (nonatomic, copy) void (^onSort)(UIView *src);
+@property (nonatomic, copy) void (^onFilter)(UIView *src);
+- (void)setPill:(UIButton *)b text:(NSString *)t active:(BOOL)on;
+@end
+
+// الفرز والتصفية (Filter.m)
+// الإعداد: sort (added|title|year|rating|runtime|size|last), asc, status (all|unwatched|progress|watched), genre, decade, quality, rating
+NSDictionary *CNFilterLoad(NSInteger tab);
+void CNFilterSave(NSInteger tab, NSDictionary *f);
+BOOL CNFilterActive(NSDictionary *f);
+NSString *CNSortName(NSString *k);
+NSArray *CNFilterApply(NSArray *entries, NSDictionary *f);   // عناصر CNItem أو مسلسلات {title, items}
+NSArray<NSString *> *CNGenresIn(NSArray *entries);
+
+@interface CNFilterVC : UITableViewController
+- (instancetype)initWithTab:(NSInteger)tab entries:(NSArray *)entries onChange:(void (^)(void))onChange;
+@end
+
+@interface CNSearchVC : UIViewController
+- (instancetype)initWithQuery:(NSString *)q;
+@end

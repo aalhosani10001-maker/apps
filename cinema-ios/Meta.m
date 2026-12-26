@@ -61,6 +61,13 @@
 
 static NSString *str(id v) { return [v isKindOfClass:NSString.class] && [v length] ? v : nil; }
 
+// يحذف القيم الفارغة من الرد حتى لا تكسر الحفظ أو العرض
+static id CNStrip(id v) {
+    if ([v isKindOfClass:NSDictionary.class]) { NSMutableDictionary *o = [NSMutableDictionary dictionary]; [v enumerateKeysAndObjectsUsingBlock:^(id k, id x, BOOL *st) { id y = CNStrip(x); if (y) o[k] = y; }]; return o; }
+    if ([v isKindOfClass:NSArray.class]) { NSMutableArray *o = [NSMutableArray array]; for (id x in v) { id y = CNStrip(x); if (y) [o addObject:y]; } return o; }
+    return [v isKindOfClass:NSNull.class] ? nil : v;
+}
+
 - (id)json:(NSString *)url headers:(NSDictionary *)h code:(NSInteger *)code {
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
@@ -70,7 +77,7 @@ static NSString *str(id v) { return [v isKindOfClass:NSString.class] && [v lengt
     dispatch_semaphore_t s = dispatch_semaphore_create(0);
     [[self.session dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *res, NSError *e) {
         cd = ((NSHTTPURLResponse *)res).statusCode;
-        if (d) out = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+        if (d) out = CNStrip([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]);
         dispatch_semaphore_signal(s);
     }] resume];
     dispatch_semaphore_wait(s, DISPATCH_TIME_FOREVER);
@@ -140,6 +147,17 @@ static NSString *enc(NSString *s) { return [s stringByAddingPercentEncodingWithA
     if (!cast.count && hit[@"stars"]) for (NSString *c in [hit[@"stars"] componentsSeparatedByString:@", "]) [cast addObject:@{@"name": c, @"role": @""}];
     m[@"cast"] = cast;
     if ([d[@"director"] isKindOfClass:NSArray.class] && [d[@"director"] count]) m[@"director"] = [d[@"director"] componentsJoinedByString:@"، "];
+    // نسخة 2: الشعار والإعلانات وتفاصيل أكثر
+    m[@"v"] = @2;
+    if (str(d[@"logo"])) m[@"logo"] = d[@"logo"];
+    if ([d[@"writer"] isKindOfClass:NSArray.class] && [d[@"writer"] count]) m[@"writer"] = [d[@"writer"] componentsJoinedByString:@"، "];
+    if (str(d[@"country"])) m[@"country"] = d[@"country"];
+    if (str(d[@"awards"])) m[@"awards"] = d[@"awards"];
+    if (str(d[@"released"]) && [d[@"released"] length] >= 10) m[@"released"] = [d[@"released"] substringToIndex:10];
+    NSMutableArray *tr = [NSMutableArray array];
+    for (NSDictionary *t in ([d[@"trailerStreams"] isKindOfClass:NSArray.class] ? d[@"trailerStreams"] : @[])) if ([t isKindOfClass:NSDictionary.class] && str(t[@"ytId"])) [tr addObject:t[@"ytId"]];
+    if (!tr.count) for (NSDictionary *t in ([d[@"trailers"] isKindOfClass:NSArray.class] ? d[@"trailers"] : @[])) if ([t isKindOfClass:NSDictionary.class] && str(t[@"source"])) [tr addObject:t[@"source"]];
+    if (tr.count) m[@"trailers"] = tr;
     if (tv && season && episode) {
         m[@"season"] = season; m[@"episode"] = episode;
         for (NSDictionary *v in d[@"videos"]) {
@@ -187,6 +205,53 @@ static NSString *enc(NSString *s) { return [s stringByAddingPercentEncodingWithA
     });
 }
 
+// تحديث معلومات قديمة (قبل نسخة 2) بنفس العمل بدون بحث جديد
+- (void)refresh:(CNItem *)item {
+    NSDictionary *old = item.meta;
+    if (!old[@"imdb"] || [old[@"v"] intValue] >= 2 || [CNStore.shared folderOf:item]) return;
+    NSDate *tried = [CNStore.shared stateFor:item][@"refreshTried"];
+    if (tried && -tried.timeIntervalSinceNow < 21600) return;
+    [CNStore.shared setState:NSDate.date key:@"refreshTried" item:item];
+    dispatch_async(self.queue, ^{
+        BOOL tv = [old[@"type"] isEqualToString:@"tv"] || old[@"season"];
+        NSDictionary *m = [self detailsSync:@{@"id": old[@"imdb"], @"_tv": @(tv), @"title": old[@"title"] ?: @""} season:old[@"season"] episode:old[@"episode"] err:nil];
+        if (!m) return;
+        NSMutableDictionary *mm = [m mutableCopy];
+        if (old[@"titleAr"] && !mm[@"titleAr"]) mm[@"titleAr"] = old[@"titleAr"];
+        [CNStore.shared setState:mm key:@"meta" item:item];
+        dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:CNLibraryChanged object:item]; });
+    });
+}
+
+- (void)refreshAll {
+    for (CNItem *i in CNStore.shared.items) [self refresh:i];
+}
+
+// صورة الممثل من آي إم دي بي (تُحفظ حتى لا تتكرر)
+- (void)person:(NSString *)name completion:(void (^)(NSString *imageURL, NSString *imdbID))done {
+    static NSMutableDictionary *mem; static dispatch_once_t o;
+    NSString *file = [CNSupport() stringByAppendingPathComponent:@"people.plist"];
+    dispatch_once(&o, ^{ mem = [NSMutableDictionary dictionaryWithContentsOfFile:file] ?: [NSMutableDictionary dictionary]; });
+    if (!name.length) { done(nil, nil); return; }
+    NSDictionary *hit; @synchronized (mem) { hit = mem[name]; }
+    if (hit) { done([hit[@"img"] length] ? hit[@"img"] : nil, hit[@"id"]); return; }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSString *q = [[name lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@"_"];
+        unichar c = q.length ? [q characterAtIndex:0] : 'x';
+        NSString *first = (c >= 'a' && c <= 'z') ? [NSString stringWithCharacters:&c length:1] : @"x";
+        NSDictionary *d = [self json:[NSString stringWithFormat:@"https://v3.sg.media-imdb.com/suggestion/%@/%@.json", first, enc(q)] headers:nil code:nil];
+        NSString *img = @"", *pid = @"";
+        for (NSDictionary *x in ([d[@"d"] isKindOfClass:NSArray.class] ? d[@"d"] : @[])) {
+            if (![x isKindOfClass:NSDictionary.class] || ![str(x[@"id"]) hasPrefix:@"nm"]) continue;
+            pid = x[@"id"];
+            if ([x[@"i"] isKindOfClass:NSDictionary.class] && str(x[@"i"][@"imageUrl"])) img = x[@"i"][@"imageUrl"];
+            break;
+        }
+        if (d) @synchronized (mem) { mem[name] = @{@"img": img, @"id": pid}; [mem writeToFile:file atomically:YES]; }
+        dispatch_async(dispatch_get_main_queue(), ^{ done(img.length ? img : nil, pid.length ? pid : nil); });
+    });
+}
+
 - (void)identifyAll {
     for (CNItem *i in CNStore.shared.items) {
         if ([CNStore.shared folderOf:i]) continue; // الفيديوهات الخاصة لا تُرسل أسماؤها للإنترنت
@@ -231,7 +296,7 @@ static NSString *enc(NSString *s) { return [s stringByAddingPercentEncodingWithA
         if (![path hasPrefix:@"http"]) full = [NSString stringWithFormat:@"https://image.tmdb.org/t/p/%@%@", size, path];
         else if ([path containsString:@"media-amazon.com"] && [path containsString:@"._V1_"]) {
             NSRange r = [path rangeOfString:@"._V1_" options:NSBackwardsSearch];
-            full = [[path substringToIndex:r.location] stringByAppendingString:[size isEqualToString:@"w342"] ? @"._V1_QL75_UX400_.jpg" : @"._V1_QL75_UX1280_.jpg"];
+            full = [[path substringToIndex:r.location] stringByAppendingString:[size isEqualToString:@"w185"] ? @"._V1_QL75_UX220_.jpg" : ([size isEqualToString:@"w342"] ? @"._V1_QL75_UX400_.jpg" : @"._V1_QL75_UX1280_.jpg")];
         }
         NSURL *u = [NSURL URLWithString:full];
         [[self.session dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {

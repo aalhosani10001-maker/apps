@@ -15,7 +15,7 @@ NSString *CNLocalized(NSString *s) {
 }
 NSString *CNNum(double v, int decimals) {
     NSNumberFormatter *f = [NSNumberFormatter new];
-    f.locale = [NSLocale localeWithLocaleIdentifier:CNIsArabic() ? @"ar-EG" : @"en-US"];
+    f.locale = [NSLocale localeWithLocaleIdentifier:@"en-US"];   // أرقام إنجليزية 0-9 دائماً
     f.numberStyle = NSNumberFormatterDecimalStyle;
     f.usesGroupingSeparator = NO;
     f.minimumFractionDigits = decimals; f.maximumFractionDigits = decimals;
@@ -30,14 +30,7 @@ NSString *CNTime(double s) {
     if (isnan(s) || s < 0) s = 0;
     long t = (long)s, h = t / 3600, m = (t % 3600) / 60, x = t % 60;
     NSString *r = h ? [NSString stringWithFormat:@"%ld:%02ld:%02ld", h, m, x] : [NSString stringWithFormat:@"%ld:%02ld", m, x];
-    if (!CNIsArabic()) return r;
-    NSMutableString *o = [NSMutableString string];
-    for (NSUInteger i = 0; i < r.length; i++) {
-        unichar c = [r characterAtIndex:i];
-        if (c >= '0' && c <= '9') c = 0x0660 + (c - '0');
-        [o appendFormat:@"%C", c];
-    }
-    return o;
+    return r;   // أرقام إنجليزية 0-9 دائماً
 }
 NSString *CNVault(void) {
     NSString *p = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"vault"];
@@ -83,6 +76,7 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
         [[UIView appearanceWhenContainedInInstancesOfClasses:@[CNNav.class]] setSemanticContentAttribute:UISemanticContentAttributeForceRightToLeft];
         [[UIView appearanceWhenContainedInInstancesOfClasses:@[CNSubsVC.class]] setSemanticContentAttribute:UISemanticContentAttributeForceRightToLeft];
     }
+    CNRegisterFonts();
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeMoviePlayback options:0 error:nil];
     [AVAudioSession.sharedInstance setActive:YES error:nil];
     CNLog(@"launch %@", [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]);
@@ -104,8 +98,9 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
     UINavigationBarAppearance *nb = [UINavigationBarAppearance new];
     [nb configureWithOpaqueBackground];
     nb.backgroundColor = CNBg;
-    nb.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
-    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
+    nb.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: CNFont(17, UIFontWeightBold)};
+    nb.largeTitleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: CNFont(32, UIFontWeightBold)};
+    nb.shadowColor = UIColor.clearColor;
     UINavigationBar.appearance.standardAppearance = nb;
     UINavigationBar.appearance.scrollEdgeAppearance = nb;
     CNNav *nav = [[CNNav alloc] initWithRootViewController:[CNLibraryVC new]];
@@ -113,6 +108,8 @@ UIAlertController *CNAlert(NSString *title, NSString *msg) {
     self.window.rootViewController = nav;
     [self.window makeKeyAndVisible];
     [CNStore.shared reload];
+    // إكمال معلومات الأفلام القديمة (الشعار والإعلانات والتفاصيل) بهدوء بعد الفتح
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [CNMeta.shared refreshAll]; });
     return YES;
 }
 

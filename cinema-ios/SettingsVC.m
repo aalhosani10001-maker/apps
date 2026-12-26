@@ -15,7 +15,9 @@
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.sections = @[
         @{@"title": L(@"التشغيل"), @"rows": @[@{@"k": @"sublang", @"t": L(@"لغة الترجمة المفضلة"), @"choice": @[@[@"ar", L(@"العربية")], @[@"en", @"English"]]},
-                                             @{@"k": @"hwdec", @"t": L(@"تسريع العرض بالمعالج الرسومي"), @"switch": @YES}],
+                                             @{@"k": @"hwdec", @"t": L(@"تسريع العرض بالمعالج الرسومي"), @"switch": @YES},
+                                             @{@"k": @"autonext", @"t": L(@"تشغيل الحلقة التالية تلقائياً"), @"switch": @YES},
+                                             @{@"k": @"skipintro", @"t": L(@"زر تخطي المقدمة"), @"switch": @YES}],
           @"footer": L(@"لا تحتاج أي إعداد: معلومات الأفلام من آي إم دي بي والترجمات من أوبن سبتايتلز تعمل تلقائياً.")},
         @{@"title": L(@"اللغة"), @"rows": @[@{@"k": @"applang", @"t": L(@"لغة التطبيق"), @"lang": @YES}]},
         @{@"title": L(@"خيارات متقدمة (اختيارية)"), @"footer": L(@"اتركها فارغة إذا لم تكن متأكداً، التطبيق يعمل بدونها.\n• مفتاح قاعدة بيانات الأفلام: يجعل قصة الفيلم بالعربي.\n• مفاتيح مواقع الترجمة: تضيف مصادر ترجمة أكثر."),
@@ -53,6 +55,7 @@
         UISwitch *sw = [UISwitch new];
         sw.on = ![[CNStore.shared setting:r[@"k"]] isEqualToString:@"no"];
         sw.onTintColor = CNAccent;
+        sw.accessibilityIdentifier = r[@"k"];
         [sw addTarget:self action:@selector(sw:) forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;
     } else if (r[@"choice"]) {
@@ -90,7 +93,7 @@
     if ([f.accessibilityIdentifier isEqualToString:@"tmdb"] && f.text.length) for (CNItem *i in CNStore.shared.items) [CNMeta.shared identify:i force:YES completion:nil];
 }
 
-- (void)sw:(UISwitch *)s { [CNStore.shared setSetting:s.on ? @"" : @"no" key:@"hwdec"]; }
+- (void)sw:(UISwitch *)s { [CNStore.shared setSetting:s.on ? @"" : @"no" key:s.accessibilityIdentifier ?: @"hwdec"]; }
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
