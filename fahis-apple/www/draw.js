@@ -12,6 +12,12 @@ function laptop(j){
   +P('sound',R(52,178,22,54)+R(286,178,22,54))+P('input','<path d="'+keys+'"/>'+R(124,240,112,42,6),180,266,'اللمس')
   +'<rect class="shell" x="44" y="296" width="272" height="112" rx="13"/>'+P('ports',R(38,312,11,14,3)+R(38,332,11,14,3)+R(311,312,11,14,3))+P('heat',R(56,304,82,42),97,330,'المعالج')+P('memory',R(144,304,72,42),180,330,'الذاكرة')+P('disk',R(222,304,82,42),263,330,'القرص')
   +(st.battery?P('battery',R(56,352,248,48,7),180,381,'البطارية'):'')+'</svg>'}
+function phoneSvg(j,pad){
+  const st={};j.secs.forEach(s=>st[s.k]=s);const s=k=>st[k]?st[k].state:'unk',R=(x,y,w,h,r)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(r||5)+'"/>';
+  const P=(k,shape,x,y,l)=>'<g class="p '+s(k)+'" data-a="sec" data-v="'+k+'" role="button" aria-label="'+(st[k]?st[k].t+': '+st[k].line:'')+'">'+shape+(l?'<text x="'+x+'" y="'+y+'">'+l+' '+MARK[s(k)]+'</text>':'')+'</g>',r=pad?16:26;
+  return '<svg class="lap" viewBox="0 0 360 352" role="img" aria-label="رسم الجهاز وحالة كل قطعة"><rect class="shell" x="10" y="6" width="162" height="334" rx="'+r+'"/>'+P('screen',R(18,40,146,266,8),91,190,'الشاشة')+P('input',R(58,20,66,14,7))+P('sound',R(66,9,50,7,3)+R(26,318,44,12,4)+R(112,318,44,12,4))+P('ports',R(76,317,30,14,5))
+  +'<rect class="shell" x="188" y="6" width="162" height="334" rx="'+r+'"/>'+P('camera',R(198,16,72,72,14),234,56,'الكاميرا')+P('wireless',R(276,16,64,32,7),308,37,'الشبكة')+P('sensors',R(276,54,64,34,7),308,76,'حساسات')+P('heat',R(198,96,142,38,7),269,120,'المعالج')+P('memory',R(198,140,68,38,7),232,164,'الذاكرة')+P('disk',R(272,140,68,38,7),306,164,'التخزين')+P('battery',R(198,184,142,146,12),269,261,'البطارية')+'</svg>'}
+const devDraw=(R,j)=>!R.dev||R.dev==='mac'?laptop(j):R.dev==='phone'||R.dev==='pad'?phoneSvg(j,R.dev==='pad'):'';
 function chart(series,min,max,h){ // series: [{d:[..],c:'--ln1'}]
   const W=600,H=h||130,N=120,y=v=>H-6-(Math.max(min,Math.min(max,v))-min)/(max-min)*(H-12);let g='';
   for(let i=0;i<=2;i++){const v=min+(max-min)*i/2;g+='<path d="M34 '+y(v)+'H'+W+'" stroke="var(--line)"/><text x="28" y="'+(y(v)+4)+'" text-anchor="end" font-size="13" fill="var(--mute)">'+Math.round(v)+'</text>'}

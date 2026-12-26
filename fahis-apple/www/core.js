@@ -18,7 +18,7 @@ function batDate(v){
   else{let s='',x=BigInt(Math.round(v));while(x>0n){s+=String.fromCharCode(Number(x&255n));x>>=8n}if(!/^\d{6}$/.test(s))return null;y=1992+ +s.slice(0,2);m=+s.slice(2,4);d=+s.slice(4)}
   if(m<1||m>12||d<1||d>31||y<2008||y>new Date().getFullYear()+1)return null;return Date.UTC(y,m-1,d)/1000}
 function edidDate(hex){const b=(hex||'').replace('hex:','');if(b.length<36)return null;const w=parseInt(b.substr(32,2),16),y=1990+parseInt(b.substr(34,2),16);return y<2008||y>2040||w>53?null:Date.UTC(y,0,1+w*7)/1000}
-const AR=[[/MacBook Pro/g,'ماك بوك برو'],[/MacBook Air/g,'ماك بوك آير'],[/MacBook Neo/g,'ماك بوك نيو'],[/MacBook/g,'ماك بوك'],[/Mac mini/gi,'ماك ميني'],[/Mac Studio/g,'ماك ستوديو'],[/iMac/g,'آي ماك'],[/Mac Pro/g,'ماك برو'],[/Apple Virtual Machine \d*/g,'ماك افتراضي'],[/\((\d+)-inch, /g,'($1 بوصة، '],[/-inch/g,' بوصة'],[/Early |Mid |Late /g,''],[/Apple M(\d+)/g,'أبل إم $1'],[/ Ultra/g,' ألترا'],[/ Pro\b/g,' برو'],[/ Max/g,' ماكس'],[/, M(\d+)/g,'، إم $1'],[/\(Virtual\)/g,'(افتراضي)'],[/Two Thunderbolt \d ports|Four Thunderbolt \d ports|Thunderbolt \d/g,'']];
+const AR=[[/MacBook Pro/g,'ماك بوك برو'],[/MacBook Air/g,'ماك بوك آير'],[/MacBook Neo/g,'ماك بوك نيو'],[/MacBook/g,'ماك بوك'],[/Mac mini/gi,'ماك ميني'],[/Mac Studio/g,'ماك ستوديو'],[/iMac/g,'آي ماك'],[/iPhone XS/g,'آيفون إكس إس'],[/iPhone XR/g,'آيفون إكس آر'],[/iPhone X/g,'آيفون إكس'],[/iPhone 6s/g,'آيفون 6 إس'],[/\(M(\d+)\)/g,'(إم $1)'],[/iPhone/g,'آيفون'],[/iPad/g,'آيباد'],[/ Air/g,' آير'],[/ mini/g,' ميني'],[/ Plus/g,' بلس'],[/ Duo/g,' ديو'],[/ SE/g,' إس إي'],[/(\d)e\b/g,'$1 إي'],[/\(A16\)/g,'(إيه 16)'],[/\(A17 Pro\)/g,'(إيه 17)'],[/(\d+)(st|nd|rd|th)[- ][Gg]en(eration)?/g,'الجيل $1'],[/Mac Pro/g,'ماك برو'],[/Apple Virtual Machine \d*/g,'ماك افتراضي'],[/\((\d+)-inch, /g,'($1 بوصة، '],[/-inch/g,' بوصة'],[/Early |Mid |Late /g,''],[/Apple M(\d+)/g,'أبل إم $1'],[/ Ultra/g,' ألترا'],[/ Pro\b/g,' برو'],[/ Max/g,' ماكس'],[/, M(\d+)/g,'، إم $1'],[/\(Virtual\)/g,'(افتراضي)'],[/Two Thunderbolt \d ports|Four Thunderbolt \d ports|Thunderbolt \d/g,'']];
 const ar=s=>AR.reduce((a,[x,y])=>a.replace(x,y),String(s||'')).replace(/[،,]\s*\)/g,')').trim();
 const cpuName=s=>/Intel/.test(s)?'إنتل '+((/i[3579]/.exec(s)||[''])[0].replace('i','آي ')):ar(s);
 
@@ -76,12 +76,13 @@ const TESTS=[
  {k:'heat',t:'الضغط والحرارة',sec:'heat',mac:1,d:'تشغيل المعالج والرسوميات بأقصى جهد'},
  {k:'official',t:'سجل القطع من أبل',sec:'parts',d:'صفحة في الإعدادات تذكر القطع المبدلة'},
  {k:'body',t:'الهيكل والمفصل',sec:'body',d:'أشياء ما يكشفها إلا النظر واللمس'}];
-const testsFor=R=>TESTS.filter(t=>(R.kind!=='manual'||true)&&!(t.lap&&R.mac&&R.mac.laptop===false));
+const testsFor=R=>R.dev&&R.dev!=='mac'?root.CoreP.tests(R):TESTS.filter(t=>(R.kind!=='manual'||true)&&!(t.lap&&R.mac&&R.mac.laptop===false));
 
 /* ---------- الحكم ---------- */
 const SECS=[['battery','البطارية'],['parts','القطع المبدلة'],['locks','الملكية والأقفال'],['screen','الشاشة'],['sound','السماعات والمايك'],['camera','الكاميرا'],['input','المفاتيح واللمس والبصمة'],['disk','القرص'],['memory','الذاكرة'],['heat','الحرارة والأداء'],['ports','المنافذ'],['wireless','الواي فاي والبلوتوث'],['history','سجل الأعطال'],['body','الهيكل']];
 const RANK={block:4,bad:3,warn:2,ok:1,unk:0};
 function judge(R,past){
+  if(R.dev&&R.dev!=='mac')return root.CoreP.judge(R,past);
   const M=R.mac||{},buy=R.purpose==='buy',T=R.tests||{},S={},man=R.kind==='manual';
   SECS.forEach(([k,t])=>S[k]={k,t,level:null,facts:[],finds:[],gaps:[],seen:false});
   const F=(k,s,t,d)=>{S[k].seen=true;S[k].finds.push({s,t,d:d||''})},fact=(k,a,v)=>{if(v!=null&&v!==''&&!(typeof v==='number'&&isNaN(v)))S[k].facts.push([a,String(v)])},gap=(k,t)=>S[k].gaps.push(t);
@@ -186,9 +187,11 @@ function judge(R,past){
   /* الهيكل */
   const bd=T.body;if(bd&&bd.r!=='skip'){S.body.seen=true;const f=bd.m&&bd.m.flaws||[];fact('body','الفحص بالنظر',f.length?f.length+' ملاحظات':'سليم');f.forEach(x=>F('body',x.s,x.t,x.d))}else gap('body','افحص الهيكل بعينك');
 
-  const secs=SECS.map(([k])=>S[k]).filter(x=>!x.none);
+  return wrap(R,S,SECS,P)}
+function wrap(R,S,LIST,P){const b=R.bat,buy=R.purpose==='buy',T=R.tests||{};
+  const secs=LIST.map(([k])=>S[k]).filter(x=>!x.none);
   secs.forEach(x=>{const top=x.finds.reduce((a,f)=>RANK[f.s]>RANK[a]?f.s:a,'unk');x.state=top!=='unk'?top:x.seen?'ok':'unk';const f=x.finds.slice().sort((a,z)=>(RANK[z.s]||0)-(RANK[a.s]||0))[0];
-    x.line=f?f.t:x.k==='battery'&&x.level!=null?'السعة '+x.level+'% بعد '+n0(b.cycles||0)+' دورة':x.k==='disk'&&x.level!=null?'باقي من عمره '+x.level+'%':x.k==='parts'&&x.seen?'ما ظهرت علامة تبديل':x.state==='ok'?x.gaps.length?'سليم فيما انفحص':'سليم':x.gaps[0]||'لم يُفحص'});
+    x.line=f?f.t:x.k==='battery'&&x.level!=null?'السعة '+x.level+'%'+(b.cycles?' بعد '+n0(b.cycles)+' دورة':''):x.k==='disk'&&x.level!=null?'باقي من عمره '+x.level+'%':x.k==='parts'&&x.seen?'ما ظهرت علامة تبديل':x.state==='ok'?x.gaps.length?'سليم فيما انفحص':'سليم':x.gaps[0]||'لم يُفحص'});
   const finds=[].concat(...secs.map(x=>x.finds.map(f=>Object.assign({sec:x.k,secT:x.t},f)))).sort((a,z)=>(RANK[z.s]||0)-(RANK[a.s]||0));
   const c=k=>finds.filter(f=>f.s===k).length,done=secs.filter(x=>x.state!=='unk').length;
   let score=Math.max(5,100-c('block')*30-c('bad')*18-c('warn')*6);if(b&&b.cap!=null&&b.cap<95)score-=Math.round((95-b.cap)/4);if(c('block'))score=Math.min(score,35);score=Math.max(5,score);
@@ -200,13 +203,13 @@ function judge(R,past){
 function heatSum(sm,why,secs){
   const w=sm.filter(x=>x.s>2),avg=(a,k)=>a.reduce((p,x)=>p+x[k],0)/(a.length||1);if(w.length<6)return {keep:null,why,secs};
   const q=Math.max(2,Math.round(w.length*.2)),a=w.slice(0,q),z=w.slice(-q),k1=avg(z,'cpu')/avg(a,'cpu'),gpu=w[0].gpu>0,k2=gpu?avg(z,'gpu')/avg(a,'gpu'):1,mx=k=>{const v=sm.map(x=>x[k]).filter(x=>x!=null);return v.length?r1(Math.max(...v)):null};
-  return {keep:Math.min(100,Math.round(Math.min(k1,k2)*100)),cpuKeep:Math.round(k1*100),gpuKeep:gpu?Math.round(k2*100):null,maxCpu:mx('tc'),maxBat:mx('tb'),maxFan:mx('fan'),maxW:mx('w'),why,secs:Math.round(secs)}}
+  return {keep:Math.min(100,Math.round(Math.min(k1,k2)*100)),cpuKeep:Math.round(k1*100),gpuKeep:gpu?Math.round(k2*100):null,maxCpu:mx('tc'),maxBat:mx('tb'),maxFan:mx('fan'),maxW:mx('w'),maxT:mx('th'),why,secs:Math.round(secs)}}
 /* ما الذي تغيّر عن الفحص السابق */
 function compare(R,p){const o=[];if(!p)return o;const a=R.bat,b=p.bat;
   if(a&&b){if(a.serial&&b.serial&&a.serial!==b.serial)o.push(['warn','البطارية تبدّلت']);else{if(a.cap!=null&&b.cap!=null&&a.cap!==b.cap)o.push([a.cap<b.cap-2?'warn':'info','سعة البطارية من '+b.cap+'% إلى '+a.cap+'%']);if(a.cycles>b.cycles)o.push(['info','زادت '+n0(a.cycles-b.cycles)+' دورة شحن'])}}
   const s=R.ssd,q=p.ssd;if(s&&q){if(s.serial&&q.serial&&s.serial!==q.serial)o.push(['warn','القرص تبدّل']);else if(s.log&&q.log&&s.log.used!==q.log.used)o.push(['info','استهلاك القرص من '+q.log.used+'% إلى '+s.log.used+'%'])}
   if(R.hist&&p.hist){const n=R.hist.panics.filter(t=>t>p.at).length;if(n)o.push(['warn','انهيارات جديدة للنظام: '+n])}
   if(R.mac.os&&p.mac.os&&R.mac.os!==p.mac.os)o.push(['info','النظام من '+p.mac.os+' إلى '+R.mac.os]);return o}
-const Core={build,judge,compare,heatSum,groupTemps,batDate,serialDate,edidDate,modelYear,ar,day,span,n0,r1,TESTS,SECS,testsFor};
-if(typeof module!=='undefined')module.exports=Core;else root.Core=Core;
-})(this);
+const Core={build,judge,compare,heatSum,groupTemps,batDate,serialDate,edidDate,modelYear,ar,day,span,n0,r1,TESTS,SECS,testsFor,wrap};
+root.Core=Core;if(typeof module!=='undefined'){module.exports=Core;root.CoreP=require('./core-ios.js')(Core)}
+})(typeof globalThis!=='undefined'?globalThis:this);

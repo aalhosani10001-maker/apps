@@ -1,8 +1,9 @@
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 /// غلاف الآيفون: يعرض الواجهة نفسها ويوصل أوامرها للماك
-final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var web: WKWebView!
     private let www = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
 
@@ -14,6 +15,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         web.navigationDelegate = self; web.isOpaque = false; web.backgroundColor = view.backgroundColor
         web.scrollView.contentInsetAdjustmentBehavior = .never; web.allowsLinkPreview = false; view.addSubview(web)
         MacLink.shared.onEvent = { [weak self] e, d in self?.send(e, d) }
+        SelfCore.shared.host = self
+        Inbox.shared.open = { [weak self] u in self?.read(u) }
         start()
     }
     private func start() {
@@ -33,6 +36,10 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         guard m.frameInfo.isMainFrame, let b = m.body as? [String: Any], let ev = b["ev"] as? String else { return }
         switch ev {
         case "mac": MacLink.shared.send(b)
+        case "self": SelfCore.shared.handle(b) { [weak self] d in self?.send("mac", d) }
+        case "pickFile": // نسخة من الملف: الفتح في المكان لا يرجع للتطبيق على جهازه
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .text, .item], asCopy: true); p.delegate = self; present(p, animated: true)
+        case "paste": send("text", ["text": UIPasteboard.general.string ?? ""])
         case "browse": MacLink.shared.browse()
         case "stopBrowse": MacLink.shared.stopBrowse()
         case "connect": MacLink.shared.connect(b["mac"] as? String ?? "", host: b["host"] as? String ?? "", port: b["port"] as? Int ?? 0, code: b["code"] as? String ?? "")
@@ -49,9 +56,20 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
             do { try Data((b["text"] as? String ?? "").utf8).write(to: f, options: .atomic); share(f) } catch { send("saved", ["ok": false]) }
         case "sendMacApp":
             guard let z = Bundle.main.url(forResource: "FahisMac", withExtension: "zip", subdirectory: "MacPkg") else { return }
-            let f = FileManager.default.temporaryDirectory.appendingPathComponent("فاحص الماك.zip"); try? FileManager.default.removeItem(at: f)
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent("فاحص.zip"); try? FileManager.default.removeItem(at: f)
             do { try FileManager.default.copyItem(at: z, to: f); share(f) } catch { send("saved", ["ok": false]) }
         default: break
+        }
+    }
+    func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { if let f = u.first { read(f) } }
+    /// ملف التحليلات قد يصل لعشرات الميجات: نرسل فقط الأسطر التي فيها البطارية
+    private func read(_ u: URL) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            guard let d = try? Data(contentsOf: u) else { return self.send("text", ["err": true]) }
+            let t = String(decoding: d, as: UTF8.self), keys = ["CycleCount", "MaximumCapacityPercent", "NominalChargeCapacity", "RawMaxCapacity"]
+            let lines = t.split(separator: "\n"), hits = lines.filter { l in keys.contains { l.contains($0) } }
+            self.send("text", ["text": (lines.prefix(1).map { String($0.prefix(600)) } + hits.suffix(40).map { String($0.prefix(60000)) }).joined(separator: "\n"), "file": true])
         }
     }
     private func safe(_ s: String) -> String { String(s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").prefix(90)) }
@@ -72,3 +90,7 @@ private final class Weak: NSObject, WKScriptMessageHandler {
     weak var t: WebController?; init(_ t: WebController) { self.t = t }
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { t?.userContentController(u, didReceive: m) }
 }
+
+/// ملف وصل من ورقة المشاركة في الإعدادات
+final class Inbox { static let shared = Inbox(); private var wait: URL?; var open: ((URL) -> Void)? { didSet { if let u = wait { wait = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.open?(u) } } } }
+    func add(_ u: URL) { if let f = open { f(u) } else { wait = u } } }

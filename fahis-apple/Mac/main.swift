@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         c.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: c); web.navigationDelegate = self; web.allowsMagnification = false; web.setValue(false, forKey: "drawsBackground")
         win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        win.title = "فاحص الماك"; win.minSize = NSSize(width: 720, height: 560); win.contentView = web; win.isReleasedWhenClosed = false; win.center(); win.setFrameAutosaveName("main")
+        win.title = "فاحص"; win.minSize = NSSize(width: 720, height: 560); win.contentView = web; win.isReleasedWhenClosed = false; win.center(); win.setFrameAutosaveName("main")
         win.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let www = Bundle.main.resourceURL!.appendingPathComponent("www", isDirectory: true)
         web.loadFileURL(www.appendingPathComponent("index.html"), allowingReadAccessTo: www)
@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     private func menu() {
         let m = NSMenu(), a = NSMenuItem(), e = NSMenuItem(); m.addItem(a); m.addItem(e)
-        let am = NSMenu(); am.addItem(withTitle: "إخفاء", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"); am.addItem(withTitle: "إنهاء فاحص الماك", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); a.submenu = am
+        let am = NSMenu(); am.addItem(withTitle: "إخفاء", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"); am.addItem(withTitle: "إنهاء فاحص", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); a.submenu = am
         let em = NSMenu(title: "تحرير"); em.addItem(withTitle: "قص", action: #selector(NSText.cut(_:)), keyEquivalent: "x"); em.addItem(withTitle: "نسخ", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         em.addItem(withTitle: "لصق", action: #selector(NSText.paste(_:)), keyEquivalent: "v"); em.addItem(withTitle: "تحديد الكل", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"); e.submenu = em
         NSApp.mainMenu = m

@@ -19,12 +19,12 @@ final class Stress {
         }
         let hasGPU = burnGPU(group), t0 = Date()
         DispatchQueue.global(qos: .userInteractive).async {
-            var last = Date(), why = "time"; _ = Live.shared.read()
+            var last = Date(), why = "time"; _ = Readings.now()
             while self.on {
                 Thread.sleep(forTimeInterval: 1)
                 let now = Date(), dt = now.timeIntervalSince(last); last = now
                 self.lock.lock(); let c = self.cpu / dt, g = self.gpu / dt; self.cpu = 0; self.gpu = 0; self.lock.unlock()
-                let l = Live.shared.read(), el = now.timeIntervalSince(t0)
+                let l = Readings.now(), el = now.timeIntervalSince(t0)
                 reply(["s": el, "total": secs, "cpu": c, "gpu": hasGPU ? g : -1, "live": l])
                 let bat = ((l["bat"] as? [String: Any])?["temp"] as? Double) ?? 0
                 if bat > 50 { why = "battery"; self.stop() } // حماية البطارية
@@ -38,12 +38,14 @@ final class Stress {
         let src = "#include <metal_stdlib>\nusing namespace metal;\nkernel void burn(device float *b [[buffer(0)]], uint i [[thread_position_in_grid]]){float x=b[i]+0.5;for(int k=0;k<600;k++){x=sin(x)*1.7+cos(x*1.3);}b[i]=x;}"
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue(), let f = (try? d.makeLibrary(source: src, options: nil))?.makeFunction(name: "burn"),
               let p = try? d.makeComputePipelineState(function: f), let b = d.makeBuffer(length: 4 << 20, options: .storageModePrivate) else { return false }
+        let uneven = Readings.phone ? d.supportsFamily(.apple4) : true
         group.enter()
         let t = Thread {
             while self.on { autoreleasepool {
                 guard let c = q.makeCommandBuffer(), let e = c.makeComputeCommandEncoder() else { Thread.sleep(forTimeInterval: 0.1); return }
                 e.setComputePipelineState(p); e.setBuffer(b, offset: 0, index: 0)
-                e.dispatchThreads(MTLSize(width: 1 << 20, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: min(p.maxTotalThreadsPerThreadgroup, 256), height: 1, depth: 1))
+                if !uneven { e.dispatchThreadgroups(MTLSize(width: (1 << 20) / 256, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1)) }
+                else { e.dispatchThreads(MTLSize(width: 1 << 20, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: min(p.maxTotalThreadsPerThreadgroup, 256), height: 1, depth: 1)) }
                 e.endEncoding(); c.commit(); c.waitUntilCompleted()
                 self.lock.lock(); self.gpu += 1; self.lock.unlock()
             } }
@@ -56,8 +58,8 @@ final class Stress {
         DispatchQueue.global(qos: .userInitiated).async {
             let u = FileManager.default.temporaryDirectory.appendingPathComponent("fahis-speed.bin")
             let free = (try? u.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
-            guard free > 6_000_000_000 else { return reply(["done": true, "err": "space"]) }
-            let chunk = 8 << 20, count = 256 // 2 جيجا
+            guard free > (Readings.phone ? 2_000_000_000 : 6_000_000_000) else { return reply(["done": true, "err": "space"]) }
+            let chunk = 8 << 20, count = Readings.phone ? 64 : 256 // نصف جيجا للآيفون، و2 جيجا للماك
             var raw: UnsafeMutableRawPointer?; guard posix_memalign(&raw, 16384, chunk) == 0, let p = raw else { return reply(["done": true, "err": "mem"]) }
             defer { free_(p); unlink(u.path) }
             arc4random_buf(p, chunk)
@@ -81,7 +83,7 @@ final class Stress {
             var s = vm_statistics64(), n = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
             _ = withUnsafeMutablePointer(to: &s) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &n) } }
             let avail = Double(s.free_count + s.inactive_count + s.speculative_count) * Double(vm_kernel_page_size)
-            let block = 128 << 20, blocks = max(4, min(256, Int(avail * 0.6) / block))
+            let block = (Readings.phone ? 32 : 128) << 20, blocks = max(4, min(Readings.phone ? 16 : 256, Int(avail * 0.6) / block)) // الآيفون يغلق التطبيق إن أخذ أكثر
             var ptrs: [UnsafeMutableRawPointer] = [], bad: UInt64 = 0, tested = 0
             for i in 0..<blocks {
                 if !self.on { break }

@@ -87,3 +87,5 @@ final class Live {
         }
     }
 }
+
+enum Readings { static let phone = false; static func now() -> [String: Any] { Live.shared.read() } }

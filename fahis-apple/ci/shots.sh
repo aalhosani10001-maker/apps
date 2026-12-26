@@ -19,10 +19,13 @@ c=[x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswi
 print(c[-1] if c else '')")
 BID=com.abdelaziz.fahis; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/FahisPhone.app; sleep 20
+for x in microphone camera location; do xcrun simctl privacy "$UDID" grant $x $BID; done
+# ملف تحليلات كما يصل من ورقة المشاركة
+printf '{"timestamp":"2026-12-25 10:00:00"}\n{"message":{"last_value_CycleCount":321,"last_value_MaximumCapacityPercent":87}}\n' > /tmp/an.ips
 while IFS='|' read -r n w js; do
   [ -n "$n" ] || continue
   xcrun simctl launch "$UDID" $BID -js "$js" > /dev/null; sleep "$w"; xcrun simctl io "$UDID" screenshot "$SHOTS/p-$n.png" 2>/dev/null
-  D="$(xcrun simctl get_app_container "$UDID" $BID data)"; echo "$n $(cat "$D/Documents/js.txt" 2>/dev/null)" >> "$SHOTS/phone.txt"
+  D="$(xcrun simctl get_app_container "$UDID" $BID data)"; cp "$D/Documents/fahis.json" "$SHOTS/phone-$n.json" 2>/dev/null; echo "$n $(cat "$D/Documents/js.txt" 2>/dev/null)" >> "$SHOTS/phone.txt"
   cp "$D/Documents/fahis.json" "$SHOTS/phone.json" 2>/dev/null; find "$D/tmp" -name '*.pdf' -exec cp {} "$SHOTS/phone-report.pdf" \;
   xcrun simctl terminate "$UDID" $BID 2>/dev/null
 done < ci/phone.txt
