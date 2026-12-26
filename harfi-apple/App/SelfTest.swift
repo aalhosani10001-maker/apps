@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// اختبار ذاتي لمنطق الكتابة على مربع نص حقيقي؛ يكتب النتيجة في ملف يقرأه خادم البناء
+struct SelfTestView: View {
+    @State private var log = "…"
+    var body: some View {
+        ScrollView { Text(log).font(.footnote.monospaced()).padding() }.onAppear { log = SelfTest.run() }
+    }
+}
+
+enum SelfTest {
+    static func run() -> String {
+        var out: [String] = [], bad = 0
+        let v = UITextView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        let core = KeyboardCore(frame: CGRect(x: 0, y: 0, width: 393, height: 300))
+        let t = TextTarget()
+        t.view = v; t.core = core; v.delegate = t
+        func reset(_ l: String, _ f: (inout Config) -> Void = { _ in }) {
+            var c = Config(); c.learn = false; f(&c)
+            core.apply(c); core.layoutIfNeeded(); core.target = t
+            v.text = ""; core.use(lang: l); core.sync()
+        }
+        func press(_ s: String) {
+            for ch in s {
+                let c = String(ch)
+                if c == " " { core.keysTap(Key(kind: .space, value: " "), at: .zero); continue }
+                if c == "⌫" { core.keysDelete(word: false); core.keysDeleteEnded(); continue }
+                if let k = core.keys.keys.first(where: { $0.kind == .char && ($0.value == c || $0.base == c) }) { core.keysTap(k, at: CGPoint(x: k.frame.midX, y: k.frame.midY)) }
+                else { core.keysTap(Key(kind: .symbol, value: c), at: .zero) }
+            }
+        }
+        func check(_ name: String, _ want: String) {
+            let got = v.text ?? ""
+            if got != want { bad += 1 }
+            out.append((got == want ? "✓ " : "✗ ") + name + " | " + got + (got == want ? "" : " | المطلوب: " + want))
+        }
+        reset("ar"); press("لاكن انا بخير "); check("تصحيح عربي", "لكن أنا بخير ")
+        reset("ar"); press("لاكن ⌫"); check("تراجع", "لاكن")
+        press(" "); check("لا يعيد التصحيح", "لاكن ")
+        reset("ar"); press("سل "); check("اختصار", "السلام عليكم ورحمة الله وبركاته ")
+        press("⌫"); check("تراجع الاختصار", "سل")
+        reset("ar"); press("انشاءالله "); check("كلمة ملتصقة", "إن شاء الله ")
+        reset("ar"); press("ايضا "); check("تنوين لا يُفرض", (v.text ?? "").hasPrefix("ايضا") || (v.text ?? "").hasPrefix("أيضا") ? v.text : "ايضا ")
+        reset("en"); press("teh cat dont "); check("تصحيح إنجليزي", "The cat don't ")
+        reset("en"); press("i am in london. hello  "); check("حروف كبيرة ونقطة", "I am in London. Hello. ")
+        reset("ar") { $0.autocorrect = false }; press("لاكن "); check("إيقاف التصحيح", "لاكن ")
+        reset("ar"); press("123 "); check("أرقام", "123 ")
+        for l in Layouts.all {
+            reset(l.id) { $0.langs = [l.id]; $0.autocorrect = false }
+            press(l.rows.map { String($0) }.joined())
+            let want = l.rows.joined()
+            let got = (v.text ?? "")
+            let ok = got.lowercased(with: l.locale).unicodeScalars.count == want.unicodeScalars.count && Engine.shared.ready
+            if !ok { bad += 1 }
+            out.append((ok ? "✓ " : "✗ ") + l.id + " " + got + " | " + Engine.shared.next(after: "").prefix(3).joined(separator: "،"))
+        }
+        // السحب عبر مفاتيح الكلمة
+        for (l, w) in [("ar", "السلام"), ("ar", "مرحبا"), ("en", "hello"), ("en", "keyboard")] {
+            reset(l) { $0.autoCap = false }
+            var path: [(Float, Float)] = []
+            let cs = w.compactMap { core.keys.centers[String($0)] }
+            for (a, b) in zip(cs, cs.dropFirst()) { for i in 0..<12 { let f = Float(i) / 12; path.append((a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)) } }
+            path.append(cs.last!)
+            core.keysGlide(path); check("سحب", w)
+        }
+        press(" "); check("مسافة بعد السحب", "keyboard ")
+        // تشكيل: الحذف والاستبدال
+        reset("ar"); v.text = "أيضاً"; v.selectedRange = NSRange(location: 5, length: 0); core.sync()
+        core.replaceTail("أيضاً", with: "نعم"); check("استبدال نص مشكّل", "نعم")
+        reset("ar"); v.text = "abc أيضاً"; core.sync(); core.replaceTail("أيضاً", with: "نعم"); check("استبدال بعد نص", "abc نعم")
+        // التحسين
+        for (l, a, b) in [("ar", "لاكن انا ذاهب الى المدرسه ,وبعدها ارجع", "لكن أنا ذاهب إلى المدرسة، وبعدها أرجع"), ("ar", "كيف حالك", "كيف حالك؟"), ("en", "i dont knwo ,maybe tommorow", "I don't know, maybe tomorrow"), ("ar", "الموقع www.schs.ae الساعة 5:30", "الموقع www.schs.ae الساعة 5:30")] {
+            reset(l)
+            let r = TextOps.improve(a, engine: .shared)
+            if r != b { bad += 1 }
+            out.append((r == b ? "✓ " : "✗ ") + "تحسين | " + r)
+        }
+        out.append(TextOps.kashida("السلام عليكم") + " " + (Emoji.shared.search("قلب").prefix(5).joined()) + " " + (Emoji.shared.search("heart").prefix(5).joined()) + " " + Emoji.shared.search("سيارة").prefix(4).joined())
+        // زمن الضغطة
+        reset("ar"); let t0 = Date(); press("السلام عليكم ورحمه الله كيف حالك اليوم "); out.append("زمن الحرف \(Int(Date().timeIntervalSince(t0) * 1000 / 38)) مللي")
+        out.insert(bad == 0 ? "نجح الكل" : "أخطاء: \(bad)", at: 0)
+        let s = out.joined(separator: "\n")
+        try? s.write(to: URL.documentsDirectory.appending(path: "selftest.txt"), atomically: true, encoding: .utf8)
+        return s
+    }
+}
