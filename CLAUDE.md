@@ -46,3 +46,4 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 ## Workflow
 - Code map: `pip install --break-system-packages graphifyy && graphify update .` inside a project folder.
 - Commit + push after every delivered version so the next chat can continue.
+- fahis-apple = Mac hardware checker (AppKit + web UI) + iPhone companion over TLS-PSK; see its STATUS.md. Lesson: on the CI Mac the Local Network prompt blocks Bonjour registration (nobody clicks Allow) — test links via 127.0.0.1; mDNS service names max 63 bytes (Arabic = 2 bytes/char).
