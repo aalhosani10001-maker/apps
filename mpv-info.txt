@@ -1,0 +1,68 @@
+#TAG 1.1.1
+Libass -> libass.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libavcodec -> libavcodec.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libavdevice -> libavdevice.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libavfilter -> libavfilter.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libavformat -> libavformat.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libavutil -> libavutil.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libbluray -> libbluray.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libcrypto -> libcrypto.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libdav1d -> libdav1d.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libdovi -> libdovi.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libfreetype -> libfreetype.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libfribidi -> libfribidi.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libharfbuzz -> libharfbuzz.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libluajit -> libluajit.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libmpv -> libmpv.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libplacebo -> libplacebo.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libshaderc_combined -> libshaderc_combined.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libsmbclient -> libsmbclient.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libssl -> libssl.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libswresample -> libswresample.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libswscale -> libswscale.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libuavs3d -> libuavs3d.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libuchardet -> libuchardet.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+Libunibreak -> libunibreak.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+MoltenVK -> libMoltenVK.a [current ar archive random library]
+gmp -> libgmp.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+gnutls -> libgnutls.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+hogweed -> libhogweed.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+lcms2 -> liblcms2.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+nettle -> libnettle.a [Mach-O universal binary with 1 architecture: [arm64:current ]
+غير موجود: ff_hls_muxer
+موجود: ff_mp4_muxer
+موجود: ff_mpegts_muxer
+غير موجود: ff_webvtt_muxer
+موجود: ff_aac_encoder
+غير موجود: ff_ac3_encoder
+غير موجود: ff_eac3_encoder
+ass
+dav1d
+freetype2
+fribidi
+glslang
+harfbuzz
+libavcodec
+libavdevice
+libavfilter
+libavformat
+libavutil
+libbluray
+libdovi
+libgmp
+libgnutls
+liblcms2
+libnettle
+libplacebo
+libswresample
+libswscale
+libuavs3d
+libunibreak
+luajit-2.1
+mpv
+nettle
+openssl
+samba-4.0
+shaderc
+spirv-tools
+uchardet

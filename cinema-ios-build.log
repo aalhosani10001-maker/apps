@@ -1,0 +1,23 @@
+[1;31m> [1;3;39mMaking all for application Cinema…[m
+[0;35m==> [1;39mCopying resource directories into the application wrapper…[m
+[0;32m==> [1;39mCompiling main.m (arm64)…[m
+[0;32m==> [1;39mCompiling Store.m (arm64)…[m
+[0;32m==> [1;39mCompiling Meta.m (arm64)…[m
+[0;32m==> [1;39mCompiling LibraryVC.m (arm64)…[m
+[0;32m==> [1;39mCompiling DetailVC.m (arm64)…[m
+[0;32m==> [1;39mCompiling Diag.m (arm64)…[m
+[0;32m==> [1;39mCompiling AirPlay.m (arm64)…[m
+[0;32m==> [1;39mCompiling SettingsVC.m (arm64)…[m
+[0;32m==> [1;39mCompiling Shelves.m (arm64)…[m
+[0;32m==> [1;39mCompiling Subs.m (arm64)…[m
+[0;32m==> [1;39mCompiling PlayerVC.m (arm64)…[m
+[0;32m==> [1;39mCompiling Filter.m (arm64)…[m
+[0;32m==> [1;39mCompiling msgsend_stubs.s (arm64)…[m
+[0;32m==> [1;39mCompiling PlayerMore.m (arm64)…[m
+[0;32m==> [1;39mCompiling UI.m (arm64)…[m
+[0;33m==> [1;39mLinking application Cinema (arm64)…[m
+ld: warning: direct access in function '__ZN12shaderc_util8Compiler18AddMacroDefinitionEPKcmS2_m' from file '/opt/mpv/ios/lib/libshaderc_combined.a(compiler.cc.o)' to global weak symbol '__ZNSt3__119piecewise_constructE' from file '/opt/mpv/ios/lib/libshaderc_combined.a(ShaderLang.cpp.o)' means the weak symbol cannot be overridden at runtime. This was likely caused by different translation units being compiled with different visibility settings.
+ld: warning: direct access in function '__ZN12shaderc_util8Compiler18AddMacroDefinitionEPKcmS2_m' from file '/opt/mpv/ios/lib/libshaderc_combined.a(compiler.cc.o)' to global weak symbol '__ZNSt3__119piecewise_constructE' from file '/opt/mpv/ios/lib/libshaderc_combined.a(ShaderLang.cpp.o)' means the weak symbol cannot be overridden at runtime. This was likely caused by different translation units being compiled with different visibility settings.
+[0;34m==> [1;39mGenerating debug symbols for Cinema…[m
+[0;34m==> [1;39mStripping Cinema (arm64)…[m
+[0;34m==> [1;39mSigning Cinema…[m
