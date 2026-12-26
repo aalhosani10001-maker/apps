@@ -20,7 +20,8 @@ function batDate(v){
 function edidDate(hex){const b=(hex||'').replace('hex:','');if(b.length<36)return null;const w=parseInt(b.substr(32,2),16),y=1990+parseInt(b.substr(34,2),16);return y<2008||y>2040||w>53?null:Date.UTC(y,0,1+w*7)/1000}
 const AR=[[/MacBook Pro/g,'ماك بوك برو'],[/MacBook Air/g,'ماك بوك آير'],[/MacBook Neo/g,'ماك بوك نيو'],[/MacBook/g,'ماك بوك'],[/Mac mini/gi,'ماك ميني'],[/Mac Studio/g,'ماك ستوديو'],[/iMac/g,'آي ماك'],[/iPhone XS/g,'آيفون إكس إس'],[/iPhone XR/g,'آيفون إكس آر'],[/iPhone X/g,'آيفون إكس'],[/iPhone 6s/g,'آيفون 6 إس'],[/\(M(\d+)\)/g,'(إم $1)'],[/iPhone/g,'آيفون'],[/iPad/g,'آيباد'],[/ Air/g,' آير'],[/ mini/g,' ميني'],[/ Plus/g,' بلس'],[/ Duo/g,' ديو'],[/ SE/g,' إس إي'],[/(\d)e\b/g,'$1 إي'],[/\(A16\)/g,'(إيه 16)'],[/\(A17 Pro\)/g,'(إيه 17)'],[/(\d+)(st|nd|rd|th)[- ][Gg]en(eration)?/g,'الجيل $1'],[/Mac Pro/g,'ماك برو'],[/Apple Virtual Machine \d*/g,'ماك افتراضي'],[/\((\d+)-inch, /g,'($1 بوصة، '],[/-inch/g,' بوصة'],[/Early |Mid |Late /g,''],[/Apple M(\d+)/g,'أبل إم $1'],[/ Ultra/g,' ألترا'],[/ Pro\b/g,' برو'],[/ Max/g,' ماكس'],[/, M(\d+)/g,'، إم $1'],[/\(Virtual\)/g,'(افتراضي)'],[/Two Thunderbolt \d ports|Four Thunderbolt \d ports|Thunderbolt \d/g,'']];
 const ar=s=>AR.reduce((a,[x,y])=>a.replace(x,y),String(s||'')).replace(/[،,]\s*\)/g,')').trim();
-const cpuName=s=>/Intel/.test(s)?'إنتل '+((/i[3579]/.exec(s)||[''])[0].replace('i','آي ')):ar(s);
+const known=s=>s&&!/^unknown$/i.test(s)?s:'';
+const cpuName=s=>/Intel|Xeon/.test(s)?'إنتل '+((/i[3579]/.exec(s)||[''])[0].replace('i','آي ')):ar(s);
 
 /* ---------- بناء التقرير ---------- */
 function groupTemps(t){const g={};arr(t).forEach(x=>{(g[x.g]=g[x.g]||[]).push(x.v)});const o={};for(const k in g){const a=g[k];o[k]={max:Math.max(...a),avg:r1(a.reduce((x,y)=>x+y,0)/a.length),n:a.length}}return o}
@@ -30,7 +31,7 @@ function build(raw,purpose){
   const gpu=((raw.disp||{}).SPDisplaysDataType)||[],inner=[].concat(...gpu.map(g=>arr(g.spdisplays_ndrvs))).find(d=>/internal|built/i.test((d.spdisplays_connection_type||'')+(d.spdisplays_display_type||'')));
   const laptop=/MacBook/.test(name+id+(H.machine_name||''));
   const R={v:1,kind:'auto',purpose:purpose||'mine',at:raw.at,tests:{},live:raw.live||{}};
-  R.mac={name:ar(name),id,laptop,year,chip:cpuName(H.chip_type||H.cpu_type||Y.cpu),arm:!!Y.arm,cores:String(H.number_processors||'').replace('proc ','').split(':')[0]||null,gpuCores:(gpu.find(g=>g.sppci_cores)||{}).sppci_cores||null,
+  R.mac={name:ar(name),id,laptop,year,chip:cpuName(known(H.chip_type)||known(H.cpu_type)||Y.cpu||''),arm:!!Y.arm,cores:String(H.number_processors||'').replace('proc ','').split(':')[0]||null,gpuCores:(gpu.find(g=>g.sppci_cores)||{}).sppci_cores||null,
     mem:num(Y.mem)?Math.round(Y.mem/1073741824):null,serial:H.serial_number||'',os:String(O.os_version||'').replace(/macOS /,'').replace(/\s*\(.*/,''),up:Y.up,setup:num(Y.setup)||null,made:serialDate(H.serial_number,year)};
   /* البطارية */
   const b=raw.battery,pw=arr((raw.power||{}).SPPowerDataType).find(x=>x.sppower_battery_health_info)||{},hi=pw.sppower_battery_health_info||{};

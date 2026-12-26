@@ -20,8 +20,11 @@ print(c[-1] if c else '')")
 BID=com.abdelaziz.fahis; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/FahisPhone.app; sleep 20
 for x in microphone camera location; do xcrun simctl privacy "$UDID" grant $x $BID; done
-# ملف تحليلات كما يصل من ورقة المشاركة
-printf '{"timestamp":"2026-12-25 10:00:00"}\n{"message":{"last_value_CycleCount":321,"last_value_MaximumCapacityPercent":87}}\n' > /tmp/an.ips
+
+
+# أول تشغيل بطيء على الخادم
+xcrun simctl launch "$UDID" $BID > /dev/null; sleep 60; xcrun simctl terminate "$UDID" $BID
+grep -q 'connect' ci/phone.txt || kill -9 $M
 while IFS='|' read -r n w js; do
   [ -n "$n" ] || continue
   xcrun simctl launch "$UDID" $BID -js "$js" > /dev/null; sleep "$w"; xcrun simctl io "$UDID" screenshot "$SHOTS/p-$n.png" 2>/dev/null
