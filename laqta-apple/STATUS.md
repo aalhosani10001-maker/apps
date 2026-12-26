@@ -98,3 +98,7 @@
 - Split: passthrough (no re-encode), cuts only at keyframes (keyframe list via AVAssetReader, nil output settings; sample cursors are macOS-only), size planned from cumulative video bytes + audio overhead, re-export one keyframe shorter if over. Presets 25/40/50/100/200/500 MB + custom; MB = 1,000,000 with 2% margin. Output: Photos (toggle) or Files → On My iPhone → لقطة → مقاطع مقسمة; Mac: folder «<name>-مقسم» beside original.
 - Verified on simulator: 20 s 5.4 MB test (ci/split-test.mp4, 1 s keyframes) at 1 MB → 7 parts, all < 980,000 bytes, contiguous. A video with one keyframe can't be split below its GOP size → clear message.
 - CI lesson: `xcodebuild test` reinstalls the app → new data container; shots.sh re-reads DATA after the UI test.
+
+## 1.9.0 (2026-12-26)
+- Home tool «تقسيم الفيديو حسب الوقت» = SplitView(byTime: true): presets 15s/30s/1m/2m/3m + typed time (45 or 1:30). VideoSplitter.splitByTime cuts at the last keyframe within the limit (no re-encode, part ≤ chosen time, may be ~1s shorter); no keyframe list → exact time cuts.
+- Verified on simulator: 20s test at 6s → 4 parts (0–5.07, 5.07–11.07, 11.07–17.07, 17.07–20). Files-picker UI test still passes.
