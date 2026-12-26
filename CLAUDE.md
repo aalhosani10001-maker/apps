@@ -48,3 +48,4 @@ Owner: Abdelaziz. Reply to him ONLY in Arabic, no Latin words (see memory). Each
 - Commit + push after every delivered version so the next chat can continue.
 - fahis-apple = Mac hardware checker (AppKit + web UI) + iPhone companion over TLS-PSK; see its STATUS.md. Lesson: on the CI Mac the Local Network prompt blocks Bonjour registration (nobody clicks Allow) — test links via 127.0.0.1; mDNS service names max 63 bytes (Arabic = 2 bytes/char).
 - CI: macOS runners may be refused for capacity (job 'cancelled' with no steps) — dispatch macos-15, macos-15-intel and macos-14 together and cancel the rest.
+- harfi-apple = Arabic/multilingual iPhone keyboard extension with its own C typing engine; see its STATUS.md. Real extension can be tested in the CI simulator by writing AppleKeyboards to .GlobalPreferences then rebooting it (ci/shots.sh).
