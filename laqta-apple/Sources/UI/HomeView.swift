@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showCompress = false
     @State private var showSplit = false
+    @State private var showSplitTime = false
     @State private var showFiles = false
     @State private var busy = false
     @State private var actionFor: Project?
@@ -31,6 +32,7 @@ struct HomeView: View {
                 dropZone
                 compressButton
                 toolButton("تقسيم الفيديو حسب الحجم", "قسّم فيديو كبير إلى أجزاء بالحجم اللي تختاره (مثلاً 200 ميجا) بنفس الجودة", "scissors.circle.fill") { showSplit = true }
+                toolButton("تقسيم الفيديو حسب الوقت", "قسّم الفيديو إلى أجزاء بالمدة اللي تختارها (15 ثانية، 30 ثانية، دقيقة…) بنفس الجودة", "timer.circle.fill") { showSplitTime = true }
                 if store.projects.isEmpty {
                     Text("لا توجد مشاريع بعد. ابدأ بمشروع جديد من الأعلى.")
                         .foregroundStyle(Theme.text2).frame(maxWidth: .infinity).padding(.top, 40)
@@ -86,7 +88,13 @@ struct HomeView: View {
         .task {
             let a = ProcessInfo.processInfo.arguments
             if a.contains("-demoCompress") { showCompress = true }
-            if a.contains("-demoSplit") { showSplit = true }
+            if a.contains("-demoSplitTime") { showSplitTime = true } else if a.contains("-demoSplit") { showSplit = true }
+        }
+        .sheet(isPresented: $showSplitTime) {
+            SplitView(byTime: true).presentationDetents([.large])
+            #if os(macOS)
+                .frame(minWidth: 520, minHeight: 640)
+            #endif
         }
         .sheet(isPresented: $showSplit) {
             SplitView().presentationDetents([.large])

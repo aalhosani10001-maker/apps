@@ -24,6 +24,8 @@ final class SplitQueue: ObservableObject {
     @Published var jobs: [Job] = []
     @Published var running = false
     @Published var mb: Double = 200
+    @Published var byTime = false
+    @Published var seconds: Double = 30
     @Published var toPhotos = !Platform.isMac
     private var flag = VideoSplitter.Flag()
 
@@ -46,7 +48,7 @@ final class SplitQueue: ObservableObject {
 
     /// عدد الأجزاء المتوقع
     func estimate(_ j: Job) -> Int? {
-        guard j.size > 0, mb > 0 else { return nil }
+        guard !byTime, j.size > 0, mb > 0 else { return nil }
         return max(1, Int(ceil(Double(j.size) / Double(VideoSplitter.bytes(forMB: mb)))))
     }
 
@@ -66,6 +68,7 @@ final class SplitQueue: ObservableObject {
         flag = VideoSplitter.Flag()
         let f = flag
         let limit = VideoSplitter.bytes(forMB: mb)
+        let timeMode = byTime, secs = seconds
         let photos = toPhotos
         Platform.keepAwake(true)
         Task {
@@ -99,9 +102,12 @@ final class SplitQueue: ObservableObject {
                         outDir = Self.appFolder(job.name)
                     }
                     let i = idx
-                    let parts = try await VideoSplitter.split(src, maxBytes: limit, outDir: outDir, baseName: job.name, flag: f) { p in
+                    let report: @Sendable (Double) -> Void = { p in
                         Task { @MainActor in if case .working = self.jobs[i].state { self.jobs[i].state = .working(p) } }
                     }
+                    let parts = timeMode
+                        ? try await VideoSplitter.splitByTime(src, seconds: secs, outDir: outDir, baseName: job.name, flag: f, progress: report)
+                        : try await VideoSplitter.split(src, maxBytes: limit, outDir: outDir, baseName: job.name, flag: f, progress: report)
                     if photos {
                         for p in parts {
                             guard await CompressQueue.saveToPhotos(p, like: job.assetID) else { throw err("تعذّر الحفظ في الصور، اسمح للتطبيق بالوصول") }
@@ -138,6 +144,8 @@ final class SplitQueue: ObservableObject {
 struct SplitView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var q = SplitQueue()
+    var byTime = false
+    private let timePresets: [(Double, String)] = [(15, "15 ث"), (30, "30 ث"), (60, "دقيقة"), (120, "دقيقتين"), (180, "3 دقايق")]
     @State private var picks: [PhotosPickerItem] = []
     @State private var showFiles = false
     @State private var custom = ""
@@ -145,8 +153,9 @@ struct SplitView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SheetHeader(title: "تقسيم الفيديو حسب الحجم") { q.cancel(); dismiss() }
-            Text("اختر الحجم الأقصى لكل جزء، ويقسم الفيديو إلى أجزاء متتالية بنفس الجودة تماماً بدون إعادة ترميز. مثال: فيديو 1 جيجا بحد 200 ميجا يطلع 5 أجزاء أو 6.")
+            SheetHeader(title: byTime ? "تقسيم الفيديو حسب الوقت" : "تقسيم الفيديو حسب الحجم") { q.cancel(); dismiss() }
+            Text(byTime ? "اختر مدة كل جزء، ويقسم الفيديو إلى أجزاء متتالية بنفس الجودة تماماً بدون إعادة ترميز. كل جزء ما يزيد عن المدة المختارة (قد ينقص ثانية تقريباً)."
+                 : "اختر الحجم الأقصى لكل جزء، ويقسم الفيديو إلى أجزاء متتالية بنفس الجودة تماماً بدون إعادة ترميز. مثال: فيديو 1 جيجا بحد 200 ميجا يطلع 5 أجزاء أو 6.")
                 .font(.footnote).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
@@ -165,6 +174,7 @@ struct SplitView: View {
             .disabled(q.running)
             Text("أو اسحب الفيديوهات وأفلتها هنا").font(.caption).foregroundStyle(Theme.text2)
 
+            if byTime { timeChooser } else {
             Text("حجم كل جزء (ميجابايت)").font(.subheadline.bold())
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -189,6 +199,7 @@ struct SplitView: View {
                 }
             }
             .disabled(q.running)
+            }
 
             Toggle("احفظ الأجزاء في الصور", isOn: $q.toPhotos).font(.subheadline).tint(Theme.accent).disabled(q.running)
 
@@ -223,10 +234,13 @@ struct SplitView: View {
             do { q.add(files: urls) }
         }
         .onDisappear { q.cancel() }
+        .onAppear { q.byTime = byTime }
         .task {
+            q.byTime = byTime
             let a = ProcessInfo.processInfo.arguments
             if let i = a.firstIndex(of: "-demoSplitFile"), i + 1 < a.count {
                 if let k = a.firstIndex(of: "-demoSplitMB"), k + 1 < a.count, let v = Double(a[k + 1]) { q.mb = v; custom = a[k + 1] }
+                if let k = a.firstIndex(of: "-demoSplitSec"), k + 1 < a.count { custom = a[k + 1]; q.seconds = Self.parseTime(a[k + 1]) ?? 30 }
                 q.toPhotos = false
                 q.add(files: [URL(fileURLWithPath: a[i + 1])])
                 if a.contains("-demoSplitRun") { q.start() }
@@ -251,6 +265,54 @@ struct SplitView: View {
         }
         .padding(12)
         .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// اختيار المدة: أزرار جاهزة + «اكتب الوقت» (ثواني، أو دقايق:ثواني مثل 1:30)
+    private var timeChooser: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("مدة كل جزء").font(.subheadline.bold())
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(timePresets, id: \.0) { v, label in
+                        let on = q.seconds == v && custom.isEmpty
+                        Button { q.seconds = v; custom = "" } label: {
+                            Text(label).font(.subheadline.bold()).padding(.vertical, 8).padding(.horizontal, 12)
+                                .background(on ? Theme.accent : Theme.panel2, in: Capsule())
+                                .foregroundStyle(on ? Color.black : Color.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                Text("أو اكتب الوقت:").font(.subheadline)
+                TextField("مثل 45 أو 1:30", text: $custom)
+                    #if os(iOS)
+                    .keyboardType(.numbersAndPunctuation)
+                    #endif
+                    .frame(width: 130).padding(.vertical, 8).padding(.horizontal, 10)
+                    .background(Theme.panel2, in: Capsule())
+                    .onChange(of: custom) { t in if let v = Self.parseTime(t), v >= 1 { q.seconds = v } }
+                if !custom.isEmpty, let v = Self.parseTime(custom) {
+                    Text(Self.timeLabel(v)).font(.caption).foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .disabled(q.running)
+    }
+
+    /// «45» = 45 ثانية، «1:30» = دقيقة ونص، «2:00:00» = ساعتين
+    static func parseTime(_ t: String) -> Double? {
+        let s = t.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "٫", with: ".").replacingOccurrences(of: ",", with: ".")
+        let parts = s.split(separator: ":").map { Double($0) }
+        guard !parts.isEmpty, parts.allSatisfy({ $0 != nil }) else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1! }
+    }
+
+    static func timeLabel(_ v: Double) -> String {
+        let m = Int(v) / 60, sec = Int(v) % 60
+        if m == 0 { return "\(sec) ثانية" }
+        return sec == 0 ? "\(m) دقيقة" : "\(m) دقيقة و\(sec) ثانية"
     }
 
     private func detail(_ j: SplitQueue.Job) -> String {

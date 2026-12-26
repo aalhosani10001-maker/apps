@@ -39,6 +39,11 @@ SAMPLE="$DATA/Documents/sample.mp4"
 cp "$ROOT/$APP/ci/split-test.mp4" "$DATA/Documents/split-src.mp4"
 xcrun simctl launch "$UDID" $BID -demoSplit -demoSplitFile "$DATA/Documents/split-src.mp4" -demoSplitMB 1 -demoSplitRun; sleep 30
 xcrun simctl io "$UDID" screenshot "$SHOTS/6k-split.png"; xcrun simctl terminate "$UDID" $BID
+# تجربة التقسيم بالوقت: 20 ث بحد 6 ثواني
+cp "$ROOT/$APP/ci/split-test.mp4" "$DATA/Documents/time-src.mp4"
+xcrun simctl launch "$UDID" $BID -demoSplitTime -demoSplitFile "$DATA/Documents/time-src.mp4" -demoSplitSec 6 -demoSplitRun; sleep 25
+xcrun simctl io "$UDID" screenshot "$SHOTS/6l-split-time.png"; xcrun simctl terminate "$UDID" $BID
+ls -la "$DATA/Documents/مقاطع مقسمة/time-src/" >> "$SHOTS/split-ls.txt" 2>&1
 ls -la "$DATA/Documents/مقاطع مقسمة/split-src/" > "$SHOTS/split-ls.txt" 2>&1
 tail -40 "$DATA/Library/Application Support/Laqta/diag.log" >> "$SHOTS/split-ls.txt" 2>&1
 xcrun simctl launch "$UDID" $BID -demoEmpty; sleep 6

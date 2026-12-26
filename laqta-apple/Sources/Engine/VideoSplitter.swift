@@ -7,6 +7,51 @@ enum VideoSplitter {
     /// الحجم بالميجابايت كما يعرضه جهاز أبل (1 ميجا = 1,000,000 بايت) مع هامش أمان 2%
     static func bytes(forMB mb: Double) -> Int64 { Int64(mb * 1_000_000 * 0.98) }
 
+    /// تقسيم حسب الوقت: كل جزء لا يزيد عن المدة المختارة (القص عند إطار مفتاحي، بدون إعادة ترميز)
+    static func splitByTime(_ src: URL, seconds: Double, outDir: URL, baseName: String, flag: Flag,
+                            progress: @escaping @Sendable (Double) -> Void) async throws -> [URL] {
+        let asset = AVURLAsset(url: src)
+        let total = try await asset.load(.duration)
+        let totalSec = total.seconds
+        guard totalSec > 0 else { throw err("الفيديو فارغ أو لا يمكن قراءته") }
+        guard seconds >= 1 else { throw err("المدة المختارة قصيرة جداً") }
+        if totalSec <= seconds + 0.05 { throw err("الفيديو أقصر من المدة المختارة، لا يحتاج تقسيم") }
+        let ext = src.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
+        let type: AVFileType = ext == "mp4" ? .mp4 : .mov
+        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let count = Int(ceil(totalSec / seconds))
+        let digits = count >= 100 ? 3 : 2
+        // نقاط القص: إطارات مفتاحية (بدون تكرار بين الأجزاء)، وإن لم تتوفر فالوقت نفسه
+        var cuts: [CMTime] = [.zero]
+        if let keys = try? await keyframes(asset), keys.count > 2 {
+            let times = keys.map(\.time)          // آخرها نهاية الفيديو
+            var i = 0
+            while i < times.count - 1 {
+                let start = times[i].seconds
+                if totalSec - start <= seconds + 0.05 { break }
+                var j = i + 1
+                while j < times.count - 1 && times[j + 1].seconds - start <= seconds + 0.05 { j += 1 }
+                cuts.append(times[j]); i = j
+            }
+        } else {
+            var t = seconds
+            while t < totalSec - 0.25 { cuts.append(CMTime(seconds: t, preferredTimescale: 600)); t += seconds }
+        }
+        cuts.append(total)
+        var parts: [URL] = []
+        for k in 0..<(cuts.count - 1) {
+            if flag.cancelled { throw CancellationError() }
+            let dst = outDir.appendingPathComponent("\(baseName)-جزء-\(String(format: "%0\(digits)d", k + 1)).\(ext)")
+            try? FileManager.default.removeItem(at: dst)
+            let range = CMTimeRange(start: cuts[k], end: cuts[k + 1])
+            try await export(asset, range: range, to: dst, type: type, flag: flag)
+            Diag.shared.log(String(format: "تقسيم بالوقت: جزء %d من %.2f إلى %.2f ث (الحد %.0f ث)", k + 1, cuts[k].seconds, cuts[k + 1].seconds, seconds))
+            parts.append(dst)
+            progress(min(1, cuts[k + 1].seconds / totalSec))
+        }
+        return parts
+    }
+
     /// يرجع روابط الأجزاء بالترتيب داخل مجلد outDir
     static func split(_ src: URL, maxBytes: Int64, outDir: URL, baseName: String, flag: Flag,
                       progress: @escaping @Sendable (Double) -> Void) async throws -> [URL] {
