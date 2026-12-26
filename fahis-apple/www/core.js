@@ -193,7 +193,7 @@ function judge(R,past){
   const c=k=>finds.filter(f=>f.s===k).length,done=secs.filter(x=>x.state!=='unk').length;
   let score=Math.max(5,100-c('block')*30-c('bad')*18-c('warn')*6);if(b&&b.cap!=null&&b.cap<95)score-=Math.round((95-b.cap)/4);if(c('block'))score=Math.min(score,35);score=Math.max(5,score);
   const list=testsFor(R),left=list.filter(t=>!T[t.k]||T[t.k].r==='skip');
-  const V=c('block')?['block',buy?'لا تدفع قبل حل هذا':'يحتاج انتباهك']:c('bad')?['bad',c('bad')===1?'فيه عطل يحتاج حل':'فيه أعطال تحتاج حل']:c('warn')?['warn','سليم مع ملاحظات']:left.length>4?['unk','ما ظهرت مشكلة حتى الآن']:['ok','سليم في كل ما انفحص'];
+  const V=c('block')?['block',buy?'لا تدفع قبل حل هذا':'يحتاج انتباهك']:c('bad')?['bad',c('bad')===1?'فيه عطل يحتاج حل':'فيه أعطال تحتاج حل']:c('warn')?['warn',left.length>4?'فيه ملاحظات، والفحص ما اكتمل':'سليم مع ملاحظات']:left.length>4?['unk','ما ظهرت مشكلة حتى الآن']:['ok','سليم في كل ما انفحص'];
   return {secs,finds,score,state:V[0],title:V[1],done,total:secs.length,left,tested:list.length-left.length,tests:list.length,parts:P}}
 
 /* ملخص اختبار الضغط */

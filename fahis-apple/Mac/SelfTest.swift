@@ -6,7 +6,7 @@ enum SelfTest {
     static func start(_ d: AppDelegate) {
         let env = ProcessInfo.processInfo.environment; guard let out = env["FAHIS_OUT"] else { return }
         let dir = URL(fileURLWithPath: out)
-        if env["FAHIS_HOST"] != nil { PhoneHost.shared.start(code: "123456") }
+        if env["FAHIS_HOST"] != nil { PhoneHost.shared.start(code: "123456", port: 35777) }
         d.awakeOpen = false
         func snap(_ n: String, _ next: @escaping () -> Void) {
             d.web.takeSnapshot(with: nil) { i, _ in

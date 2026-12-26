@@ -18,13 +18,14 @@ final class PhoneHost {
     private(set) var code = ""
     var onState: (([String: Any]) -> Void)?
 
-    func start(code fixed: String? = nil) {
+    func start(code fixed: String? = nil, port: UInt16 = 0) {
         q.async {
             if self.listener != nil { return self.report() }
             self.code = fixed ?? String(format: "%06d", Int.random(in: 0...999_999))
-            guard let l = try? NWListener(using: Link.params(self.code)) else { self.onState?(["err": "listener"]); return }
+            guard let l = try? NWListener(using: Link.params(self.code), on: NWEndpoint.Port(rawValue: port) ?? .any) else { self.onState?(["err": "listener"]); return }
             l.service = NWListener.Service(name: Foundation.Host.current().localizedName ?? "Mac", type: Link.service)
-            l.stateUpdateHandler = { s in if case .failed(let e) = s { self.listener = nil; self.onState?(["err": "\(e)"]) } else { self.report() } }
+            l.serviceRegistrationUpdateHandler = { c in if case .add = c { self.seen = true } else { self.seen = false }; NSLog("fahis service %@", "\(c)"); self.report() }
+            l.stateUpdateHandler = { s in NSLog("fahis listener %@", "\(s)"); if case .failed(let e) = s { self.listener = nil; self.onState?(["err": "\(e)"]) } else { self.report() } }
             l.newConnectionHandler = { c in self.accept(c) }
             l.start(queue: self.q); self.listener = l
         }
@@ -43,8 +44,10 @@ final class PhoneHost {
         }
         pending[who] = ch; ch.start()
     }
+    /// ظهر الماك فعلاً للأجهزة القريبة؟ إن لم يظهر يبقى الربط بالعنوان
+    private var seen = false
     private var pending: [String: Channel] = [:]
-    private func report() { onState?(["on": listener != nil, "code": code, "phones": chans.count, "port": Int(listener?.port?.rawValue ?? 0), "ip": PhoneHost.ip()]) }
+    private func report() { onState?(["on": listener != nil, "code": code, "seen": seen, "phones": chans.count, "port": Int(listener?.port?.rawValue ?? 0), "ip": PhoneHost.ip()]) }
     static func ip() -> String {
         var p: UnsafeMutablePointer<ifaddrs>?; guard getifaddrs(&p) == 0 else { return "" }; defer { freeifaddrs(p) }
         var best = ""; var c = p
