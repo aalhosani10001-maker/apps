@@ -12,6 +12,8 @@ BOOL VGIsArabic(void);
 NSString *VGArNum(double v, int decimals);
 NSString *VGSize(double bytes);
 NSString *VGDocs(void);
+BOOL VGIsMac(void);
+void VGRevealInFinder(NSString *path);
 
 // حالة التحميل: ٠ جارٍ، ١ اكتمل، ٢ فشل/أوقف، ٣ متوقف مؤقتاً، ٤ في الانتظار
 @interface DLJob : NSObject
@@ -57,6 +59,7 @@ NSString *VGDocs(void);
 - (NSDictionary *)metaFor:(NSString *)fileName;   // معلومات الملف: الجودة والصفحة والتاريخ
 - (void)renameFile:(NSString *)path to:(NSString *)name;
 - (void)saveToPhotos:(NSString *)path completion:(void (^)(BOOL ok, NSString *msg))done;
+- (void)extractAudio:(NSString *)path completion:(void (^)(NSString *out, NSString *err))done;
 @end
 
 @interface TSRemuxer : NSObject

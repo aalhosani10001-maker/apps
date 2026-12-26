@@ -1,5 +1,6 @@
 #import <UserNotifications/UserNotifications.h>
 #import "VG.h"
+#import <objc/message.h>
 #import <LocalAuthentication/LocalAuthentication.h>
 
 BOOL VGIsArabic(void) {
@@ -26,8 +27,36 @@ NSString *VGSize(double b) {
     if (b < 1073741824) return [NSString stringWithFormat:L(@"%@ م.ب"), VGArNum(b / 1048576, b < 104857600 ? 1 : 0)];
     return [NSString stringWithFormat:L(@"%@ ج.ب"), VGArNum(b / 1073741824, 2)];
 }
+// على الماك: التحميلات في مجلد «تحميلات الفيديو» داخل مجلد التنزيلات، وعلى الآيفون في ملفات التطبيق
 NSString *VGDocs(void) {
+#if TARGET_OS_MACCATALYST
+    static NSString *d; static dispatch_once_t o;
+    dispatch_once(&o, ^{
+        NSString *dl = NSSearchPathForDirectoriesInDomains(NSDownloadsDirectory, NSUserDomainMask, YES).firstObject;
+        if ([dl containsString:@"/Library/Containers/"]) dl = [NSHomeDirectory() stringByAppendingPathComponent:@"Downloads"];
+        d = [dl stringByAppendingPathComponent:@"تحميلات الفيديو"];
+        [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    });
+    return d;
+#else
     return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#endif
+}
+BOOL VGIsMac(void) {
+#if TARGET_OS_MACCATALYST
+    return YES;
+#else
+    return NSProcessInfo.processInfo.isiOSAppOnMac;
+#endif
+}
+// يفتح الفايندر على الملف (للماك فقط)
+void VGRevealInFinder(NSString *path) {
+    Class ws = NSClassFromString(@"NSWorkspace");
+    SEL sw = NSSelectorFromString(@"sharedWorkspace");
+    if (![ws respondsToSelector:sw]) return;
+    id shared = ((id (*)(id, SEL))objc_msgSend)(ws, sw);
+    SEL sel = NSSelectorFromString(@"activateFileViewerSelectingURLs:");
+    if ([shared respondsToSelector:sel]) ((void (*)(id, SEL, NSArray *))objc_msgSend)(shared, sel, @[[NSURL fileURLWithPath:path]]);
 }
 
 @interface VGNav : UINavigationController

@@ -296,6 +296,15 @@ static NSString *durText(double s) {
             [self presentViewController:x animated:YES completion:nil];
         }];
     }]];
+    if (VGIsMac()) [a addAction:[UIAlertAction actionWithTitle:L(@"إظهار في الفايندر") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { VGRevealInFinder(f); }]];
+    if (![f.pathExtension.lowercaseString isEqualToString:@"m4a"]) [a addAction:[UIAlertAction actionWithTitle:L(@"حفظ الصوت فقط (ملف صوتي)") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [Downloader.shared extractAudio:f completion:^(NSString *out, NSString *err) {
+            [self reload];
+            UIAlertController *x = [UIAlertController alertControllerWithTitle:nil message:out ? [NSString stringWithFormat:L(@"تم حفظ الصوت ✓\n%@"), out.lastPathComponent] : err preferredStyle:UIAlertControllerStyleAlert];
+            [x addAction:[UIAlertAction actionWithTitle:L(@"حسناً") style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:x animated:YES completion:nil];
+        }];
+    }]];
     [a addAction:[UIAlertAction actionWithTitle:L(@"مشاركة أو فتح في تطبيق آخر") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
         UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[[NSURL fileURLWithPath:f]] applicationActivities:nil];
         av.popoverPresentationController.sourceView = src; av.popoverPresentationController.sourceRect = src.bounds;
@@ -331,7 +340,8 @@ static NSString *durText(double s) {
 }
 
 - (void)more:(UIBarButtonItem *)b {
-    BOOL photos = ![NSUserDefaults.standardUserDefaults boolForKey:@"vg_noPhotos"];
+    NSNumber *np = [NSUserDefaults.standardUserDefaults objectForKey:@"vg_noPhotos"];
+    BOOL photos = np ? !np.boolValue : !VGIsMac();
     UIAlertController *a = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [a addAction:[UIAlertAction actionWithTitle:photos ? L(@"✓ الحفظ في الصور تلقائياً بعد التحميل") : L(@"الحفظ في الصور تلقائياً بعد التحميل") style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
         [NSUserDefaults.standardUserDefaults setBool:photos forKey:@"vg_noPhotos"]; }]];

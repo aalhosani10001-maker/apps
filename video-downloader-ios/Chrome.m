@@ -136,7 +136,7 @@ NSString *VGHomeHTML(BOOL priv) {
 
 #pragma mark - عارض الصفحات
 
-@interface TabCell : UICollectionViewCell
+@interface TabCell : UICollectionViewCell <UIGestureRecognizerDelegate>
 @property (nonatomic, strong) UIView *box;
 @property (nonatomic, strong) UIImageView *shot, *icon;
 @property (nonatomic, strong) UILabel *title;
@@ -168,6 +168,9 @@ NSString *VGHomeHTML(BOOL priv) {
     _close.translatesAutoresizingMaskIntoConstraints = NO;
     [_close addTarget:self action:@selector(tapClose) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:_icon]; [head addSubview:_title]; [head addSubview:_close];
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)];
+    pan.delegate = self;
+    [self addGestureRecognizer:pan];
     _shot = [UIImageView new];
     _shot.contentMode = UIViewContentModeScaleAspectFill;
     _shot.clipsToBounds = YES;
@@ -191,6 +194,27 @@ NSString *VGHomeHTML(BOOL priv) {
     return self;
 }
 - (void)tapClose { if (self.onClose) self.onClose(); }
+// سحب البطاقة يميناً أو يساراً يغلقها، مثل سفاري
+- (BOOL)gestureRecognizerShouldBegin:(UIPanGestureRecognizer *)g {
+    if (![g isKindOfClass:UIPanGestureRecognizer.class]) return YES;
+    CGPoint v = [g velocityInView:self];
+    return fabs(v.x) > fabs(v.y) * 1.3;
+}
+- (void)panned:(UIPanGestureRecognizer *)g {
+    CGFloat dx = [g translationInView:self].x, w = self.bounds.size.width;
+    if (g.state == UIGestureRecognizerStateChanged) {
+        self.transform = CGAffineTransformMakeTranslation(dx, 0);
+        self.alpha = 1 - MIN(0.7, fabs(dx) / (w * 1.4));
+    } else if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
+        CGFloat vx = [g velocityInView:self].x;
+        if (g.state == UIGestureRecognizerStateEnded && (fabs(dx) > w * 0.4 || fabs(vx) > 900)) {
+            CGFloat dir = (dx + vx * 0.1) >= 0 ? 1 : -1;
+            [UIView animateWithDuration:0.2 animations:^{ self.transform = CGAffineTransformMakeTranslation(dir * w * 1.6, 0); self.alpha = 0; }
+                             completion:^(BOOL f) { self.transform = CGAffineTransformIdentity; self.alpha = 1; if (self.onClose) self.onClose(); }];
+        } else [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0 options:0 animations:^{ self.transform = CGAffineTransformIdentity; self.alpha = 1; } completion:nil];
+    }
+}
+- (void)prepareForReuse { [super prepareForReuse]; self.transform = CGAffineTransformIdentity; self.alpha = 1; }
 @end
 
 @interface TabsVC () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>

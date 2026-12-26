@@ -468,7 +468,8 @@ static NSString *safeName(NSString *t) {
             @synchronized (self.meta) { self.meta[result.lastPathComponent] = @{@"page": j.referer ?: @"", @"quality": j.quality ?: @"", @"date": @(NSDate.date.timeIntervalSince1970), @"title": j.title ?: @""}; }
             [self saveMeta];
             double sz = [[NSFileManager.defaultManager attributesOfItemAtPath:result error:nil] fileSize];
-            BOOL photos = ![NSUserDefaults.standardUserDefaults boolForKey:@"vg_noPhotos"];
+            NSNumber *np = [NSUserDefaults.standardUserDefaults objectForKey:@"vg_noPhotos"];
+            BOOL photos = np ? !np.boolValue : !VGIsMac();   // على الماك: الملف يبقى في مجلد التنزيلات
             void (^finish)(NSString *) = ^(NSString *msg) {
                 j.state = 1;
                 [self job:j status:[NSString stringWithFormat:L(@"اكتمل · %@ · %@"), VGSize(sz), msg] progress:1];
@@ -480,7 +481,7 @@ static NSString *safeName(NSString *t) {
                 [self pump];
             };
             if (photos) [self saveToPhotos:result completion:^(BOOL ok, NSString *msg) { finish(msg); }];
-            else finish(L(@"محفوظ في التطبيق"));
+            else finish(VGIsMac() ? L(@"في مجلد التنزيلات") : L(@"محفوظ في التطبيق"));
             return;
         }
         [self save]; [self notify]; [self pump];
@@ -815,6 +816,26 @@ static NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
 }
 
 #pragma mark - الصور
+
+// استخراج الصوت من فيديو محمّل إلى ملف صوتي بجانبه
+- (void)extractAudio:(NSString *)path completion:(void (^)(NSString *out, NSString *err))done {
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
+    if (![asset tracksWithMediaType:AVMediaTypeAudio].count) { done(nil, L(@"هذا الفيديو لا يحتوي على صوت")); return; }
+    AVAssetExportSession *ex = [AVAssetExportSession exportSessionWithAsset:asset presetName:AVAssetExportPresetAppleM4A];
+    if (!ex) { done(nil, L(@"تعذّر استخراج الصوت من هذا الملف")); return; }
+    NSString *out = [self outPath:path.lastPathComponent.stringByDeletingPathExtension ext:@"m4a"];
+    ex.outputURL = [NSURL fileURLWithPath:out];
+    ex.outputFileType = AVFileTypeAppleM4A;
+    [ex exportAsynchronouslyWithCompletionHandler:^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ex.status == AVAssetExportSessionStatusCompleted) {
+                NSDictionary *m = [self metaFor:path.lastPathComponent];
+                if (m) { @synchronized (self.meta) { self.meta[out.lastPathComponent] = m; } [self saveMeta]; }
+                done(out, nil);
+            } else done(nil, ex.error.localizedDescription ?: L(@"تعذّر استخراج الصوت"));
+        });
+    }];
+}
 
 - (void)saveToPhotos:(NSString *)path completion:(void (^)(BOOL, NSString *))done {
     void (^fin)(BOOL, NSString *) = ^(BOOL ok, NSString *m) { dispatch_async(dispatch_get_main_queue(), ^{ done(ok, m); }); };

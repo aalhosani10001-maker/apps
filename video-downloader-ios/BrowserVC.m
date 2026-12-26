@@ -5,12 +5,16 @@ static NSString *const kDetectJS =
 "var RE=/\\.(m3u8|mp4|m4v|mov|webm|mpd)(\\?|#|$)|\\/videoplayback\\?|mime=video|playlist\\.m3u8|\\/hls\\//i;"
 "var seen={};"
 "function send(u,el){try{if(!u||typeof u!=='string')return;if(u.indexOf('blob:')===0||u.indexOf('data:')===0)return;"
-"u=new URL(u,location.href).href;if(seen[u])return;if(!el&&!RE.test(u))return;if(/\\.(ts|m4s|aac|vtt|jpg|png|js|css)(\\?|$)/i.test(u)&&!el)return;seen[u]=1;"
+"u=new URL(u,location.href).href;if(seen[u])return;if(!el&&/googlevideo\\.com\\/videoplayback/i.test(u))return;if(!el&&!RE.test(u))return;if(/\\.(ts|m4s|aac|vtt|jpg|png|js|css)(\\?|$)/i.test(u)&&!el)return;seen[u]=1;"
 "window.webkit.messageHandlers.vg.postMessage({url:u,page:location.href,title:(document.title||'')});}catch(e){}}"
 "var of=window.fetch;if(of){window.fetch=function(i,o){try{send(typeof i==='string'?i:(i&&i.url))}catch(e){}return of.apply(this,arguments)}}"
 "var oo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{send(String(u))}catch(e){}return oo.apply(this,arguments)};"
 "function scan(){try{var v=document.querySelectorAll('video,source');for(var i=0;i<v.length;i++){send(v[i].currentSrc||v[i].src,1)}}catch(e){}"
 "try{var r=performance.getEntriesByType('resource');for(var j=0;j<r.length;j++)send(r[j].name)}catch(e){}}"
+"function yt(){try{if(!/(^|\\.)youtube\\.com$/.test(location.hostname))return;var p=document.getElementById('movie_player');"
+"var r=(p&&p.getPlayerResponse&&p.getPlayerResponse())||window.ytInitialPlayerResponse;var s=r&&r.streamingData;if(!s)return;"
+"if(s.hlsManifestUrl)send(s.hlsManifestUrl,1);var f=s.formats||[];for(var k=0;k<f.length;k++){if(f[k].url)send(f[k].url,1)}}catch(e){}}"
+"setInterval(yt,2000);"
 "setInterval(scan,1500);document.addEventListener('play',scan,true);})();";
 
 static NSString *const kLongPressJS =
@@ -100,6 +104,9 @@ static void compileAdRules(void (^done)(void)) {
 @property (nonatomic, strong) UIBarButtonItem *libItem, *tabsItem, *backItem, *fwdItem, *moreItem, *bookItem;
 @property (nonatomic, strong) UITableView *suggest;
 @property (nonatomic, strong) NSArray<NSDictionary *> *suggestions;
+@property (nonatomic, strong) NSArray<NSString *> *webSuggest;
+@property (nonatomic, copy) NSString *webSuggestFor;
+@property (nonatomic, strong) UIButton *clipBanner;
 @property (nonatomic, strong) NSLayoutConstraint *cancelShown, *cancelHidden;
 @property (nonatomic) NSInteger blockedCount;
 @property (nonatomic, strong) UILabel *toast;
@@ -297,6 +304,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
     [nc addObserver:self selector:@selector(closeAll) name:@"VGCloseAllTabs" object:nil];
     [nc addObserver:self selector:@selector(adblockChanged) name:@"VGAdblockChanged" object:nil];
     [nc addObserver:self selector:@selector(appLeaving) name:UIApplicationWillResignActiveNotification object:nil];
+    [nc addObserver:self selector:@selector(appActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     [nc addObserver:self selector:@selector(appLeaving) name:UIApplicationWillTerminateNotification object:nil];
     [nc addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self restoreTabs];
@@ -326,6 +334,81 @@ static UIImage *tabsGlyph(NSUInteger n) {
     self.suggest.scrollIndicatorInsets = self.suggest.contentInset;
 }
 - (void)appLeaving { [self saveTabs]; }
+
+// رابط منسوخ: عند فتح التطبيق نعرض شريطاً صغيراً «فتح الرابط المنسوخ» (لا نقرأ الحافظة إلا إذا ضغطه)
+- (void)appActive {
+    UIPasteboard *pb = UIPasteboard.generalPasteboard;
+    NSInteger cc = pb.changeCount;
+    if (cc == [NSUserDefaults.standardUserDefaults integerForKey:@"vg_clip_seen"] || !pb.hasURLs) return;
+    [NSUserDefaults.standardUserDefaults setInteger:cc forKey:@"vg_clip_seen"];
+    if (!self.clipBanner) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.backgroundColor = VGInk;
+        b.tintColor = UIColor.systemBackgroundColor;
+        [b setTitleColor:UIColor.systemBackgroundColor forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        [b setImage:[UIImage systemImageNamed:@"link"] forState:UIControlStateNormal];
+        [b setTitle:L(@"  فتح الرابط المنسوخ") forState:UIControlStateNormal];
+        b.contentEdgeInsets = UIEdgeInsetsMake(0, 18, 0, 18);
+        b.layer.cornerRadius = 20;
+        b.layer.shadowOpacity = 0.2; b.layer.shadowRadius = 10; b.layer.shadowOffset = CGSizeMake(0, 4);
+        b.translatesAutoresizingMaskIntoConstraints = NO;
+        [b addTarget:self action:@selector(clipTapped) forControlEvents:UIControlEventTouchUpInside];
+        [self.view addSubview:b];
+        [NSLayoutConstraint activateConstraints:@[
+            [b.topAnchor constraintEqualToAnchor:self.topBar.bottomAnchor constant:10],
+            [b.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+            [b.heightAnchor constraintEqualToConstant:40]]];
+        self.clipBanner = b;
+    }
+    [self.view bringSubviewToFront:self.clipBanner];
+    self.clipBanner.alpha = 0; self.clipBanner.hidden = NO;
+    [UIView animateWithDuration:0.25 animations:^{ self.clipBanner.alpha = 1; }];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideClip) object:nil];
+    [self performSelector:@selector(hideClip) withObject:nil afterDelay:7];
+}
+- (void)hideClip { [UIView animateWithDuration:0.25 animations:^{ self.clipBanner.alpha = 0; } completion:^(BOOL f) { self.clipBanner.hidden = YES; }]; }
+- (void)clipTapped {
+    [self hideClip];
+    NSString *s = UIPasteboard.generalPasteboard.URL.absoluteString ?: UIPasteboard.generalPasteboard.string;
+    if (!s.length) return;
+    // صفحة جديدة حتى لا تضيع الصفحة الحالية
+    if ([self onWebPage]) [self newTab:nil lazy:nil priv:self.current.priv];
+    [self go:s];
+}
+
+#pragma mark - اختصارات لوحة المفاتيح (الماك والآيباد)
+
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    UIKeyCommand *(^k)(NSString *, UIKeyModifierFlags, SEL, NSString *) = ^UIKeyCommand *(NSString *in, UIKeyModifierFlags m, SEL a, NSString *t) {
+        UIKeyCommand *c = [UIKeyCommand keyCommandWithInput:in modifierFlags:m action:a];
+        c.discoverabilityTitle = t;
+        if ([c respondsToSelector:@selector(setWantsPriorityOverSystemBehavior:)]) c.wantsPriorityOverSystemBehavior = YES;
+        return c;
+    };
+    UIKeyModifierFlags cmd = UIKeyModifierCommand, sh = UIKeyModifierCommand | UIKeyModifierShift;
+    return @[k(@"t", cmd, @selector(kNewTab), L(@"صفحة جديدة")),
+             k(@"n", sh, @selector(kPrivTab), L(@"صفحة خفية جديدة")),
+             k(@"w", cmd, @selector(kClose), L(@"إغلاق الصفحة")),
+             k(@"l", cmd, @selector(focusAddress), L(@"خانة العنوان")),
+             k(@"r", cmd, @selector(reloadOrStop), L(@"تحديث")),
+             k(@"[", cmd, @selector(goBack), L(@"رجوع")),
+             k(@"]", cmd, @selector(goForward), L(@"تقدّم")),
+             k(@"d", cmd, @selector(kFav), L(@"إضافة إلى المفضلة")),
+             k(@"y", cmd, @selector(openHistory), L(@"السجل")),
+             k(@"b", sh, @selector(openBookmarks), L(@"المفضلة")),
+             k(@"\\", sh, @selector(showTabs), L(@"عرض الصفحات")),
+             k(@"j", sh, @selector(openLibrary), L(@"التحميلات")),
+             k(@"f", cmd, @selector(kFind), L(@"البحث في الصفحة")),
+             k(@"s", sh, @selector(deepScan), L(@"فحص الصفحة عن فيديو")),
+             k(UIKeyInputEscape, 0, @selector(cancelEditing), L(@"إلغاء"))];
+}
+- (void)kNewTab { [self newTab:nil lazy:nil priv:NO]; [self focusAddress]; }
+- (void)kPrivTab { [self newTab:nil lazy:nil priv:YES]; [self focusAddress]; }
+- (void)kClose { [self closeTab:self.current]; }
+- (void)kFav { if ([self onWebPage] && [VGStore.shared bookmarkIndex:self.current.web.URL.absoluteString] == NSNotFound) [self saveBookmarkPrompt]; }
+- (void)kFind { WKWebView *w = self.current.web; if ([w respondsToSelector:@selector(findInteraction)]) [w.findInteraction presentFindNavigatorShowingReplace:NO]; }
 - (BOOL)currentIsPrivate { return self.current.priv; }
 - (void)focusAddress { [self.urlField becomeFirstResponder]; }
 
@@ -792,7 +875,12 @@ static BOOL keepPrivate(void) { NSNumber *v = [NSUserDefaults.standardUserDefaul
     if ([self onWebPage] && [q isEqualToString:self.current.web.URL.absoluteString.lowercaseString]) q = @"";
     NSMutableArray *out = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
-    if (q.length) [out addObject:@{@"k": @"search", @"title": self.urlField.text, @"url": @""}];
+    if (q.length) {
+        [out addObject:@{@"k": @"search", @"title": self.urlField.text, @"url": @""}];
+        if ([self.webSuggestFor isEqualToString:q]) for (NSString *w in self.webSuggest)
+            if (![w.lowercaseString isEqualToString:q]) [out addObject:@{@"k": @"search", @"title": w, @"url": @"", @"web": @1}];
+        [self fetchWebSuggest:q];
+    }
     else if (UIPasteboard.generalPasteboard.hasURLs || UIPasteboard.generalPasteboard.hasStrings) [out addObject:@{@"k": @"paste", @"title": L(@"لصق والانتقال"), @"url": @""}];
     void (^add)(NSDictionary *, NSString *) = ^(NSDictionary *d, NSString *kind) {
         NSString *u = d[@"url"]; if (!u.length || [seen containsObject:u] || out.count >= 12) return;
@@ -805,6 +893,29 @@ static BOOL keepPrivate(void) { NSNumber *v = [NSUserDefaults.standardUserDefaul
     if (!self.current.priv || q.length) for (NSDictionary *h in VGStore.shared.history) { if (++n > 2000) break; add(h, @"hist"); }
     self.suggestions = out;
     [self.suggest reloadData];
+}
+// اقتراحات البحث من محرك البحث أثناء الكتابة (لا تُطلب في الصفحات الخفية ولا للروابط)
+- (void)fetchWebSuggest:(NSString *)q {
+    if (q.length < 2 || self.current.priv || [NSUserDefaults.standardUserDefaults integerForKey:@"vg_engine"] != 0 || [q containsString:@"/"] || [q hasPrefix:@"http"] || [q isEqualToString:self.webSuggestFor]) return;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(doWebSuggest:) object:nil];
+    [self performSelector:@selector(doWebSuggest:) withObject:q afterDelay:0.25];
+}
+- (void)doWebSuggest:(NSString *)q {
+    NSString *e = [q stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
+    e = [e stringByReplacingOccurrencesOfString:@"&" withString:@"%26"];
+    NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"https://suggestqueries.google.com/complete/search?client=firefox&hl=%@&q=%@", VGIsArabic() ? @"ar" : @"en", e]];
+    [[NSURLSession.sharedSession dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *err) {
+        id j = d ? VGCleanJSON([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]) : nil;
+        NSMutableArray *list = [NSMutableArray array];
+        if ([j isKindOfClass:NSArray.class] && [j count] > 1 && [j[1] isKindOfClass:NSArray.class])
+            for (id w in j[1]) if ([w isKindOfClass:NSString.class] && list.count < 5) [list addObject:w];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSString *now = [self.urlField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+            if (![now isEqualToString:q] || !self.urlField.isEditing) return;
+            self.webSuggest = list; self.webSuggestFor = q;
+            [self buildSuggestions];
+        });
+    }] resume];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.suggestions.count; }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return self.urlField.text.length ? nil : L(@"المفضلة والزيارات الأخيرة"); }
