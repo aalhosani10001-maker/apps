@@ -1,0 +1,79 @@
+name: Fahis
+options:
+  bundleIdPrefix: com.abdelaziz
+  deploymentTarget:
+    iOS: "15.0"
+    macOS: "11.0"
+  developmentLanguage: ar
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  FahisMac:
+    type: application
+    platform: macOS
+    sources:
+      - Mac
+      - Shared
+      - Resources
+      - {path: www, type: folder, buildPhase: resources}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.fahis.mac
+        SWIFT_OBJC_BRIDGING_HEADER: Mac/Native.h
+        CLANG_ENABLE_OBJC_ARC: YES
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        OTHER_LDFLAGS: ["-framework", "IOKit", "-framework", "CoreWLAN", "-framework", "Metal", "-framework", "LocalAuthentication"]
+    info:
+      path: Generated/Info-mac.plist
+      properties:
+        CFBundleDisplayName: فاحص الماك
+        CFBundleName: فاحص الماك
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHighResolutionCapable: true
+        NSMicrophoneUsageDescription: لاختبار المايك وقياس صوت السماعات
+        NSCameraUsageDescription: لاختبار الكاميرا
+        NSLocalNetworkUsageDescription: لإرسال نتائج الفحص إلى تطبيق الآيفون
+        NSBonjourServices: [_fahismac._tcp]
+  FahisPhone:
+    type: application
+    platform: iOS
+    sources:
+      - Phone
+      - Shared
+      - Resources
+      - {path: www, type: folder, buildPhase: resources}
+      - {path: MacPkg, type: folder, buildPhase: resources}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdelaziz.fahis
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Generated/Info-ios.plist
+      properties:
+        CFBundleDisplayName: فاحص الماك
+        CFBundleName: فاحص الماك
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {UIColorName: LaunchBG}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocalNetworkUsageDescription: للاتصال بالماك اللي تفحصه وعرض نتائجه هنا
+        NSBonjourServices: [_fahismac._tcp]
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  FahisMac: {build: {targets: {FahisMac: all}}, run: {config: Debug}, archive: {config: Release}}
+  FahisPhone: {build: {targets: {FahisPhone: all}}, run: {config: Debug}, archive: {config: Release}}
