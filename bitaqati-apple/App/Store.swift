@@ -50,6 +50,9 @@ enum Fmt {
     static func date(_ d: Date, _ f: String) -> String {
         let x = DateFormatter(); x.locale = ar; x.calendar = cal; x.dateFormat = f; return x.string(from: d)
     }
+    /// يعزل اسماً أجنبياً حتى لا يقلب ترتيب السطر العربي
+    static func iso(_ s: String) -> String { "\u{2068}\(s)\u{2069}" }
+    static func line(_ p: [String?]) -> String { "\u{200F}" + p.compactMap { $0 }.map(iso).joined(separator: "، ") }
     static func day(_ d: Date) -> String {
         cal.isDateInToday(d) ? "اليوم" : cal.isDateInYesterday(d) ? "أمس" : date(d, "EEEE d MMMM")
     }

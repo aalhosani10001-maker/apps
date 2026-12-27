@@ -18,10 +18,9 @@ shot() { local n=$1; shift
   xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2> /dev/null
   xcrun simctl terminate "$UDID" $BID; sleep 1; }
 sleep 15
-for T in 2 3; do shot a$T -demo -tab $T; done
-shot a4-card -demo -card
+shot a1 -demo -tab 1
 xcrun simctl ui "$UDID" appearance dark
-shot b3 -demo -tab 3
+sleep 5; shot b3 -demo -tab 3
 xcrun simctl ui "$UDID" appearance light
 rm -rf /tmp/bitaqati-ui
 xcodebuild test -project Bitaqati.xcodeproj -scheme BitaqatiUI -destination "id=$UDID" -derivedDataPath build/sim \

@@ -23,10 +23,10 @@ final class Flow: XCTestCase {
         // دفعة حقيقية المسار: نفس دالة الاختصار
         pay(["-late", "-pay", "AED 25.50|Carrefour City|Visa Gold"]); XCUIDevice.shared.press(.home)
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Carrefour")).firstMatch
-        let seen = n.waitForExistence(timeout: 15); snap("c3-banner")
-        try? sb.debugDescription.write(to: out.appendingPathComponent("springboard.txt"), atomically: true, encoding: .utf8)
+        let seen = n.waitForExistence(timeout: 15); 
         if seen {
-            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 1.8); sleep(2); snap("c4-actions")
+            n.press(forDuration: 1.5); sleep(2); snap("c4-actions")
+            try? sb.debugDescription.write(to: out.appendingPathComponent("springboard.txt"), atomically: true, encoding: .utf8)
             tap("بقالة", in: sb); sleep(3)
         } else { XCTFail("لم يظهر التنبيه") }
         app.activate(); sleep(2); snap("c5-after")

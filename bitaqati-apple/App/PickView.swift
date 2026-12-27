@@ -42,7 +42,7 @@ struct PickView: View {
                                 Text(t.orig.map { "بالعملة الأصلية: \(Fmt.money($0)) \(t.cur ?? "")" } ?? "لم يصل المبلغ من النظام، اكتبه").font(.footnote).foregroundStyle(Color.warn)
                             }
                             if !t.merchant.isEmpty { Text(t.merchant).font(.title3.weight(.semibold)).multilineTextAlignment(.center) }
-                            Text([store.card(t.card)?.name, "\(Fmt.day(t.at)) \(Fmt.date(t.at, "h:mm a"))"].compactMap { $0 }.joined(separator: "، ")).font(.subheadline).foregroundStyle(Color.soft)
+                            Text(Fmt.line([store.card(t.card)?.name, "\(Fmt.day(t.at)) \(Fmt.date(t.at, "h:mm a"))"])).font(.subheadline).foregroundStyle(Color.soft)
                         }.padding(.top, 8)
     }
     private func choices(_ t: Txn, _ cats: [Cat]) -> some View {

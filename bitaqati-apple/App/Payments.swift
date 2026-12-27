@@ -55,8 +55,8 @@ enum Notifier {
         #endif
         let s = Store.shared, c = UNMutableNotificationContent()
         let amount = t.fils > 0 ? "\(Fmt.money(t.fils)) درهم" : "مبلغاً لم يصل"
-        c.title = "دفعت \(amount)" + (t.merchant.isEmpty ? "" : " في \(t.merchant)")
-        var body = s.card(t.card).map { "بطاقة: \($0.name)" } ?? ""
+        c.title = "دفعت \(amount)" + (t.merchant.isEmpty ? "" : " في \(Fmt.iso(t.merchant))")
+        var body = s.card(t.card).map { "بطاقة: \(Fmt.iso($0.name))" } ?? ""
         if let k = s.card(t.card), k.limit > 0 {
             let used = Store.sum(s.list(s.period(0), card: k.id)) * 100 / k.limit
             if used >= 80 { body += used >= 100 ? "، تجاوزت حدها الشهري (\(used)%)" : "، وصلت \(used)% من حدها" }

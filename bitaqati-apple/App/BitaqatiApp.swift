@@ -181,7 +181,7 @@ struct TxnRow: View {
                 .frame(width: 40, height: 40).background(c.tint.opacity(0.14), in: .rect(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.merchant.isEmpty ? c.title : t.merchant).font(.body.weight(.medium)).lineLimit(1)
-                Text([t.merchant.isEmpty ? nil : c.title, showCard ? store.card(t.card)?.name : nil, Fmt.date(t.at, "h:mm a")].compactMap { $0 }.joined(separator: "، "))
+                Text(Fmt.line([t.merchant.isEmpty ? nil : c.title, showCard ? store.card(t.card)?.name : nil, Fmt.date(t.at, "h:mm a")]))
                     .font(.footnote).foregroundStyle(t.cat == nil ? Color.warn : .soft).lineLimit(1)
                 if !t.note.isEmpty { Text(t.note).font(.footnote).foregroundStyle(Color.soft).lineLimit(2) }
             }
