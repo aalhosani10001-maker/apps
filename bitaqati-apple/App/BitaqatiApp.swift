@@ -252,6 +252,7 @@ enum Probe {
         if let i = a.firstIndex(of: "-pay"), a.indices.contains(i + 1) {
             let p = a[i + 1].components(separatedBy: "|"); let x = LogPaymentIntent(); x.amount = p[0]; x.merchant = p[1]; x.card = p[2]; _ = try? await x.perform()
         }
+        if a.contains("-pdf") { _ = await ReportView.pdf(Store.shared, 0, to: URL(fileURLWithPath: "/tmp/bitaqati-ui")) }
         if let i = a.firstIndex(of: "-sms"), a.indices.contains(i + 1) { let x = LogBankMessageIntent(); x.message = a[i + 1]; _ = try? await x.perform() }
     }
 }

@@ -37,15 +37,15 @@ struct ReportView: View {
             PeriodBar(offset: $offset)
             if list.isEmpty { Empty(icon: "chart.bar.xaxis", title: "لا بيانات في هذه الفترة", text: "يمتلئ التقرير مع أول عملية.") } else {
                 ReportBody(store: store, offset: offset)
-                MainButton(title: "تصدير تقرير للطباعة") { share = pdf(p).map { ShareItem(url: $0) } }
+                MainButton(title: "تصدير تقرير للطباعة") { share = Self.pdf(store, offset).map { ShareItem(url: $0) } }
                 Button("تصدير جدول العمليات") { share = store.table(p).map { ShareItem(url: $0) } }.frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .sheet(item: $share) { ShareSheet(url: $0.url) }
     }
 
-    private func pdf(_ p: Period) -> URL? {
-        let u = URL.temporaryDirectory.appending(path: "تقرير \(p.title).pdf")
+    @MainActor static func pdf(_ store: Store, _ offset: Int, to dir: URL = .temporaryDirectory) -> URL? {
+        let p = store.period(offset), u = dir.appending(path: "تقرير \(p.title).pdf")
         let page = VStack(alignment: .leading, spacing: 18) {
             Text("تقرير بطاقاتي").font(.largeTitle.bold()); Text(p.title).font(.title3)
             ReportBody(store: store, offset: offset, printed: true)

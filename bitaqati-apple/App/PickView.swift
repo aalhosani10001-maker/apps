@@ -8,6 +8,8 @@ struct PickView: View {
     @State private var note = ""
     @State private var skipped: Set<UUID> = []
     @State private var newCat = false
+    @State private var missing = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
@@ -34,8 +36,9 @@ struct PickView: View {
     private func header(_ t: Txn) -> some View {
                         VStack(spacing: 6) {
                             if t.fils > 0 { Amount(fils: t.fils, size: 44, weight: .bold) } else {
-                                TextField("المبلغ بالدرهم", text: $amount).keyboardType(.decimalPad).font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center)
+                                TextField("المبلغ بالدرهم", text: $amount).focused($typing).keyboardType(.decimalPad).font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center)
                                     .padding(10).background(Color.card, in: .rect(cornerRadius: 14))
+                                if missing { Text("اكتب المبلغ أولاً، ثم اختر التصنيف").font(.footnote.bold()).foregroundStyle(Color.warn) }
                                 Text(t.orig.map { "بالعملة الأصلية: \(Fmt.money($0)) \(t.cur ?? "")" } ?? "لم يصل المبلغ من النظام، اكتبه").font(.footnote).foregroundStyle(Color.warn)
                             }
                             if !t.merchant.isEmpty { Text(t.merchant).font(.title3.weight(.semibold)).multilineTextAlignment(.center) }
@@ -71,14 +74,14 @@ struct PickView: View {
 
     private func choose(_ old: Txn, _ c: UUID) {
         var t = old
-        if t.fils == 0 { guard let m = Parse.money(amount) else { return }; t.fils = m.fils }
+        if t.fils == 0 { guard let m = Parse.money(amount) else { missing = true; typing = true; return }; t.fils = m.fils }
         if !note.isEmpty { t.note = note }
         if t.source == "test" { store.classify(t.id, c); store.picking = nil; return }
         t.cat = c; store.put(t); Notifier.clear(t.id)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         next()
     }
-    private func next() { amount = ""; note = ""; store.picking = store.pending.first { !skipped.contains($0.id) }?.id }
+    private func next() { amount = ""; note = ""; missing = false; store.picking = store.pending.first { !skipped.contains($0.id) }?.id }
 }
 
 /// اختيار بالأزرار بدل القوائم المنبثقة (تنعكس حروفها على جهازه)

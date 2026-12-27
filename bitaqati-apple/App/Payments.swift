@@ -50,6 +50,9 @@ enum Notifier {
     static func permission() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false }
 
     @MainActor static func ask(_ t: Txn, delay: TimeInterval? = nil) async {
+        #if DEBUG
+        let delay = delay ?? (ProcessInfo.processInfo.arguments.contains("-late") ? 6 : nil)
+        #endif
         let s = Store.shared, c = UNMutableNotificationContent()
         let amount = t.fils > 0 ? "\(Fmt.money(t.fils)) درهم" : "مبلغاً لم يصل"
         c.title = "دفعت \(amount)" + (t.merchant.isEmpty ? "" : " في \(t.merchant)")
