@@ -172,6 +172,7 @@ final class Store: ObservableObject {
         guard p.count == 2, p.first == p.last, cat(p.first) != nil else { return nil }
         return p.first
     }
+    func knows(_ t: Txn) -> Bool { txns.contains { $0.id != t.id && $0.cat != nil && !t.merchant.isEmpty && Parse.key($0.merchant) == Parse.key(t.merchant) } }
     func suggest(_ t: Txn) -> [Cat] {
         var score: [UUID: Double] = [:]
         for (i, c) in past(t.merchant).prefix(10).enumerated() { score[c, default: 0] += 1000 / Double(i + 1) }

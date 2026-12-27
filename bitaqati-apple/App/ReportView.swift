@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ListView: View {
     @EnvironmentObject private var store: Store
-    @State private var offset = 0, search = "", card: UUID?, adding = false
+    @State private var offset = 0
+    @State private var search = ""
+    @State private var card: UUID?
+    @State private var adding = false
     var body: some View {
         let q = search.trimmingCharacters(in: .whitespaces)
         let list = store.list(store.period(offset), card: card).filter { t in

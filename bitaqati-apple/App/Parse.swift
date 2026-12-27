@@ -93,9 +93,9 @@ enum Parse {
 
         let last4 = groups("(?:ending(?:\\s+(?:with|in))?|ends\\s+with|[x*•]{2,}|تنتهي\\s+بـ?|المنتهية\\s+بـ?|رقم)\\s*[:#]?\\s*[x*•]*([0-9]{4})(?![0-9])", s).first?[1]
         var merchant = ""
-        for g in groups("(?:\\bat|@|لدى|عند|(?<=\\s)في)\\s+(.+?)(?=\\s+on\\s|\\s+dated|\\s+using|\\s+with\\s|\\s+from\\s|\\.\\s|\\.$|,|;|\\n|\\s+بتاريخ|\\s+يوم|\\s+avl|\\s+available|\\s+الرصيد|\\s+رصيد|$)", s) {
+        for g in groups("(?:\\bat|@|لدى|عند|(?<=\\s)في)\\s+(?![0-9]{1,2}[/:-][0-9])(.+?)(?=\\s+on\\s|\\s+dated|\\s+using|\\s+with\\s|\\s+from\\s|\\.\\s|\\.$|,|;|\\n|\\s+بتاريخ|\\s+يوم|\\s+avl|\\s+available|\\s+الرصيد|\\s+رصيد|$)", s) {
             let m = g[1].trimmingCharacters(in: .whitespacesAndNewlines)
-            if let c = m.first, !c.isNumber { merchant = String(m.prefix(60)); break }
+            if !m.isEmpty { merchant = String(m.prefix(60)); break }
         }
         return Bank(money: money, merchant: merchant, last4: last4)
     }

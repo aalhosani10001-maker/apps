@@ -6,7 +6,11 @@ struct SettingsView: View {
     @State private var guide: GuideView.Kind?
     @State private var card: Card?
     @State private var cat: Cat?
-    @State private var newCat = false, share: ShareItem?, importing = false, note: String?, askWipe = false
+    @State private var newCat = false
+    @State private var share: ShareItem?
+    @State private var importing = false
+    @State private var note: String?
+    @State private var askWipe = false
 
     var body: some View {
         NavigationStack {

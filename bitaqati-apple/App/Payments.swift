@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 import UserNotifications
 
 /// يشغّله الآيفون لحظة الدفع من تطبيق الاختصارات (مشغّل المحفظة)

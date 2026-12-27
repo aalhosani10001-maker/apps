@@ -13,28 +13,9 @@ struct PickView: View {
         NavigationStack {
             ScrollView {
                 if let t = store.txn(store.picking) {
-                    let cats = store.suggest(t), learned = store.txns.contains { $0.id != t.id && $0.cat != nil && !t.merchant.isEmpty && Parse.key($0.merchant) == Parse.key(t.merchant) }
                     VStack(spacing: 18) {
-                        VStack(spacing: 6) {
-                            if t.fils > 0 { Amount(fils: t.fils, size: 44, weight: .bold) } else {
-                                TextField("المبلغ بالدرهم", text: $amount).keyboardType(.decimalPad).font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center)
-                                    .padding(10).background(Color.card, in: .rect(cornerRadius: 14))
-                                Text(t.orig.map { "بالعملة الأصلية: \(Fmt.money($0)) \(t.cur ?? "")" } ?? "لم يصل المبلغ من النظام، اكتبه").font(.footnote).foregroundStyle(Color.warn)
-                            }
-                            if !t.merchant.isEmpty { Text(t.merchant).font(.title3.weight(.semibold)).multilineTextAlignment(.center) }
-                            Text([store.card(t.card)?.name, "\(Fmt.day(t.at)) \(Fmt.date(t.at, "h:mm a"))"].compactMap { $0 }.joined(separator: "، ")).font(.subheadline).foregroundStyle(Color.soft)
-                        }.padding(.top, 8)
-                        VStack(spacing: 10) {
-                            ForEach(Array(stride(from: 0, to: cats.count + 1, by: 3)), id: \.self) { r in
-                                HStack(spacing: 10) {
-                                    ForEach(r..<(r + 3), id: \.self) { i in
-                                        if i < cats.count { tile(cats[i], best: i == 0 && learned) { choose(t, cats[i].id) } }
-                                        else if i == cats.count { tile(nil, best: false) { newCat = true } }
-                                        else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                                    }
-                                }
-                            }
-                        }
+                        header(t)
+                        choices(t, store.suggest(t))
                         TextField("ملاحظة (اختياري)", text: $note).padding(14).background(Color.card, in: .rect(cornerRadius: 14))
                     }
                     .padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity)
@@ -48,6 +29,32 @@ struct PickView: View {
             }
             .sheet(isPresented: $newCat) { EditCat(c: nil).environmentObject(store).arabicScreen() }
         }
+    }
+
+    private func header(_ t: Txn) -> some View {
+                        VStack(spacing: 6) {
+                            if t.fils > 0 { Amount(fils: t.fils, size: 44, weight: .bold) } else {
+                                TextField("المبلغ بالدرهم", text: $amount).keyboardType(.decimalPad).font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center)
+                                    .padding(10).background(Color.card, in: .rect(cornerRadius: 14))
+                                Text(t.orig.map { "بالعملة الأصلية: \(Fmt.money($0)) \(t.cur ?? "")" } ?? "لم يصل المبلغ من النظام، اكتبه").font(.footnote).foregroundStyle(Color.warn)
+                            }
+                            if !t.merchant.isEmpty { Text(t.merchant).font(.title3.weight(.semibold)).multilineTextAlignment(.center) }
+                            Text([store.card(t.card)?.name, "\(Fmt.day(t.at)) \(Fmt.date(t.at, "h:mm a"))"].compactMap { $0 }.joined(separator: "، ")).font(.subheadline).foregroundStyle(Color.soft)
+                        }.padding(.top, 8)
+    }
+    private func choices(_ t: Txn, _ cats: [Cat]) -> some View {
+        let learned = store.knows(t)
+        return VStack(spacing: 10) {
+                            ForEach(Array(stride(from: 0, to: cats.count + 1, by: 3)), id: \.self) { r in
+                                HStack(spacing: 10) {
+                                    ForEach(r..<(r + 3), id: \.self) { i in
+                                        if i < cats.count { tile(cats[i], best: i == 0 && learned) { choose(t, cats[i].id) } }
+                                        else if i == cats.count { tile(nil, best: false) { newCat = true } }
+                                        else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                                    }
+                                }
+                            }
+                        }
     }
 
     private func tile(_ c: Cat?, best: Bool, _ act: @escaping () -> Void) -> some View {
@@ -96,7 +103,13 @@ struct EditTxn: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let t: Txn?
-    @State private var amount = "", merchant = "", note = "", at = Date(), card: UUID?, cat: UUID?, sure = false
+    @State private var amount = ""
+    @State private var merchant = ""
+    @State private var note = ""
+    @State private var at = Date()
+    @State private var card: UUID?
+    @State private var cat: UUID?
+    @State private var sure = false
 
     var body: some View {
         NavigationStack {
@@ -148,28 +161,16 @@ struct EditCard: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State var c: Card
-    @State private var limit = "", into: UUID?, askMerge = false, askDelete = false
+    @State private var limit = ""
+    @State private var into: UUID?
+    @State private var askMerge = false
+    @State private var askDelete = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("الاسم والهدف") { TextField("اسم البطاقة", text: $c.name); TextField("هدفها، مثل: البقالة اليومية", text: $c.purpose) }
-                Section("اللون") {
-                    HStack(spacing: 6) {
-                        ForEach(Palette.cards.indices, id: \.self) { i in
-                            Button { c.color = i } label: {
-                                Circle().fill(Palette.card(i)).frame(width: 32, height: 32)
-                                    .overlay { if c.color == i { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }.frame(maxWidth: .infinity, minHeight: 44)
-                            }.buttonStyle(.plain).accessibilityLabel("لون \(i + 1)")
-                        }
-                    }
-                }
-                Section { TextField("بلا حد", text: $limit).keyboardType(.decimalPad) } header: { Text("الحد الشهري بالدرهم") } footer: { Text("ينبهك التطبيق عند 80% وعند تجاوزه.") }
-                if !c.aliases.isEmpty { Section { ForEach(c.aliases, id: \.self) { Text($0) } } header: { Text("تُعرف من") } footer: { Text("اسمها في المحفظة، وآخر 4 أرقام من رسائل البنك.") } }
-                if store.cards.count > 1 && store.card(c.id) != nil {
-                    Section { ForEach(store.cards.filter { $0.id != c.id }) { o in Button("ادمجها مع \(o.name)") { into = o.id; askMerge = true } } } header: { Text("بطاقة مكررة؟") } footer: { Text("تنتقل كل عملياتها إلى البطاقة الأخرى.") }
-                }
-                if store.card(c.id) != nil { Section { Button("حذف البطاقة وعملياتها", role: .destructive) { askDelete = true } } }
+                looks
+                more
             }
             .navigationTitle("البطاقة").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,11 +186,38 @@ struct EditCard: View {
     }
 }
 
+extension EditCard {
+    @ViewBuilder private var looks: some View {
+                Section("الاسم والهدف") { TextField("اسم البطاقة", text: $c.name); TextField("هدفها، مثل: البقالة اليومية", text: $c.purpose) }
+                Section("اللون") {
+                    HStack(spacing: 6) {
+                        ForEach(Palette.cards.indices, id: \.self) { i in
+                            Button { c.color = i } label: {
+                                Circle().fill(Palette.card(i)).frame(width: 32, height: 32)
+                                    .overlay { if c.color == i { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }.frame(maxWidth: .infinity, minHeight: 44)
+                            }.buttonStyle(.plain).accessibilityLabel("لون \(i + 1)")
+                        }
+                    }
+                }
+    }
+    @ViewBuilder private var more: some View {
+                Section { TextField("بلا حد", text: $limit).keyboardType(.decimalPad) } header: { Text("الحد الشهري بالدرهم") } footer: { Text("ينبهك التطبيق عند 80% وعند تجاوزه.") }
+                if !c.aliases.isEmpty { Section { ForEach(c.aliases, id: \.self) { Text($0) } } header: { Text("تُعرف من") } footer: { Text("اسمها في المحفظة، وآخر 4 أرقام من رسائل البنك.") } }
+                if store.cards.count > 1 && store.card(c.id) != nil {
+                    Section { ForEach(store.cards.filter { $0.id != c.id }) { o in Button("ادمجها مع \(o.name)") { into = o.id; askMerge = true } } } header: { Text("بطاقة مكررة؟") } footer: { Text("تنتقل كل عملياتها إلى البطاقة الأخرى.") }
+                }
+                if store.card(c.id) != nil { Section { Button("حذف البطاقة وعملياتها", role: .destructive) { askDelete = true } } }
+    }
+}
+
 struct EditCat: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let c: Cat?
-    @State private var name = "", icon = "bag.fill", color = 0, askDelete = false
+    @State private var name = ""
+    @State private var icon = "bag.fill"
+    @State private var color = 0
+    @State private var askDelete = false
 
     var body: some View {
         NavigationStack {
@@ -199,17 +227,8 @@ struct EditCat: View {
                         Image(systemName: icon).font(.title2).foregroundStyle(.white).frame(width: 54, height: 54).background(Palette.cat(color), in: .rect(cornerRadius: 14))
                         TextField("اسم التصنيف", text: $name).font(.title3.weight(.semibold)).padding(14).background(Color.card, in: .rect(cornerRadius: 14))
                     }
-                    grid(Array(Palette.cats.indices), 6) { i in
-                        Button { color = i } label: { Circle().fill(Palette.cat(i)).frame(width: 34, height: 34).overlay { if color == i { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }.frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(.plain).accessibilityLabel("لون \(i + 1)")
-                    }.panel(10)
-                    grid(Array(Defaults.icons.indices), 6) { i in
-                        let on = icon == Defaults.icons[i]
-                        Button { icon = Defaults.icons[i] } label: {
-                            Image(systemName: Defaults.icons[i]).font(.system(size: 18)).foregroundStyle(on ? .white : Color.ink).frame(width: 44, height: 44)
-                                .background(on ? Palette.cat(color) : .clear, in: .rect(cornerRadius: 11)).frame(maxWidth: .infinity)
-                        }.buttonStyle(.plain)
-                    }.panel(10)
+                    colors
+                    symbols
                     if c != nil { Button("حذف التصنيف", role: .destructive) { askDelete = true }.frame(maxWidth: .infinity, minHeight: 44) }
                 }.padding(18)
             }
@@ -224,6 +243,21 @@ struct EditCat: View {
             .alert("حذف التصنيف؟", isPresented: $askDelete) { Button("حذف", role: .destructive) { if let c { store.deleteCat(c) }; dismiss() }; Button("إلغاء", role: .cancel) {} } message: { Text("عملياته تبقى وترجع بلا تصنيف.") }
         }
         .onAppear { if let c { name = c.name; icon = c.icon; color = c.color } }
+    }
+    private var colors: some View {
+                    grid(Array(Palette.cats.indices), 6) { i in
+                        Button { color = i } label: { Circle().fill(Palette.cat(i)).frame(width: 34, height: 34).overlay { if color == i { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }.frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(.plain).accessibilityLabel("لون \(i + 1)")
+                    }.panel(10)
+    }
+    private var symbols: some View {
+                    grid(Array(Defaults.icons.indices), 6) { i in
+                        let on = icon == Defaults.icons[i]
+                        Button { icon = Defaults.icons[i] } label: {
+                            Image(systemName: Defaults.icons[i]).font(.system(size: 18)).foregroundStyle(on ? .white : Color.ink).frame(width: 44, height: 44)
+                                .background(on ? Palette.cat(color) : .clear, in: .rect(cornerRadius: 11)).frame(maxWidth: .infinity)
+                        }.buttonStyle(.plain)
+                    }.panel(10)
     }
     private func grid<V: View>(_ a: [Int], _ n: Int, @ViewBuilder _ v: @escaping (Int) -> V) -> some View {
         VStack(spacing: 6) { ForEach(Array(stride(from: 0, to: a.count, by: n)), id: \.self) { r in HStack(spacing: 4) { ForEach(a[r..<min(r + n, a.count)], id: \.self) { v($0) } } } }
