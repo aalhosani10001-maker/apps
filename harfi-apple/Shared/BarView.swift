@@ -7,7 +7,6 @@ final class BarView: UIView {
     var onCancelSearch: (() -> Void)?
     private let tools = UIButton(type: .system)
     private var slots: [UIButton] = []
-    private var lines: [UIView] = []
     private let query = UILabel()
     private var items: [Guess] = []
     private var results: [String] = []
@@ -35,7 +34,6 @@ final class BarView: UIView {
             slots.append(b)
             addSubview(b)
         }
-        for _ in 0..<2 { let v = UIView(); lines.append(v); addSubview(v) }
         query.textAlignment = .natural
         addSubview(query)
     }
@@ -44,7 +42,7 @@ final class BarView: UIView {
     func style(_ t: Theme, _ c: Config) {
         theme = t; cfg = c
         tools.tintColor = t.text
-        lines.forEach { $0.backgroundColor = t.sub.withAlphaComponent(0.3) }
+        tools.backgroundColor = t.special
         query.textColor = t.text
         paint()
     }
@@ -86,10 +84,9 @@ final class BarView: UIView {
             let g = items[i]
             b.setTitle(g.literal ? "«\(g.text)»" : g.text, for: .normal)
             b.accessibilityLabel = g.text
-            b.setTitleColor(g.correction ? theme.text : theme.text.withAlphaComponent(0.86), for: .normal)
-            b.titleLabel?.font = .systemFont(ofSize: g.emoji ? 24 : 17, weight: g.correction ? .bold : .regular)
-            b.backgroundColor = g.correction ? theme.key : .clear
-            b.layer.cornerRadius = 10
+            b.setTitleColor(g.correction ? theme.onAccent(cfg) : theme.text.withAlphaComponent(0.9), for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: g.emoji ? 22 : 16, weight: g.correction ? .bold : .regular)
+            b.backgroundColor = g.correction ? theme.accent(cfg) : theme.special
         }
         setNeedsLayout()
     }
@@ -97,20 +94,20 @@ final class BarView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let h = bounds.height
-        tools.frame = CGRect(x: 2, y: 0, width: 44, height: h)
-        let x0: CGFloat = 48, w = bounds.width - x0 - 6
+        let ph = min(34, h - 6), py = (h - ph) / 2
+        tools.frame = CGRect(x: 5, y: py, width: 42, height: ph)
+        tools.layer.cornerRadius = ph / 2
+        let x0: CGFloat = 50, w = bounds.width - x0 - 3
         if searching {
             query.frame = CGRect(x: x0, y: 0, width: w * 0.36, height: h)
             let c = (w * 0.64) / 6
             for i in 0..<8 { slots[i].frame = CGRect(x: x0 + w * 0.36 + CGFloat(i) * c, y: 2, width: c, height: h - 4) }
-            lines.forEach { $0.isHidden = true }
             return
         }
         let n = max(1, items.count), c = w / CGFloat(n)
-        for i in 0..<8 { slots[i].frame = CGRect(x: x0 + CGFloat(i) * c + 2, y: 5, width: c - 4, height: h - 10) }
-        for (i, l) in lines.enumerated() {
-            l.isHidden = i >= n - 1
-            l.frame = CGRect(x: x0 + CGFloat(i + 1) * c - 0.5, y: h * 0.3, width: 1, height: h * 0.4)
+        for i in 0..<8 {
+            slots[i].frame = CGRect(x: x0 + CGFloat(i) * c + 2.5, y: py, width: c - 5, height: ph)
+            slots[i].layer.cornerRadius = ph / 2
         }
     }
 }

@@ -7,6 +7,8 @@ class Panel: UIView {
     private let back = UIButton(type: .system), del = UIButton(type: .system)
     private let name = UILabel()
     private var extra: [UIButton] = []
+    private var pages: [UIButton] = []
+    private var page = 0
     private var timer: Timer?
 
     init(core: KeyboardCore, title: String) {
@@ -47,8 +49,29 @@ class Panel: UIView {
         extra.append(b)
         addSubview(b)
     }
+    /// التنقل بين صفحة الإيموجي وصفحة الصور المتحركة
+    func addPages(selected: Int) {
+        page = selected
+        for (i, t) in ["إيموجي", "متحركة"].enumerated() {
+            let b = UIButton(type: .custom)
+            b.setTitle(t, for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+            b.accessibilityIdentifier = "page\(i)"
+            b.addAction(UIAction { [weak self] _ in
+                guard let self, let core = self.core, i != self.page else { return }
+                core.keysFeedback()
+                core.open(i == 0 ? EmojiPanel(core: core) : GifPanel(core: core))
+            }, for: .touchUpInside)
+            pages.append(b)
+            addSubview(b)
+        }
+    }
     func restyle() {
         guard let core else { return }
+        for (i, b) in pages.enumerated() {
+            b.backgroundColor = i == page ? core.theme.accent(core.cfg) : core.theme.special
+            b.setTitleColor(i == page ? core.theme.onAccent(core.cfg) : core.theme.text, for: .normal)
+        }
         backgroundColor = core.theme.bg
         name.textColor = core.theme.text
         ([back, del] + extra).forEach { $0.tintColor = core.theme.text }
@@ -59,6 +82,11 @@ class Panel: UIView {
         back.frame = CGRect(x: 2, y: 0, width: 48, height: h)
         del.frame = CGRect(x: bounds.width - 50, y: 0, width: 48, height: h)
         for (i, b) in extra.enumerated() { b.frame = CGRect(x: bounds.width - 98 - CGFloat(i) * 46, y: 0, width: 46, height: h) }
+        let pw = min(84, (bounds.width - 160) / 2), px = (bounds.width - 98 + 52) / 2
+        for (i, b) in pages.enumerated() {   // الإيموجي على اليمين
+            b.frame = CGRect(x: px + (i == 0 ? 3 : -pw - 3), y: 5, width: pw, height: 32)
+            b.layer.cornerRadius = 16
+        }
         name.frame = CGRect(x: 100, y: 0, width: bounds.width - 200, height: h)
         body.frame = CGRect(x: 0, y: h, width: bounds.width, height: bounds.height - h - 2)
     }

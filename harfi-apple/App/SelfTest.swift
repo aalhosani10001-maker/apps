@@ -77,6 +77,26 @@ enum SelfTest {
             out.append((r == b ? "✓ " : "✗ ") + "تحسين | " + r)
         }
         out.append(TextOps.kashida("السلام عليكم") + " " + (Emoji.shared.search("قلب").prefix(5).joined()) + " " + (Emoji.shared.search("heart").prefix(5).joined()) + " " + Emoji.shared.search("سيارة").prefix(4).joined())
+        // المتحركة
+        let gifs = Gifs.shared.items
+        let okGif = gifs.count == 24 && gifs.allSatisfy { g in g.data.map { Gifs.frames($0, size: 60).count > 8 } ?? false }
+        if !okGif { bad += 1 }
+        out.append((okGif ? "✓ " : "✗ ") + "الصور المتحركة \(gifs.count)")
+        if let g = gifs.first { Gifs.copy(g) }
+        let copied = UIPasteboard.general.data(forPasteboardType: "com.compuserve.gif")?.count ?? 0
+        if copied < 1000 { bad += 1 }
+        out.append((copied > 1000 ? "✓ " : "✗ ") + "نسخ الصورة المتحركة \(copied)")
+        let mineBefore = Gifs.shared.mine.count
+        let added = Gifs.shared.addFromClipboard()
+        let okAdd = added && Gifs.shared.mine.count == mineBefore + 1
+        if let m = Gifs.shared.mine.first, okAdd { Gifs.shared.remove(m) }
+        if !okAdd || Gifs.shared.mine.count != mineBefore { bad += 1 }
+        out.append((okAdd ? "✓ " : "✗ ") + "إضافة صورة وحذفها")
+        // إعدادات النسخة القديمة تنتقل للشكل الجديد وتبقى رموز المستخدم
+        let old = Config.decode(Data(#"{"theme":"gray","accent":"mono","corner":0.5,"symbols":{"ar":{"ش":"⭐️"}}}"#.utf8))
+        let okOld = old?.accent == "mint" && old?.theme == "gray" && old?.symbols["ar"]?["ش"] == "⭐️"
+        if !okOld { bad += 1 }
+        out.append((okOld ? "✓ " : "✗ ") + "ترقية الإعدادات")
         // زمن الضغطة
         reset("ar"); let t0 = Date(); press("السلام عليكم ورحمه الله كيف حالك اليوم "); out.append("زمن الحرف \(Int(Date().timeIntervalSince(t0) * 1000 / 38)) مللي")
         out.insert(bad == 0 ? "نجح الكل" : "أخطاء: \(bad)", at: 0)

@@ -36,12 +36,13 @@ struct Config: Codable, Equatable {
     var clipboard = true
     var clipAuto = false
     // المظهر
-    var theme = "black"
+    var look = 2   // إصدار الشكل: 2 = الشكل المعتمد في 1.1.0
+    var theme = "gray"
     var followSystem = false
-    var accent = "mono"
+    var accent = "mint"
     var height = 1.0
     var letterSize = 1.0
-    var corner = 0.5
+    var corner = 0.62
     var gap = 0.5
     var keyShapes = true
     var bold = false
@@ -70,6 +71,7 @@ struct Config: Codable, Equatable {
               var dict = (try? JSONSerialization.jsonObject(with: base)) as? [String: Any],
               let saved = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
         for (k, v) in saved where !(v is NSNull) { dict[k] = v }
+        if saved["look"] == nil { dict["accent"] = "mint"; dict["corner"] = 0.62 }   // من النسخ الأقدم إلى الشكل الجديد مرة واحدة
         guard let merged = try? JSONSerialization.data(withJSONObject: dict),
               var c = try? JSONDecoder().decode(Config.self, from: merged) else { return nil }
         c.langs = c.langs.filter { Layouts.byID[$0] != nil }

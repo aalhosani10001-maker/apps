@@ -78,7 +78,7 @@ final class KeyboardCore: UIView, KeysDelegate {
         keys.lang = engine.lang
         let s = CGFloat(c.height)
         keys.pitch = (compact ? 38 : pad ? 62 : 51) * s
-        keys.numPitch = (compact ? 34 : pad ? 54 : 43) * s
+        keys.numPitch = (compact ? 32 : pad ? 50 : 38) * s
         if old.clipboard != c.clipboard || clips.items.isEmpty { clips = SharedBox.clips() }
         restyle()
         onHeight?(wantedHeight)

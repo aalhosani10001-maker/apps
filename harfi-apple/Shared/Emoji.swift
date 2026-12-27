@@ -88,6 +88,7 @@ final class EmojiPanel: Panel, UICollectionViewDataSource, UICollectionViewDeleg
             tabs.append(b)
             body.addSubview(b)
         }
+        addPages(selected: 0)
         addHeaderButton("magnifyingglass", "بحث") { [weak core] in core?.beginSearch() }
         grid.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(skins(_:))))
     }

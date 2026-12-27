@@ -223,9 +223,9 @@ final class KeysView: UIView {
             let r = cap(k), down = held.contains(i)
             let rad = min(r.height / 2, 3 + CGFloat(cfg.corner) * 13)
             let input = k.isInput || k.kind == .space
-            var fill = input ? theme.key : theme.special, ink = theme.text
+            var fill = input && k.kind != .digit ? theme.key : theme.special, ink = k.kind == .digit ? theme.text.withAlphaComponent(0.85) : theme.text
             if k.kind == .shift, shift != .off { fill = accent; ink = theme.onAccent(cfg) }
-            if k.kind == .ret, retActive { fill = accent; ink = theme.onAccent(cfg) }
+            if k.kind == .ret { fill = accent; ink = theme.onAccent(cfg) }
             if down { fill = theme.pressed; ink = theme.text }
             if !k.base.isEmpty, k.base == picked { fill = accent; ink = theme.onAccent(cfg) }
             if cfg.keyShapes || down || fill == accent {
@@ -248,7 +248,7 @@ final class KeysView: UIView {
             var size: CGFloat, weight: UIFont.Weight = cfg.bold ? .medium : .regular
             switch k.kind {
             case .char: size = min(r.height * 0.56, lang.cols > 11 ? 21 : 23.5) * CGFloat(cfg.letterSize)
-            case .digit: size = min(r.height * 0.58, 20) * CGFloat(cfg.letterSize)
+            case .digit: size = min(r.height * 0.58, 17) * CGFloat(cfg.letterSize)
             case .symbol, .punct: size = 20 * CGFloat(cfg.letterSize)
             case .space: size = 13
             case .lang: size = 14; weight = .semibold
@@ -269,7 +269,7 @@ final class KeysView: UIView {
             text(k.label, size, weight, color, CGPoint(x: r.midX, y: r.midY - (showHint ? r.height * 0.13 : 0)), k.kind == .char ? r.width * 0.84 : r.width - 4)
             if showHint {
                 let h = k.hint.count > 3 ? String(k.hint.prefix(2)) + "…" : k.hint
-                text(h, min(11, r.height * 0.26), .medium, theme.sub, CGPoint(x: r.midX, y: r.maxY - r.height * 0.17), r.width - 2)
+                text(h, min(11, r.height * 0.26), .medium, fill == accent ? ink : theme.dark ? accent : theme.sub, CGPoint(x: r.midX, y: r.maxY - r.height * 0.17), r.width - 2)
             }
         }
     }
