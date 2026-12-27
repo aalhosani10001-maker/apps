@@ -1,0 +1,25 @@
+import Foundation
+var bad = 0
+func eq<T: Equatable>(_ a: T, _ b: T, _ n: String) { if a != b { bad += 1; print("خطأ \(n): \(a) ≠ \(b)") } }
+typealias M = Parse.Money
+eq(Parse.money("AED 25.50"), M(fils: 2550, cur: "AED"), "1")
+eq(Parse.money("AED\u{A0}1,234.50"), M(fils: 123450, cur: "AED"), "2")
+eq(Parse.money("١٢٫٥٠ د.إ.\u{200F}"), M(fils: 1250, cur: "AED"), "3")
+eq(Parse.money("25.5"), M(fils: 2550, cur: "AED"), "4")
+eq(Parse.money("$9.99"), M(fils: 999, cur: "USD"), "5")
+eq(Parse.money("1.234,50 €"), M(fils: 123450, cur: "EUR"), "6")
+eq(Parse.money("OMR 1.250"), M(fils: 125, cur: "OMR"), "7")
+eq(Parse.money("1,000"), M(fils: 100000, cur: "AED"), "8")
+eq(Parse.money(""), nil, "9"); eq(Parse.money("0.0"), nil, "10"); eq(Parse.money(nil), nil, "11")
+let a = Parse.bank("Purchase of AED 125.75 with Credit Card ending 1234 at CARREFOUR CITY, DUBAI. Avl Cr. Limit is AED 8,500.00")
+eq(a?.money, M(fils: 12575, cur: "AED"), "b1"); eq(a?.merchant, "CARREFOUR CITY", "b2"); eq(a?.last4, "1234", "b3")
+let b = Parse.bank("تمت عملية شراء بمبلغ 45.00 درهم ببطاقتك المنتهية بـ 9876 لدى تابي بتاريخ 12/12/2026. الرصيد المتاح 900.00 درهم")
+eq(b?.money, M(fils: 4500, cur: "AED"), "c1"); eq(b?.merchant, "تابي", "c2"); eq(b?.last4, "9876", "c3")
+let c = Parse.bank("Your card XX4321 was used for USD 12.99 at 10:20 at NETFLIX.COM on 01/12/2026")
+eq(c?.money, M(fils: 1299, cur: "USD"), "d1"); eq(c?.last4, "4321", "d2"); eq(c?.merchant, "NETFLIX.COM", "d3")
+eq(Parse.bank("Your OTP is 123456 for purchase of AED 50 at NOON"), nil, "e1")
+eq(Parse.bank("Your transaction of AED 50 at NOON was declined"), nil, "e2")
+eq(Parse.bank("AED 9000 has been credited to your account"), nil, "e3")
+eq(Parse.bank("Available balance AED 500.00. You spent AED 20.00 at ZOOM"), Parse.bank("You spent AED 20.00 at ZOOM"), "e4")
+eq(Parse.key("Carrefour City 0123 - Dubai"), Parse.key("CARREFOUR CITY"), "k1")
+print(bad == 0 ? "نجح فحص التحليل" : "فشل \(bad)"); exit(bad == 0 ? 0 : 1)
