@@ -5,7 +5,7 @@ Q=["qwertyuiop","asdfghjkl","zxcvbnm"]
 def alts(s): return {p[0]:p[2:].split() if ' ' in p[2:] else list(p[2:]) for p in s.split('|') if p}
 latin="a=àáâäãåā|c=çć|e=éèêëēę|i=íìîïī|n=ñń|o=óòôöõøō|s=ßśš|u=úùûüū|y=ýÿ|z=žźż|l=ł"
 L=[
- dict(id="ar",name="العربية",short="ع",space="العربية",rtl=True,rows=["ضصثقفغعهخحج","شسيبلاتنمكط","ذءؤرىةوزظد"],
+ dict(id="ar",name="العربية",short="ع",space="العربية",rtl=True,rows=["ضصثقفغعهخحج","شسيبلاتنمكة","ءظطذدزروى"],
       alts=alts("ا=أإآٱ|ي=ئى|و=ؤ|ه=ةۀ|ل=لا لأ لإ لآ|ك=گ|ج=چ|ب=پ|ف=ڤ|ء=ئأإؤ|ى=ئي|ز=ژ|ت=ةـ|ة=ه|د=ذ|س=ش|ص=ض|ط=ظ")),
  dict(id="en",name="English",short="EN",space="English",rows=Q,alts=alts(latin)),
  dict(id="fr",name="Français",short="FR",space="Français",rows=["azertyuiop","qsdfghjklm","wxcvbn'"],alts=alts("a=àâæáä|e=éèêë|i=îïí|o=ôœóö|u=ùûüú|c=ç|y=ÿ|n=ñ")),
