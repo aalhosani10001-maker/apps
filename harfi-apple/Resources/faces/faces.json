@@ -1,0 +1,961 @@
+[
+{
+"f": "n000",
+"t": "وجه بدموع فرح",
+"k": "وجه بدموع فرح المشاعر والوجوه الفرح دموع ضحك قهقه مضحك هههه عليه يبكي يضحك face with tears of joy crying feels funny haha happy hehe hilarious laugh lmao lol rofl roflmao tear",
+"c": 10,
+"e": "😂"
+},
+{
+"f": "n001",
+"t": "وجه ضاحك يتدحرج على الأرض",
+"k": "وجه ضاحك يتدحرج على الأرض أرض المشاعر والضحك بالدموع بكاء تبكي تدحرج دمعة دموع الفرح سعيد ضحك فرح مش قادر مضحك ههه يا نهار يبكي rolling on the floor laughing crying face funny haha happy hehe hilarious joy laugh lmao lol rofl roflmao tear",
+"c": 10,
+"e": "🤣"
+},
+{
+"f": "n002",
+"t": "وجه مبتسم بعينين مغلقتين",
+"k": "وجه مبتسم بعينين مغلقتين ابتسامة بأعين مغلقة بفم مفتوح وأعين راض ضحك فم قهقه ههه محدقتين يبتسم grinning squinting face closed eyes haha hahaha happy laugh lol mouth open rofl smile smiling",
+"c": 10,
+"e": "😆"
+},
+{
+"f": "n003",
+"t": "وجه مبتسم بعينين باسمتين",
+"k": "وجه مبتسم بعينين باسمتين أعين مبتسمة ابتسام ابتسامة بفم مفتوح وأعين باسمة عين فرح فم مبسوط grinning face with smiling eyes eye grin happy laugh lol mouth open smile",
+"c": 10,
+"e": "😄"
+},
+{
+"f": "n004",
+"t": "وجه مشرق بعينين باسمتين",
+"k": "وجه مشرق بعينين باسمتين أسنان أعين مبتسمة إشراقة ابتسامة عين عيون نايس بأعين باسمة مع عينين مبتسمتين يبتسم beaming face with smiling eyes eye grin grinning happy nice smile teeth",
+"c": 10,
+"e": "😁"
+},
+{
+"f": "n005",
+"t": "وجه مبتسم بفم مفتوح وعرق بارد",
+"k": "وجه مبتسم بفم مفتوح وعرق بارد ابتسامة ولكن بعرق سترس عرق مبسوط متوتر مضطرب موتور grinning face with sweat cold dejected excited mouth nervous open smile smiling stress stressed",
+"c": 10,
+"e": "😅"
+},
+{
+"f": "n006",
+"t": "وجه بابتسامة عريضة",
+"k": "وجه بابتسامة عريضة أسنان ابتسام ابتسامة سعيد ضحك فرح فرحان مبتسم grinning face cheerful cheery grin happy laugh nice smile smiling teeth",
+"c": 10,
+"e": "😀"
+},
+{
+"f": "n007",
+"t": "وجه باسم بعينين باسمتين",
+"k": "وجه باسم بعينين باسمتين أعين مبتسمة ابتسام ابتسامة وأعين بتسم بسمة خجول راض عين عيون متورد smiling face with eyes blush eye glad satisfied smile",
+"c": 10,
+"e": "😊"
+},
+{
+"f": "n008",
+"t": "وجه بابتسامة بسيطة",
+"k": "وجه بابتسامة بسيطة ابتسامة طفيفة سعيد فرح slightly smiling face happy smile",
+"c": 10,
+"e": "🙂"
+},
+{
+"f": "n009",
+"t": "وجه يغمز",
+"k": "وجه يغمز جذاب غمزة مثير winking face flirt heartbreaker sexy slide tease wink winks",
+"c": 10,
+"e": "😉"
+},
+{
+"f": "n010",
+"t": "وجه بلسان متدلٍ وعين غامزة",
+"k": "وجه بلسان متدلٍ وعين غامزة بضحك عين غريب غمزة لسان بارز متدلي مع ممدود مجرد تشويق مجنون مزحة مضحك نكتة يضحك winking face with tongue crazy epic eye funny joke loopy nutty party stuck-out wacky weirdo wink yolo",
+"c": 10,
+"e": "😜"
+},
+{
+"f": "n011",
+"t": "وجه غريب الشكل",
+"k": "وجه غريب الشكل أخوت صغير عين عيون مجنونة الأطوار مجنون zany face crazy eye eyes goofy large small",
+"c": 10,
+"e": "🤪"
+},
+{
+"f": "n012",
+"t": "وجه بعينين مغلقتين ولسان متدلٍ",
+"k": "وجه بعينين مغلقتين ولسان متدلٍ أعين مغلقة عين عيون غير معقول لا يصدق لسان وأعين متدلي ممدود مش مقرف مقزز نكهة محدقتين بارز يا إلهي الله squinting face with tongue closed eye eyes gross horrible omg stuck-out taste whatever yolo",
+"c": 10,
+"e": "😝"
+},
+{
+"f": "n013",
+"t": "وجه بلسان متدلٍ",
+"k": "وجه بلسان متدلٍ احتفال حفلة عظيم كول لسان بارز ممدود face with tongue awesome cool nice party stuck-out sweet",
+"c": 10,
+"e": "😛"
+},
+{
+"f": "n014",
+"t": "وجه قطة مبتسم بعينين باسمتين",
+"k": "وجه قطة مبتسم بعينين باسمتين ابتسام ابتسامة عريضة بأعين باسمة بسينة بيسة حيوان عين عيون قط هر هرة وعيون مبتسمة grinning cat with smiling eyes animal eye face grin smile",
+"c": 10,
+"e": "😸"
+},
+{
+"f": "n015",
+"t": "وجه قطة بدموع فرح",
+"k": "وجه قطة بدموع فرح بسينة بيسة حيوان دمعة دموع ضحك مضحك هر ههه cat with tears of joy animal face laugh laughing lol tear",
+"c": 10,
+"e": "😹"
+},
+{
+"f": "n016",
+"t": "وجه مهرج",
+"k": "وجه مهرج clown face",
+"c": 10,
+"e": "🤡"
+},
+{
+"f": "n017",
+"t": "وجه مبتسم بنظارة شمس",
+"k": "وجه مبتسم بنظارة شمس ابتسام ابتسامة مع نظارة استرخاء بحر بسمة جذاب ربح رزة عوينات فلة كول نظارات شمسية يبتسم يربح smiling face with sunglasses awesome beach bright bro chilling cool rad relaxed shades slay smile style swag win",
+"c": 10,
+"e": "😎"
+},
+{
+"f": "n018",
+"t": "وجه عبقري",
+"k": "وجه عبقري خبير دافور ذكي ماهر نابغ نظارات nerd face brainy clever expert geek gifted glasses intelligent smart",
+"c": 10,
+"e": "🤓"
+},
+{
+"f": "n019",
+"t": "قلب أحمر",
+"k": "قلب أحمر احبك بحبك حب رمز غرام احمر يحب red heart emotion love",
+"c": 11,
+"e": "❤️"
+},
+{
+"f": "n020",
+"t": "وجه مبتسم مع عينين على شكل قلب",
+"k": "وجه مبتسم مع عينين على شكل قلب أعين ابتسام بسمة حب رومانس رومنس عين عيون غرام قلوب مغروم بعيون smiling face with heart-eyes 143 bae eye feels hearts ily kisses love romance romantic smile xoxo",
+"c": 11,
+"e": "😍"
+},
+{
+"f": "n021",
+"t": "وجه مبتسم مع ثلاثة قلوب",
+"k": "وجه مبتسم مع ثلاثة قلوب أحب أعشق إعجاب ابتسامة باسم حب رومانسية عاشق عشق غرام قلب محب معجب مغرم يحب smiling face with hearts 3 adore crush heart ily love romance smile you",
+"c": 11,
+"e": "🥰"
+},
+{
+"f": "n022",
+"t": "وجه يرسل قبلة",
+"k": "وجه يرسل قبلة اشتقت لك بوسة حب رومانس رومانسي رومنسي طرح قبلات غرام قبل قلب ليل يطرح وحشني face blowing a kiss adorbs bae flirt heart ily love lover miss muah romantic smooch xoxo you",
+"c": 11,
+"e": "😘"
+},
+{
+"f": "n023",
+"t": "وجه بعينين على شكل نجمة",
+"k": "وجه بعينين على شكل نجمة أعين بسمة عينان عيون فرح فرحان قهقه مبسوط منفعل نجوم ههه واو star-struck excited eyes face grinning smile star starry-eyed wow",
+"c": 11,
+"e": "🤩"
+},
+{
+"f": "n024",
+"t": "وجه قطة مبتسم بعينين على شكل قلب",
+"k": "وجه قطة مبتسم بعينين على شكل قلب أعين ابتسامة وأعين بسمة بسين حب حيوان عينان عيون قط قلوب هر هرة بعين smiling cat with heart-eyes animal eye face heart love smile",
+"c": 11,
+"e": "😻"
+},
+{
+"f": "n025",
+"t": "قلبان",
+"k": "قلبان 143 xoxo أحبة احبك حب حياتي رومنسية سنوية عطف غرام في الحب مشاعر مواعدة two hearts anniversary date dating emotion heart ily kisses love loving",
+"c": 11,
+"e": "💕"
+},
+{
+"f": "n026",
+"t": "قلب لامع",
+"k": "قلب لامع xoxo إثارة احبك تصبح على خير حب حياتي رمز صباح قبلات مشاعر sparkling heart 143 emotion excited good ily kisses morning night sparkle",
+"c": 11,
+"e": "💖"
+},
+{
+"f": "n027",
+"t": "قلب ينمو",
+"k": "قلب ينمو xoxo إثارة اثارة بحبك اكتر تشويق توتر حب قلبي عم بخبط بنطنط مشاعر موتر ينبض growing heart 143 emotion excited heartpulse ily kisses muah nervous pulse",
+"c": 11,
+"e": "💗"
+},
+{
+"f": "n028",
+"t": "قلب يخفق",
+"k": "قلب يخفق حب خفقان غرام مشاعر نبض beating heart 143 cardio emotion heartbeat ily love pulsating pulse",
+"c": 11,
+"e": "💓"
+},
+{
+"f": "n029",
+"t": "قلب وسهم",
+"k": "قلب وسهم حب رومانس رومنس سهم عشاق غرام فالنتاين مشاعر heart with arrow 143 adorbs cupid date emotion ily love romance valentine",
+"c": 11,
+"e": "💘"
+},
+{
+"f": "n030",
+"t": "قلوب تدور حول بعضها",
+"k": "قلوب تدور حول بعضها جذاب حب قلب دوار مثير مشاعر revolving hearts 143 adorbs anniversary emotion heart",
+"c": 11,
+"e": "💞"
+},
+{
+"f": "n031",
+"t": "قلب أزرق",
+"k": "قلب أزرق احبك حب رومانس رومانسي رومنس رومنسية غرام مشاعر blue heart 143 emotion ily love romance",
+"c": 11,
+"e": "💙"
+},
+{
+"f": "n032",
+"t": "قلب أخضر",
+"k": "قلب أخضر احبك حب رومنسية غرام مشاعر green heart 143 emotion ily love romantic",
+"c": 11,
+"e": "💚"
+},
+{
+"f": "n033",
+"t": "قلب أرجواني",
+"k": "قلب أرجواني ١٤٣ احبك ارجواني رمز مشاعر موف purple heart 143 bestest emotion ily love",
+"c": 11,
+"e": "💜"
+},
+{
+"f": "n034",
+"t": "قلب أسود",
+"k": "قلب أسود شر شرير black heart evil wicked",
+"c": 11,
+"e": "🖤"
+},
+{
+"f": "n035",
+"t": "قلب يحترق",
+"k": "قلب يحترق القلب المقدس حب حريق عشق heart on fire burn love lust sacred",
+"c": 11,
+"e": "❤️‍🔥"
+},
+{
+"f": "n036",
+"t": "وردة",
+"k": "وردة احمر اناقة جمال جميل زهرة عيد الحب العشاق نبات rose beauty elegant flower love plant red valentine",
+"c": 11,
+"e": "🌹"
+},
+{
+"f": "n037",
+"t": "وجه يحبس دموعه",
+"k": "وجه يحبس دموعه امتنان بكاء حزين دموع الفرحة غاضب فخور مشاعر مقاومة face holding back tears admiration aww cry embarrassed feelings grateful gratitude joy please proud resist sad",
+"c": 11,
+"e": "🥹"
+},
+{
+"f": "n038",
+"t": "وجه يعانق بابتسامة",
+"k": "وجه يعانق بابتسامة ابتسامة سعيد عبوطة عناق غمرة مبسوط يد smiling face with open hands hug hugging",
+"c": 11,
+"e": "🤗"
+},
+{
+"f": "n039",
+"t": "خطاب حب",
+"k": "خطاب حب رسالة عليها قلب رومانس رومانسية رومنس عيد الحب غرام love letter heart mail romance valentine",
+"c": 11,
+"e": "💌"
+},
+{
+"f": "n040",
+"t": "وجه يبكي بكاءً مرتفعًا",
+"k": "وجه يبكي بكاءً مرتفعًا بكاء تعيس حزن حزين دموع صراخ loudly crying face bawling cry sad sob tear tears unhappy",
+"c": 12,
+"e": "😭"
+},
+{
+"f": "n041",
+"t": "وجه يبكي",
+"k": "وجه يبكي اشتقت اشتياق بكاء تعيس حزين دمعة دموع شوق مش مبسوط باك crying face awful cry feels miss sad tear triste unhappy",
+"c": 12,
+"e": "😢"
+},
+{
+"f": "n042",
+"t": "وجه ملتمس",
+"k": "وجه ملتمس أعين كبيرة استعطاف تحديق تذلل توسل حزين رجاء رحمة عيون جاحظة لم لا ما المانع مُحدِّق محملق يبرّق يحملق يرجو يستعطف pleading face begging big eyes mercy not please pretty puppy sad why",
+"c": 12,
+"e": "🥺"
+},
+{
+"f": "n043",
+"t": "وجه متأمل",
+"k": "وجه متأمل تأمل تعاسة تعيس حزن حزين خائب خاب أملي خسارة خسران مخيب مكتئب موت وفاة pensive face awful bored dejected died disappointed losing lost sad sucks",
+"c": 12,
+"e": "😔"
+},
+{
+"f": "n044",
+"t": "قلب مكسور",
+"k": "قلب مكسور انكسار حزين فارط منفطر مؤسف محزن مشاعر الخاطر وحيد broken heart break crushed emotion heartbroken lonely sad",
+"c": 12,
+"e": "💔"
+},
+{
+"f": "n045",
+"t": "وجه مشتاط غضبًا",
+"k": "وجه مشتاط غضبًا أحمر جنون غاضب غضب غضبان متجهم الوجه مجنون مقطب هائج ومتجهم enraged face anger angry feels mad maddening pouting rage red shade unhappy upset",
+"c": 12,
+"e": "😡"
+},
+{
+"f": "n046",
+"t": "وجه بأنف يصدر بخارًا",
+"k": "وجه بأنف يصدر بخارًا بخار جنون عصبي غاضب غضب فوز مجنون مش مبسوط معصب نصر face with steam from nose anger angry feels fume fuming furious fury mad triumph unhappy won",
+"c": 12,
+"e": "😤"
+},
+{
+"f": "n047",
+"t": "وجه مع رموز على الفم",
+"k": "وجه مع رموز على الفم رقابة سب سباب شتائم شتم عصبي غاضب غضب غضبان لعن مسبات يسب يشتم face with symbols on mouth censor cursing cussing mad pissed swearing",
+"c": 12,
+"e": "🤬"
+},
+{
+"f": "n048",
+"t": "وجه بعينين تدوران",
+"k": "وجه بعينين تدوران أعين أف أوف المشاعر والوجوه بالعينين الدوارة طوافة عين عينان عيون بأعين دوارة يووه face with rolling eyes eyeroll shade ugh whatever",
+"c": 12,
+"e": "🙄"
+},
+{
+"f": "n049",
+"t": "وجه غير مستمتع",
+"k": "وجه غير مستمتع تعيس غضبان سعيد غيران غيور ملل ممل unamused face ... bored fine jealous jel jelly pissed smh ugh uhh unhappy weird whatever",
+"c": 12,
+"e": "😒"
+},
+{
+"f": "n050",
+"t": "وجه متعب",
+"k": "وجه متعب احساس تعب تعبان حزين عطس مجهد مرهق tired face cost feels nap sad sneeze",
+"c": 12,
+"e": "😫"
+},
+{
+"f": "n051",
+"t": "وجه مجهد",
+"k": "وجه مجهد تعبان تعيس جائع غضب غضبان متعب مرهق نعس نعسان ضجر weary face crying fail feels hungry mad nooo sad sleepy tired unhappy",
+"c": 12,
+"e": "😩"
+},
+{
+"f": "n052",
+"t": "وجه متثائب",
+"k": "وجه متثائب تثاؤب ضيق غير متحمس متعب متململ ملل نعسان يتثاءب yawning face bedtime bored goodnight nap night sleep sleepy tired whatever yawn zzz",
+"c": 12,
+"e": "🥱"
+},
+{
+"f": "n053",
+"t": "وجه نائم",
+"k": "وجه نائم المشاعر ووجوه النوم والنعاس تثاؤب تعبان تعسيلة شخير قيلولة مرهق نايم نعسان نوم وقت sleeping face bed bedtime good goodnight nap night sleep tired whatever yawn zzz",
+"c": 12,
+"e": "😴"
+},
+{
+"f": "n054",
+"t": "وجه مع ميزان للحرارة",
+"k": "وجه مع ميزان للحرارة ترمومتر تعبان حرارة ساخن مريض بترمومتر face with thermometer ill sick",
+"c": 12,
+"e": "🤒"
+},
+{
+"f": "n055",
+"t": "وجه يعطس",
+"k": "وجه يعطس انفلونزا حرارة حمة زكام زكمة ساخن صحة عطس مريض يرحمك الله يرحمكم sneezing face fever flu gesundheit sick sneeze",
+"c": 12,
+"e": "🤧"
+},
+{
+"f": "n056",
+"t": "وجه بعصابة رأس",
+"k": "وجه بعصابة رأس ألم إصابة جرح عصابة مضمد معصوب على الرأس face with head-bandage bandage hurt injury ouch",
+"c": 12,
+"e": "🤕"
+},
+{
+"f": "n057",
+"t": "وجه خائف يصرخ",
+"k": "وجه خائف يصرخ خرعة خوف ذعر صارخ صدمة عويل مرعوب مصدوم هلع خوفًا face screaming in fear epic fearful munch scared scream screamer shocked surprised woah",
+"c": 12,
+"e": "😱"
+},
+{
+"f": "n058",
+"t": "وجه خائف",
+"k": "وجه خائف مرعوب مهموم هم fearful face afraid anxious blame fear scared worried",
+"c": 12,
+"e": "😨"
+},
+{
+"f": "n059",
+"t": "وجه بفم مفتوح وعرق بارد",
+"k": "وجه بفم مفتوح وعرق بارد أزرق توتر خائف خوف عرق فم متوتر مرعوب مهموم يتصبب عرقًا باردًا anxious face with sweat blue cold eek mouth nervous open rushed scared yikes",
+"c": 12,
+"e": "😰"
+},
+{
+"f": "n060",
+"t": "قبول",
+"k": "قبول أعلى أوكي إبهام إشارة إصبع الأشخاص والإبهام لأعلى تمام حلو عظيم علامة كده موافق مية نعم يد thumbs up +1 good hand like thumb yes",
+"c": 13,
+"e": "👍"
+},
+{
+"f": "n061",
+"t": "رفض",
+"k": "رفض آفاا أسفل إبهام سيئ علامة كلا لا يعجبني ما مش منيح يد thumbs down -1 bad dislike good hand no nope thumb",
+"c": 13,
+"e": "👎"
+},
+{
+"f": "n062",
+"t": "يدان تصفقان",
+"k": "يدان تصفقان أصلي أيادي تزقيف تصفيق تصلي زقف صلاة صلي عظيم علامة مبروك يد تصفق يصلي clapping hands applause approval awesome clap congrats congratulations excited good great hand homie job nice prayed well yay",
+"c": 13,
+"e": "👏"
+},
+{
+"f": "n063",
+"t": "يدان مضمومتان",
+"k": "يدان مضمومتان آمين أداء صلاة أنشاء الله إشارة إنشالله استخارة ان شاء تأشير تصلي شكراً مبارك مشكور ممتن يتضرع يد يصلي folded hands appreciate ask beg blessed bow cmon five gesture hand high please pray thanks thx",
+"c": 13,
+"e": "🙏"
+},
+{
+"f": "n064",
+"t": "تشجيع",
+"k": "تشجيع إشارة احتفال اليدان تأشير تهييص رفع اليدين احتفالاً مرفوعة هيصة يد يدان raising hands celebration gesture hand hooray praise raised",
+"c": 13,
+"e": "🙌"
+},
+{
+"f": "n065",
+"t": "عضلة الذراع",
+"k": "عضلة الذراع تمارين جيم حامل أثقال رفع الأوزان رياضة عضلات قوة قوي قوية مرنة هزل flexed biceps arm beast bench bodybuilder bro curls flex gains gym jacked muscle press ripped strong weightlift",
+"c": 13,
+"e": "💪"
+},
+{
+"f": "n066",
+"t": "تلويح باليد",
+"k": "تلويح باليد أهلا إلى اللقاء انظر إلي باي بدي روح تأشير ترحيب لاحقًا مرحبا هاي هلا يد waving hand bye cya g2g greetings gtg hello hey hi later outtie ttfn ttyl wave yo you",
+"c": 13,
+"e": "👋"
+},
+{
+"f": "n067",
+"t": "علامة النصر",
+"k": "علامة النصر إشارة انتصار سلام مقص نصر يد victory hand peace v",
+"c": 13,
+"e": "✌️"
+},
+{
+"f": "n068",
+"t": "أصابع مشبكة",
+"k": "أصابع مشبكة أمنية إشارة انشاء الله انشالله حظ يد crossed fingers cross finger hand luck",
+"c": 13,
+"e": "🤞"
+},
+{
+"f": "n069",
+"t": "سبابة يشير لأعلى",
+"k": "سبابة يشير لأعلى أعلى إشارة إصبع تأشير جسد فوق يد index pointing up finger hand point this",
+"c": 13,
+"e": "☝️"
+},
+{
+"f": "n070",
+"t": "وجه يلقي التحيّة",
+"k": "وجه يلقي التحيّة احترام تحية تحيّة حسنًا عسكر مشمس نعم سيدتي سيدي saluting face good luck ma’am ok respect salute sir troops yes",
+"c": 13,
+"e": "🫡"
+},
+{
+"f": "n071",
+"t": "وجه يفكر",
+"k": "وجه يفكر أفكر تأمل تفكير thinking face chin consider hmm ponder pondering wondering",
+"c": 13,
+"e": "🤔"
+},
+{
+"f": "n072",
+"t": "وجه مع نظارة لعين واحدة",
+"k": "وجه مع نظارة لعين واحدة باهظ تحقيق تدقيق غني كلاس مونوكل أحادية face with monocle classy fancy rich stuffy wealthy",
+"c": 13,
+"e": "🧐"
+},
+{
+"f": "n073",
+"t": "وجه بحاجب مرفوع",
+"k": "وجه بحاجب مرفوع حاجب شاكك غير راض موافق كولبير لا يعجبني متفاجئ مشكك هممم مرتفع يشك face with raised eyebrow disapproval disbelief distrust emoji hmm mild skeptic skeptical skepticism surprise what",
+"c": 13,
+"e": "🤨"
+},
+{
+"f": "n074",
+"t": "وجه برأس منفجر",
+"k": "وجه برأس منفجر انفجار رأس ينفجر لا مجال يصدق متفاجئ مصدوم exploding head blown explode mind mindblown no shocked way",
+"c": 13,
+"e": "🤯"
+},
+{
+"f": "n075",
+"t": "وجه متورد",
+"k": "وجه متورد حار حرارة خجلان شوب عطاك عمرو غريب غير معقول لا أصدق ما بصدق متوفي مصاب بدوار ميت flushed face amazed awkward crazy dazed dead disbelief embarrassed geez heat hot impressed jeez what wow",
+"c": 13,
+"e": "😳"
+},
+{
+"f": "n076",
+"t": "وجه بفم مفتوح",
+"k": "وجه بفم مفتوح غير معقول فم لا أصدق يصدق متفاجئ مش مصدوم مندهش نسيت واو face with open mouth believe forgot omg shocked surprised sympathy unbelievable unreal whoa wow you",
+"c": 13,
+"e": "😮"
+},
+{
+"f": "n077",
+"t": "وجه مندهش",
+"k": "وجه مندهش غير معقول لا أصدق مش مصدوم تمامًا يا إلهي ربي astonished face cost no omg shocked totally way",
+"c": 13,
+"e": "😲"
+},
+{
+"f": "n078",
+"t": "وجه يختلس النظر",
+"k": "وجه يختلس النظر اختلاس تحديق مفتون face with peeking eye captivated embarrass hide hiding peek peep scared shy stare",
+"c": 13,
+"e": "🫣"
+},
+{
+"f": "n079",
+"t": "وجه يطلب الصمت",
+"k": "وجه يطلب الصمت اخرس اصمت اهدأ سكون ششش صمت هدوء shushing face quiet shh shush",
+"c": 13,
+"e": "🤫"
+},
+{
+"f": "n080",
+"t": "وجه بفم مقفل",
+"k": "وجه بفم مقفل بؤ تم سر سكر سوستة فم قفل كتمان لن أتكلم مكتوم zipper-mouth face keep mouth quiet secret shut zip zipper",
+"c": 13,
+"e": "🤐"
+},
+{
+"f": "n081",
+"t": "عينان",
+"k": "عينان أعين بص تبحلق عيون نظر وجه يا إلهي يبحلق يبصبص eyes body eye face googly look looking omg peep see seeing",
+"c": 13,
+"e": "👀"
+},
+{
+"f": "n082",
+"t": "وجه يذوب",
+"k": "وجه يذوب إحراج اختفاء تذويب ذوبان سائل سخرية سخونة لول هاها melting face disappear dissolve embarrassed haha heat hot liquid lol melt sarcasm sarcastic",
+"c": 13,
+"e": "🫠"
+},
+{
+"f": "n083",
+"t": "وجه بابتسامة متكلفة",
+"k": "وجه بابتسامة متكلفة ابتسامة تكلف حاجب حواجب خبث خبيث ريس زعيم غمزة ماكر مدير مزح مكر متكلف smirking face boss dapper flirt homie kidding leer shade slick sly smirk smug snicker suave suspicious swag",
+"c": 13,
+"e": "😏"
+},
+{
+"f": "n084",
+"t": "زر علامة تحديد",
+"k": "زر علامة تحديد تم صح بيضاء check mark button ✓ checked checkmark complete completed done fixed tick",
+"c": 13,
+"e": "✅"
+},
+{
+"f": "n085",
+"t": "علامة X",
+"k": "علامة x إلغاء اكس رمز ضرب مضاعفة cross mark × cancel multiplication multiply",
+"c": 13,
+"e": "❌"
+},
+{
+"f": "n086",
+"t": "علامة استفهام حمراء",
+"k": "علامة استفهام حمراء ترقيم رمز سؤال red question mark ? punctuation",
+"c": 13,
+"e": "❓"
+},
+{
+"f": "n087",
+"t": "علامة تعجب حمراء",
+"k": "علامة تعجب حمراء ترقيم رمز red exclamation mark ! bang punctuation",
+"c": 13,
+"e": "❗"
+},
+{
+"f": "n088",
+"t": "100 درجة",
+"k": "100 درجة نقطة اكيد ما في شك مائة بالمائة مزبوط مية بالمية hundred points a+ agree clearly definitely faithful fleek full keep perfect point score true truth yup",
+"c": 13,
+"e": "💯"
+},
+{
+"f": "n089",
+"t": "فرقعة حفلة",
+"k": "فرقعة حفلة احتفال بارتي بوبر بجنن رائع زمور مبتهج party popper awesome birthday celebrate celebration excited hooray tada woohoo",
+"c": 14,
+"e": "🎉"
+},
+{
+"f": "n090",
+"t": "كرة أوراق ملونة",
+"k": "كرة أوراق ملونة احتفال حفلة زينة فرح كونفتي confetti ball celebrate celebration party woohoo",
+"c": 14,
+"e": "🎊"
+},
+{
+"f": "n091",
+"t": "وجه محتفل",
+"k": "وجه محتفل أحتفل احتفال المشاعر والاحتفالات بوق حفلة طاقية طرطور عيد ميلاد فرح قبعة قرن كاب مبتهج متحمس نحتفل يحتفل partying face bday birthday celebrate celebration excited happy hat hooray horn party",
+"c": 14,
+"e": "🥳"
+},
+{
+"f": "n092",
+"t": "كعكة عيد ميلاد",
+"k": "كعكة عيد ميلاد احتفال المأكولات والمشروبات تورتة غاتو الميلاد كيكة birthday cake bday celebration dessert happy pastry sweet",
+"c": 14,
+"e": "🎂"
+},
+{
+"f": "n093",
+"t": "هدية ملفوفة",
+"k": "هدية ملفوفة احتفال عيد ميلاد مفاجاة مناسبة wrapped gift birthday bow box celebration christmas present surprise",
+"c": 14,
+"e": "🎁"
+},
+{
+"f": "n094",
+"t": "بالون",
+"k": "بالون احتفال بالونة حفلة ذكرى ميلاد عيد balloon birthday celebrate celebration",
+"c": 14,
+"e": "🎈"
+},
+{
+"f": "n095",
+"t": "حريق",
+"k": "حريق تاجج ساخن شوب لهب نار يحرق fire af burn flame hot lit litaf tool",
+"c": 14,
+"e": "🔥"
+},
+{
+"f": "n096",
+"t": "ومضات",
+"k": "ومضات ثلاث نجمات فضاء لامع نجمة نجوم ساطعة ومضة وميض sparkles * magic sparkle star",
+"c": 14,
+"e": "✨"
+},
+{
+"f": "n097",
+"t": "نجم ساطع",
+"k": "نجم ساطع إشراق ربح زهو سطوع لامع لمعان مساء glowing star glittery glow night shining sparkle win",
+"c": 14,
+"e": "🌟"
+},
+{
+"f": "n098",
+"t": "جهد كهربي عالٍ",
+"k": "جهد كهربي عالٍ إشارة فولت عال برق توتر عالي خطر صاعقة طبيعة كهرباء high voltage danger electric electricity lightning nature thunder thunderbolt zap",
+"c": 14,
+"e": "⚡"
+},
+{
+"f": "n099",
+"t": "صاروخ",
+"k": "صاروخ انطلاق سفر فضاء مركبة rocket launch rockets space travel",
+"c": 14,
+"e": "🚀"
+},
+{
+"f": "n100",
+"t": "تصادم",
+"k": "تصادم انفجار بوم رمز فرقع مشاعر هزل collision bomb boom collide comic explode",
+"c": 14,
+"e": "💥"
+},
+{
+"f": "n101",
+"t": "مصباح مضاء",
+"k": "مصباح مضاء فكرة كهرباء لمبة مضيئة light bulb comic electric idea",
+"c": 14,
+"e": "💡"
+},
+{
+"f": "n102",
+"t": "كاميرا بفلاش",
+"k": "كاميرا بفلاش تصوير فلاش فيديو camera with flash video",
+"c": 14,
+"e": "📸"
+},
+{
+"f": "n103",
+"t": "جرس",
+"k": "جرس صوت فرصة كنيسة bell break church sound",
+"c": 14,
+"e": "🔔"
+},
+{
+"f": "n104",
+"t": "ساعة منبه",
+"k": "ساعة منبه انتظار ساعات alarm clock hours hrs late time waiting",
+"c": 14,
+"e": "⏰"
+},
+{
+"f": "n105",
+"t": "مشروب ساخن",
+"k": "مشروب ساخن بخار زهورات سخن شاي شراب صباح صبحية قهوة كوب hot beverage cafe caffeine chai coffee drink morning steaming tea",
+"c": 14,
+"e": "☕"
+},
+{
+"f": "n106",
+"t": "كرة قدم",
+"k": "كرة قدم جول طابة غول فوتبول soccer ball football futbol sport",
+"c": 14,
+"e": "⚽"
+},
+{
+"f": "n107",
+"t": "نشان",
+"k": "نشان إصابة صابها لعبة مباشر مركز هدف bullseye bull dart direct entertainment game hit target",
+"c": 14,
+"e": "🎯"
+},
+{
+"f": "n108",
+"t": "قبعة تخرج",
+"k": "قبعة تخرج احتفال تعليم graduation cap celebration clothing education hat scholar",
+"c": 14,
+"e": "🎓"
+},
+{
+"f": "n109",
+"t": "أموال تطير",
+"k": "أموال تطير بأجنحة بانكنوت طائر بليون دولار مال باجنحة مصاري money with wings bank banknote bill billion cash dollar fly million note pay",
+"c": 14,
+"e": "💸"
+},
+{
+"f": "n110",
+"t": "وجه الشمس",
+"k": "وجه الشمس حرارة ساطع شاطىء شمس بوجه طقس فضاء لامع مشمس نجم نهار sun with face beach bright day heat shine sunny sunshine weather",
+"c": 14,
+"e": "🌞"
+},
+{
+"f": "n111",
+"t": "وجه تربيع أول",
+"k": "وجه تربيع أول بداية الشهر بدر طقس فضاء قمر هلال first quarter moon face space",
+"c": 14,
+"e": "🌛"
+},
+{
+"f": "n112",
+"t": "سحابة ومطر",
+"k": "سحابة ومطر سحب طبيعة طقس غمامة غيمة مطر ممطر cloud with rain weather",
+"c": 14,
+"e": "🌧️"
+},
+{
+"f": "n113",
+"t": "ألوان الطيف",
+"k": "ألوان الطيف الوان انعكاس الضوء انكسار تدبّر تفكّر طبيعة طقس قوس الله قزح مطر rainbow gay genderqueer glbt glbtq lesbian lgbt lgbtq lgbtqia nature pride queer rain trans transgender weather",
+"c": 14,
+"e": "🌈"
+},
+{
+"f": "n114",
+"t": "موجة",
+"k": "موجة امواج ركوب البحر طبيعة طقس ماء محيط مياه water wave nature ocean surf surfer surfing",
+"c": 14,
+"e": "🌊"
+},
+{
+"f": "n115",
+"t": "مغادرة طائرة",
+"k": "مغادرة طائرة رحيل سفر مركبة مسافر نقل عام هربان وصول airplane departure aeroplane check-in departures plane",
+"c": 14,
+"e": "🛫"
+},
+{
+"f": "n116",
+"t": "نوتات موسيقية",
+"k": "نوتات موسيقية رمز صوت موسيقى نوتة musical notes music note sound",
+"c": 14,
+"e": "🎶"
+},
+{
+"f": "n117",
+"t": "قرد يحجب عينيه",
+"k": "قرد يحجب عينيه إشارة ابعد عن الشر اختباء تأشير حجب العين حيوان خجل دخيلك سر سعدان شر كلا لا يرى مخيف ممنوع نسيان يا الهي see-no-evil monkey embarrassed evil face forbidden forgot gesture hide no omg prohibited scared secret smh watch",
+"c": 15,
+"e": "🙈"
+},
+{
+"f": "n118",
+"t": "قرد يحجب أذنيه",
+"k": "قرد يحجب أذنيه إشارة اذن بدون تلميح حجب الأذنين حيوان سر سعدان سماع صوت منخفض واطي كلا لا أسمع ممنوع يدان على الاذن يسمع hear-no-evil monkey animal ears evil face forbidden gesture hear listen no not prohibited secret shh tmi",
+"c": 15,
+"e": "🙉"
+},
+{
+"f": "n119",
+"t": "قرد يحجب الكلام",
+"k": "قرد يحجب الكلام إشارة احفظ لسانك اصمت تأشير تكلم جرصة حجب حيوان سعدان شر كلامه كلا كلام لا أتكلم تخبر احد ممنوع speak-no-evil monkey animal evil face forbidden gesture no not oops prohibited quiet secret speak stealth",
+"c": 15,
+"e": "🙊"
+},
+{
+"f": "n120",
+"t": "حصان",
+"k": "حصان حيوان خيل ركوب سباق أحصنة فرس مزرعة horse animal equestrian farm racehorse racing",
+"c": 15,
+"e": "🐎"
+},
+{
+"f": "n121",
+"t": "قرد",
+"k": "قرد حيوان سعدان شاذي موز monkey animal banana",
+"c": 15,
+"e": "🐒"
+},
+{
+"f": "n122",
+"t": "سلحفاة",
+"k": "سلحفاة حيوان زلحفة مزرعة turtle animal terrapin tortoise",
+"c": 15,
+"e": "🐢"
+},
+{
+"f": "n123",
+"t": "كتكوت صغير",
+"k": "كتكوت صغير حيوان صوص طائر baby chick animal bird ornithology",
+"c": 15,
+"e": "🐤"
+},
+{
+"f": "n124",
+"t": "نحلة",
+"k": "نحلة الربيع الطبيعة حشرة حيوان ربيع طنانة عسل نحل honeybee animal bee bumblebee honey insect nature spring",
+"c": 15,
+"e": "🐝"
+},
+{
+"f": "n125",
+"t": "فراشة",
+"k": "فراشة بابيون بستان جمال حشرة طبيعة butterfly insect pretty",
+"c": 15,
+"e": "🦋"
+},
+{
+"f": "n126",
+"t": "وجه أحادي قرن",
+"k": "وجه أحادي قرن القرن حصان ابيض يونيكورن unicorn face",
+"c": 15,
+"e": "🦄"
+},
+{
+"f": "n127",
+"t": "وجه ضفدع",
+"k": "وجه ضفدع اميرة حيوان frog animal face",
+"c": 15,
+"e": "🐸"
+},
+{
+"f": "n128",
+"t": "دولفين",
+"k": "دولفين بحر حيوان دلفين زعانف شاطىء محيط dolphin animal beach flipper ocean",
+"c": 15,
+"e": "🐬"
+},
+{
+"f": "n129",
+"t": "نسر",
+"k": "نسر جوارح حيوان صحراء صقر طائر طاير طير عقاب eagle animal bird ornithology",
+"c": 15,
+"e": "🦅"
+},
+{
+"f": "n130",
+"t": "سمكة قرش",
+"k": "سمكة قرش محيط shark animal fish",
+"c": 15,
+"e": "🦈"
+},
+{
+"f": "n131",
+"t": "حلزون",
+"k": "حلزون بزاق بزاقة بزيق حيوان طبيعة قوقع مزبلط snail animal escargot garden nature slug",
+"c": 15,
+"e": "🐌"
+},
+{
+"f": "n132",
+"t": "معزة",
+"k": "معزة أبراج ابراج الأبراج برج الجدي جدي حليب حيوان عنزة لبن ماعز مزرعة معزاية goat animal capricorn farm milk zodiac",
+"c": 15,
+"e": "🐐"
+},
+{
+"f": "n133",
+"t": "التيرانوصور",
+"k": "التيرانوصور ترايناصور تي ريكس حيوان ديناصور t-rex dinosaur rex t tyrannosaurus",
+"c": 15,
+"e": "🦖"
+},
+{
+"f": "n134",
+"t": "وجه قطة مبتسم بفم مفتوح",
+"k": "وجه قطة مبتسم بفم مفتوح ابتسام ابتسامة بؤ بسة بسينة بيسة تم حيوان فم قط هر grinning cat animal face mouth open smile smiling",
+"c": 15,
+"e": "😺"
+},
+{
+"f": "n135",
+"t": "وجه قطة عابس",
+"k": "وجه قطة عابس بس بسينة بيسة تكشير حيوان قط مقطب هر هرة pouting cat animal face",
+"c": 15,
+"e": "😾"
+},
+{
+"f": "n136",
+"t": "وجه قطة مجهد",
+"k": "وجه قطة مجهد اندهاش شديد بسينة حيوان رباه قط لا أصدق ما بصدق متعجب هر هرة قلق يا إلهي weary cat animal face oh surprised",
+"c": 15,
+"e": "🙀"
+}
+]

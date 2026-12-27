@@ -11,6 +11,7 @@ final class BarView: UIView {
     private var items: [Guess] = []
     private var results: [String] = []
     private var searching = false
+    var count: Int { items.count }
     private var theme = Theme.black
     private var cfg = Config()
 
@@ -56,10 +57,10 @@ final class BarView: UIView {
         items = row
         paint()
     }
-    func search(_ q: String, _ r: [String]) {
+    func search(_ q: String, _ r: [String], hint: String) {
         searching = true
         results = Array(r.prefix(6))
-        query.text = q.isEmpty ? "ابحث عن إيموجي" : q
+        query.text = q.isEmpty ? hint : q
         query.alpha = q.isEmpty ? 0.5 : 1
         paint()
     }
@@ -99,7 +100,7 @@ final class BarView: UIView {
         tools.layer.cornerRadius = ph / 2
         let x0: CGFloat = 50, w = bounds.width - x0 - 3
         if searching {
-            query.frame = CGRect(x: x0, y: 0, width: w * 0.36, height: h)
+            query.frame = CGRect(x: x0, y: 0, width: results.isEmpty ? w - 8 : w * 0.36, height: h)
             let c = (w * 0.64) / 6
             for i in 0..<8 { slots[i].frame = CGRect(x: x0 + w * 0.36 + CGFloat(i) * c, y: 2, width: c, height: h - 4) }
             return

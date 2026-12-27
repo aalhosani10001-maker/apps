@@ -71,13 +71,13 @@ final class KeyboardViewController: UIInputViewController, KeyTarget {
     var selected: String { textDocumentProxy.selectedText ?? "" }
     var plain: Bool {
         let p = textDocumentProxy
-        if p.autocorrectionType == .no { return true }
         switch p.keyboardType {
         case .URL, .emailAddress, .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad: return true
         default: return p.isSecureTextEntry ?? false
         }
     }
-    var sentences: Bool { ![.some(.none), .some(.allCharacters)].contains(textDocumentProxy.autocapitalizationType) && !plain }
+    var noFix: Bool { textDocumentProxy.autocorrectionType == .no }
+    var sentences: Bool { ![.some(.none), .some(.allCharacters)].contains(textDocumentProxy.autocapitalizationType) && !plain && !noFix }
     var returnTitle: String {
         switch textDocumentProxy.returnKeyType {
         case .go: return "انتقال"

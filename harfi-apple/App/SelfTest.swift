@@ -79,7 +79,7 @@ enum SelfTest {
         out.append(TextOps.kashida("السلام عليكم") + " " + (Emoji.shared.search("قلب").prefix(5).joined()) + " " + (Emoji.shared.search("heart").prefix(5).joined()) + " " + Emoji.shared.search("سيارة").prefix(4).joined())
         // المتحركة
         let gifs = Gifs.shared.items
-        let okGif = gifs.count == 24 && gifs.allSatisfy { g in g.data.map { Gifs.frames($0, size: 60).count > 8 } ?? false }
+        let okGif = gifs.count == 161 && Gifs.shared.list(2).count == 24 && (3...8).allSatisfy { Gifs.shared.list($0).count > 8 } && gifs.allSatisfy { g in g.data.map { Gifs.frames($0, size: 40).count > 5 } ?? false }
         if !okGif { bad += 1 }
         out.append((okGif ? "✓ " : "✗ ") + "الصور المتحركة \(gifs.count)")
         if let g = gifs.first { Gifs.copy(g) }
@@ -92,6 +92,20 @@ enum SelfTest {
         if let m = Gifs.shared.mine.first, okAdd { Gifs.shared.remove(m) }
         if !okAdd || Gifs.shared.mine.count != mineBefore { bad += 1 }
         out.append((okAdd ? "✓ " : "✗ ") + "إضافة صورة وحذفها")
+        for q in ["ضحك", "قلب", "مبروك", "حصان", "laugh"] {
+            let r = Gifs.shared.search(q)
+            if r.isEmpty { bad += 1 }
+            out.append((r.isEmpty ? "✗ " : "✓ ") + "بحث \(q): \(r.count) \(r.prefix(3).map(\.t).joined(separator: "، "))")
+        }
+        let sample = Data(#"{"result":true,"data":{"data":[{"id":1,"title":"cat","type":"gif","file":{"hd":{"gif":{"url":"https://static.klipy.com/a.gif"}},"md":{"gif":{"url":"https://static.klipy.com/b.gif"}},"sm":{"gif":{"url":"https://static.klipy.com/c.gif"}},"xs":null}},{"type":"ad","file":{}}],"has_next":true}}"#.utf8)
+        let k = Klipy.parse(sample), ku = Klipy.url("قطة", page: 2, key: "TESTKEY")?.absoluteString ?? ""
+        let okK = k.items.count == 1 && k.more && k.items[0].remote?.lastPathComponent == "b.gif" && k.items[0].thumb?.lastPathComponent == "c.gif" && ku.contains("/TESTKEY/gifs/search?") && ku.contains("q=cat") && ku.contains("content_filter=high")
+        if !okK { bad += 1 }
+        out.append((okK ? "✓ " : "✗ ") + "قراءة رد الإنترنت | " + ku)
+        // خانة بحث: كلمات مقترحة بلا تصحيح
+        reset("ar"); t.noFix = true; press("لاكن"); let sc = core.suggestionCount; press(" "); check("خانة البحث بلا تصحيح", "لاكن ")
+        if sc == 0 { bad += 1 }
+        out.append((sc > 0 ? "✓ " : "✗ ") + "كلمات خانة البحث \(sc)"); t.noFix = false
         // إعدادات النسخة القديمة تنتقل للشكل الجديد وتبقى رموز المستخدم
         let old = Config.decode(Data(#"{"theme":"gray","accent":"mono","corner":0.5,"symbols":{"ar":{"ش":"⭐️"}}}"#.utf8))
         let okOld = old?.accent == "mint" && old?.theme == "gray" && old?.symbols["ar"]?["ش"] == "⭐️"

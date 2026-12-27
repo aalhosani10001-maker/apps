@@ -31,7 +31,7 @@ struct HomeView: View {
                     Text("فتح الإعدادات").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
                         .foregroundStyle(Color(uiColor: .systemBackground)).background(Color.primary, in: .rect(cornerRadius: 14))
                 }
-                Text("ما تكتبه يبقى على جهازك. الكيبورد لا يتصل بالإنترنت.").font(.footnote).foregroundStyle(.secondary)
+                Text("ما تكتبه يبقى على جهازك. الإنترنت للصور المتحركة فقط إذا فعّلتها، وتُرسل كلمة البحث وحدها.").font(.footnote).foregroundStyle(.secondary)
             }
             .padding(16).background(Color.card, in: .rect(cornerRadius: 20))
 
@@ -44,6 +44,7 @@ struct HomeView: View {
                 tip("arrow.uturn.backward", "الحذف بعد التصحيح", "يرجّع ما كتبته ويتعلّمه")
                 tip("square.grid.2x2", "زر المربعات بجانب الكلمات", "الحافظة والردود والزخرفة وتحسين الكلام", last: true)
             }
+            Text("الوجوه المتحركة من جوجل، برخصة المشاع الإبداعي (نسبة المصنف 4.0)، وأُضيفت لها خلفية ملونة.").font(.caption2).foregroundStyle(.tertiary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             Button("سجل التشخيص") { diag = true }.font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $diag) { DiagView().arabicScreen() }

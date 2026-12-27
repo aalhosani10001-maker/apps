@@ -5,7 +5,8 @@ protocol KeyTarget: AnyObject {
     var before: String { get }
     var after: String { get }
     var selected: String { get }
-    var plain: Bool { get }         // رابط أو بريد: بلا تصحيح
+    var plain: Bool { get }         // رابط أو بريد أو أرقام: بلا كلمات ولا تصحيح
+    var noFix: Bool { get }         // خانة بحث أو اسم: كلمات مقترحة بلا تصحيح تلقائي
     var sentences: Bool { get }     // حرف كبير أول الجملة
     var returnTitle: String { get }
     var returnActive: Bool { get }
@@ -121,7 +122,7 @@ final class KeyboardCore: UIView, KeysDelegate {
     private func reloadKeys() {
         keys.lang = engine.lang
         keys.showGlobe = target?.showGlobe ?? false
-        keys.retTitle = search != nil ? "" : target?.returnTitle ?? ""
+        keys.retTitle = search != nil ? (search!.gifs ? "بحث" : "") : target?.returnTitle ?? ""
         keys.retActive = target?.returnActive ?? false
         keys.glideAllowed = search == nil && !(target?.plain ?? false)
         keys.rebuild()
@@ -190,7 +191,9 @@ final class KeyboardCore: UIView, KeysDelegate {
     }
 
     private var word: String { TextOps.lastWord(ctx) }
-    private var canFix: Bool { !(target?.plain ?? false) && search == nil }
+    private var canSuggest: Bool { !(target?.plain ?? false) && search == nil }
+    private var canFix: Bool { canSuggest && !(target?.noFix ?? false) }
+    var suggestionCount: Int { bar.count }
 
     // MARK: الضغطات
     func keysFeedback() {
@@ -412,8 +415,8 @@ final class KeyboardCore: UIView, KeysDelegate {
     // MARK: الاقتراحات
     func refreshBar() {
         pending = nil
-        if let s = search { bar.search(s.query, s.results()); return }
-        let plain = !canFix
+        if let s = search { bar.search(s.query, s.results(), hint: s.hint); return }
+        let plain = !canSuggest
         let w = word
         guard !plain, cfg.suggestions || cfg.autocorrect else { bar.show([]); return }
         if glided {
@@ -431,7 +434,7 @@ final class KeyboardCore: UIView, KeysDelegate {
             return
         }
         let prev = TextOps.previous(ctx, current: w)
-        let list = engine.guesses(w, prev: prev, touches: touches.count == w.utf16.count ? touches : nil, strength: cfg.autocorrect && !rejected.contains(w) ? cfg.strength : 0)
+        let list = engine.guesses(w, prev: prev, touches: touches.count == w.utf16.count ? touches : nil, strength: canFix && cfg.autocorrect && !rejected.contains(w) ? cfg.strength : 0)
         pending = list.first { $0.correction && $0.text != w }
         var show: [Guess] = []
         if let s = cfg.shortcuts.first(where: { !$0.key.isEmpty && $0.key == w }) {
@@ -458,8 +461,8 @@ final class KeyboardCore: UIView, KeysDelegate {
             refreshBar()
             return
         }
-        if g.literal { rejected.insert(w); if cfg.learn { engine.learn(w, after: prev, force: true) } }
-        else if cfg.learn { engine.learn(g.text, after: prev) }
+        if g.literal { rejected.insert(w); if cfg.learn, canFix { engine.learn(w, after: prev, force: true) } }
+        else if cfg.learn, canFix { engine.learn(g.text, after: prev) }
         if g.text != w { replaceWord(w, with: g.text) }
         if glided { glideAlternatives.removeAll { $0 == g.text }; glideAlternatives.insert(g.text, at: 0) }
         if cfg.spaceAfterPick {
@@ -496,20 +499,24 @@ final class KeyboardCore: UIView, KeysDelegate {
     func replaceTail(_ old: String, with new: String) { undo = nil; glided = false; erase(old); insert(new); touches = [] }
 
     // MARK: البحث في الإيموجي
-    func beginSearch() {
+    func beginSearch(gifs: Bool = false) {
         open(nil)
-        search = EmojiSearch()
+        let s = EmojiSearch()
+        s.gifs = gifs
+        search = s
         keys.shift = .off
         reloadKeys()
         onHeight?(wantedHeight)
         setNeedsLayout()
     }
     func endSearch(reopen: Bool) {
+        let old = search
         search = nil
         reloadKeys()
         onHeight?(wantedHeight)
         setNeedsLayout()
-        if reopen { open(EmojiPanel(core: self)) } else { sync() }
+        if old?.gifs == true { open(GifPanel(core: self, query: reopen ? "" : old!.query.trimmingCharacters(in: .whitespaces))) }
+        else if reopen { open(EmojiPanel(core: self)) } else { sync() }
     }
     private func handleSearch(_ k: Key, _ s: EmojiSearch) -> Bool {
         switch k.kind {

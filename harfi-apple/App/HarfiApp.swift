@@ -136,6 +136,7 @@ final class TextTarget: NSObject, KeyTarget, UITextViewDelegate {
     var after: String { text(view?.selectedTextRange?.end, view?.endOfDocument) }
     var selected: String { view?.selectedTextRange.flatMap { view?.text(in: $0) } ?? "" }
     var plain: Bool { false }
+    var noFix = false
     var sentences: Bool { true }
     var returnTitle: String { "" }
     var returnActive: Bool { false }
@@ -226,6 +227,7 @@ struct LiveKeyboard: UIViewRepresentable {
         var after: String { "" }
         var selected: String { "" }
         var plain: Bool { false }
+        var noFix: Bool { false }
         var sentences: Bool { false }
         var returnTitle: String { "" }
         var returnActive: Bool { false }
@@ -250,7 +252,7 @@ struct LiveKeyboard: UIViewRepresentable {
         if let l = lang, c.langID != l { c.use(lang: l) }
         c.keys.picked = picked
         c.keys.onPick = onPick.map { f in { k in f(k.base) } }
-        if Args.has("-gifs"), c.panel == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if c.panel == nil { c.open(GifPanel(core: c)) } } }
+        if Args.has("-gifs"), c.panel == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if c.panel == nil { let p = GifPanel(core: c, query: Args.value("-gq") ?? ""); c.open(p); if let g = Args.value("-gg").flatMap(Int.init) { p.go(g) } } } }
         if let d = Args.value("-hold"), onPick == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { c.keys.demoHold(d) } }
         if c.cfg != cfg { c.apply(cfg) } else { c.keys.setNeedsDisplay() }
     }

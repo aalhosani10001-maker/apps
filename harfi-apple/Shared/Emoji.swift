@@ -40,7 +40,7 @@ final class Emoji {
         }
         return Array((x + a + b).prefix(40))
     }
-    private static func norm(_ s: String) -> String {
+    static func norm(_ s: String) -> String {
         var o = ""
         for c in s.lowercased() { o.append("أإآ".contains(c) ? "ا" : c == "ة" ? "ه" : c == "ى" ? "ي" : c) }
         return o
@@ -55,7 +55,9 @@ final class Emoji {
 }
 final class EmojiSearch {
     var query = ""
-    func results() -> [String] { Emoji.shared.search(query) }
+    var gifs = false   // بحث الصور المتحركة: النتائج تظهر في لوحتها بعد زر البحث
+    var hint: String { !gifs ? "ابحث عن إيموجي" : Klipy.key == nil ? "ابحث: ضحك، قلب، مبروك" : "ابحث في KLIPY" }
+    func results() -> [String] { gifs ? [] : Emoji.shared.search(query) }
     func used(_ e: String) { Emoji.shared.used(e) }
 }
 
