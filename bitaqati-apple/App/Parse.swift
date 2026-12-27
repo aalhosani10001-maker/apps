@@ -3,7 +3,7 @@ import Foundation
 /// تحليل المبالغ ورسائل البنوك — بلا واجهة، يُفحص وحده في tests/main.swift
 enum Parse {
     struct Money: Equatable { var fils: Int, cur: String }
-    struct Bank: Equatable { var money: Money, merchant: String, last4: String? }
+    struct Bank: Equatable { var money: Money?, merchant: String, last4: String? }
 
     static let names: [(String, [String])] = [
         ("AED", ["AED", "د.إ", "DHS", "DH", "درهم", "\u{20C3}"]),
@@ -78,20 +78,10 @@ enum Parse {
         let yes = ["purchase", "spent", "used", "transaction", "txn", "charged", "debited", "paid", "شراء", "خصم", "عملية", "دفع", "استخدام", "استخدمت"]
         guard yes.contains(where: low.contains) else { return nil }
 
-        let tokens = names.flatMap { n in n.1.map { ($0, n.0) } }.sorted { $0.0.count > $1.0.count }
-        let alt = tokens.map { NSRegularExpression.escapedPattern(for: $0.0) }.joined(separator: "|")
-        let pat = "(.{0,30}?)(?:(\(alt))\\s*([0-9][0-9.,]*)|([0-9][0-9.,]*)\\s*(\(alt)))"
-        var found: Money?
-        for g in groups(pat, s) {
-            let before = g[1].lowercased()
-            if ["balance", "limit", "available", "avl", "رصيد", "الحد", "المتبقي", "المتاح"].contains(where: before.contains) { continue }
-            let tok = (g[2].isEmpty ? g[5] : g[2]).uppercased()
-            let cur = tokens.first { $0.0.uppercased() == tok }?.1 ?? "AED"
-            if let f = number(g[3].isEmpty ? g[4] : g[3], cur: cur), f > 0 { found = Money(fils: f, cur: cur); break }
-        }
-        guard let money = found else { return nil }
+        let last4 = groups("(?:ending(?:\\s+(?:with|in))?|ends\\s+with|[x*•]{2,}|تنتهي\\s+بـ?|المنتهية\\s+بـ?|رقم|card(?:\\s+no\\.?)?)\\s*[:#]?\\s*[x*•]*([0-9]{4})(?![0-9])", s).first?[1]
+        let money = amount(s, last4: last4)
+        if money == nil && last4 == nil { return nil }
 
-        let last4 = groups("(?:ending(?:\\s+(?:with|in))?|ends\\s+with|[x*•]{2,}|تنتهي\\s+بـ?|المنتهية\\s+بـ?|رقم)\\s*[:#]?\\s*[x*•]*([0-9]{4})(?![0-9])", s).first?[1]
         var merchant = ""
         for g in groups("(?:\\bat|@|لدى|عند|(?<=\\s)في)\\s+(?![0-9]{1,2}[/:-][0-9])(.+?)(?=\\s+on\\s|\\s+dated|\\s+using|\\s+with\\s|\\s+from\\s|\\.\\s|\\.$|,|;|\\n|\\s+بتاريخ|\\s+يوم|\\s+avl|\\s+available|\\s+الرصيد|\\s+رصيد|$)", s) {
             let m = g[1].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -99,6 +89,32 @@ enum Parse {
         }
         return Bank(money: money, merchant: merchant, last4: last4)
     }
+
+    /// مبلغ العملية من نص الرسالة. لا يأخذ رقم البطاقة ولا الرصيد ولا التاريخ
+    static func amount(_ s: String, last4: String?) -> Money? {
+        let tokens = names.flatMap { n in n.1.map { ($0, n.0) } }.sorted { $0.0.count > $1.0.count }
+        // حدود الكلمة: DH داخل كلمة أخرى ليست عملة
+        let alt = "(?<![A-Za-z])(?:" + tokens.map { NSRegularExpression.escapedPattern(for: $0.0) }.joined(separator: "|") + ")(?![A-Za-z])"
+        let num = "[0-9](?:[0-9.,]*[0-9])?", notDate = "(?![0-9]|\\s*[/:-]\\s*[0-9])"
+        func pick(_ pattern: String, cur c: Int, num n: Int, prefix: Bool) -> Money? {
+            for g in groups("(.{0,30}?)" + pattern, s) {
+                let before = g[1].lowercased(), raw = g[n]
+                if ["balance", "limit", "available", "avl", "رصيد", "الحد", "المتبقي", "المتاح"].contains(where: before.contains) { continue }
+                // «45.00 درهم 12…»: العملة تابعة للرقم الذي قبلها
+                if prefix, !groups("[0-9][.,][0-9]{2}\\s*$", g[1]).isEmpty { continue }
+                if raw == last4 { continue }
+                let cur = tokens.first { $0.0.uppercased() == g[c].uppercased() }?.1 ?? "AED"
+                if let f = number(raw, cur: cur), f > 0 { return Money(fils: f, cur: cur) }
+            }
+            return nil
+        }
+        // العملة قبل الرقم أولاً، ثم الرقم قبل العملة
+        return pick("(\(alt))[\\s:.]*(\(num))\(notDate)", cur: 2, num: 3, prefix: true)
+            ?? pick("(?<![0-9.,])(\(num))\\s*(\(alt))", cur: 3, num: 2, prefix: false)
+    }
+
+    /// شكل الرسالة للتشخيص: كل رقم يصير 0
+    static func shape(_ s: String) -> String { String(western(s).map { $0.isNumber ? "0" : $0 }) }
 
     /// مفتاح المتجر: أول كلمتين بلا أرقام ورموز، حتى يتطابق نفس المتجر بفروعه
     static func key(_ merchant: String) -> String {

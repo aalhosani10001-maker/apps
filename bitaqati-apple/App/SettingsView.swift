@@ -41,6 +41,10 @@ struct SettingsView: View {
                 Section {
                     Button("حفظ نسخة احتياطية") { share = store.backup().map { ShareItem(url: $0) } }
                     Button("استرجاع نسخة") { importing = true }
+                    Button("نسخ شكل آخر رسالة بنك (بلا أرقام)") {
+                        let m = UserDefaults.standard.string(forKey: "lastShape") ?? ""
+                        UIPasteboard.general.string = m; note = m.isEmpty ? "لم تصل رسالة بعد" : "تم النسخ، وكل الأرقام فيها أصفار"
+                    }
                     Button("نسخ سجل التشخيص") { UIPasteboard.general.string = store.report; note = "تم النسخ" }
                     Button("مسح كل البيانات", role: .destructive) { askWipe = true }
                 } header: { Text("بياناتك") } footer: { Text(store.vaultNote.isEmpty ? "كل شيء محفوظ على جهازك فقط، ومعه نسخة تلقائية ترجع بعد حذف التطبيق وتثبيته." : store.vaultNote) }

@@ -37,8 +37,9 @@ struct LogBankMessageIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("سجّل من \(\.$message)") }
 
     @MainActor func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(Parse.shape(message ?? ""), forKey: "lastShape")
         guard let b = Parse.bank(message ?? "") else { Log.add("رسالة ليست عملية شراء"); return .result() }
-        Log.add("وصلت رسالة شراء")
+        Log.add("وصلت رسالة شراء، المبلغ \(b.money == nil ? "غير مقروء" : "مقروء")")
         if let t = Store.shared.receive(money: b.money, merchant: b.merchant, card: b.last4 ?? "", source: "sms") { await Notifier.ask(t) }
         return .result()
     }

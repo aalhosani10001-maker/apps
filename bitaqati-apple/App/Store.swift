@@ -32,6 +32,7 @@ struct Cat: Codable, Identifiable, Equatable, Hashable {
 struct Prefs: Codable, Equatable {
     var auto = true, startDay = 1, nightly = true, lock = false, welcomed = false
     var lastPay: Date?, lastSms: Date?
+    var fixedCardAmounts: Bool?   // إصلاح 1.0.1 نُفّذ
 }
 
 struct Book: Codable { var txns: [Txn] = [], cards: [Card] = [], cats: [Cat] = [], prefs = Prefs() }
@@ -84,7 +85,7 @@ final class Store: ObservableObject {
         }
         if demo { book = Demo.book(); return }
         if let d = try? Data(contentsOf: file) {
-            if let b = try? Self.decoder.decode(Book.self, from: d) { book = b; book.txns.removeAll { $0.source == "test" && $0.at < Date().addingTimeInterval(-3600) }; return }
+            if let b = try? Self.decoder.decode(Book.self, from: d) { book = b; book.txns.removeAll { $0.source == "test" && $0.at < Date().addingTimeInterval(-3600) }; fixCardAmounts(); return }
             try? FileManager.default.moveItem(at: file, to: file.appendingPathExtension("bad-\(Int(Date().timeIntervalSince1970))"))
             Log.add("ملف البيانات تالف، حُفظ جانباً")
         }
@@ -92,6 +93,16 @@ final class Store: ObservableObject {
         if let c = Vault.shared.load(), let b = try? Self.decoder.decode(Book.self, from: Data(c.json.utf8)) {
             book = b; Log.add("رجعت البيانات من الخزنة"); save()
         } else { book.cats = Defaults.cats }
+    }
+
+    /// نسخة 1.0.0 كانت تحسب آخر 4 أرقام من البطاقة مبلغاً: تُصفّر هذه العمليات ليُطلب مبلغها الصحيح
+    private func fixCardAmounts() {
+        guard book.prefs.fixedCardAmounts != true else { return }
+        for i in book.txns.indices where book.txns[i].source == "sms" {
+            let t = book.txns[i], names = card(t.card)?.aliases ?? []
+            if names.contains(where: { $0.count == 4 && Int($0).map { $0 * 100 } == (t.orig ?? t.fils) }) { book.txns[i].fils = 0; Log.add("صُحّح مبلغ أُخذ من رقم البطاقة") }
+        }
+        book.prefs.fixedCardAmounts = true; save()
     }
 
     static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
@@ -136,7 +147,9 @@ final class Store: ObservableObject {
             guard o.source != "manual", gap < 600 else { return false }
             // بطاقة معروفة مختلفة = عملية أخرى
             if let known = known(alias), known != o.card { return false }
-            if o.fils == 0 || fils == 0 { return gap < 180 }
+            // تشغيل فارغ تماماً من المحفظة: ينتظر رسالة البنك مدة أطول
+            let blank = (o.fils == 0 && o.merchant.isEmpty) || (fils == 0 && merchant.isEmpty)
+            if o.fils == 0 || fils == 0 { return gap < (blank ? 600 : 180) }
             return o.fils == fils
         }
     }

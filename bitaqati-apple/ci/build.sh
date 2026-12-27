@@ -6,7 +6,7 @@ NAME=Bitaqati
 VER=$(grep -m1 MARKETING_VERSION project.yml | sed 's/.*"\(.*\)".*/\1/')
 TAG="$NAME-$VER"; OUT="$ROOT/dist/release/$TAG"; LOG="$ROOT/dist/$APP.log"
 mkdir -p "$ROOT/dist"; : > "$LOG"
-swiftc App/Parse.swift tests/main.swift -o /tmp/parse-test >> "$LOG" 2>&1 && /tmp/parse-test
+swiftc App/Parse.swift tests/main.swift -o /tmp/parse-test >> "$LOG" 2>&1 && /tmp/parse-test || { grep error: "$LOG" | head; echo "فشل فحص التحليل"; exit 1; }
 xcodegen generate >> "$LOG" 2>&1 || { echo "فشل توليد المشروع"; tail -20 "$LOG"; exit 1; }
 if ! xcodebuild -project $NAME.xcodeproj -scheme $NAME -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build >> "$LOG" 2>&1; then
