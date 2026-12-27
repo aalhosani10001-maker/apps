@@ -3,7 +3,11 @@ import Foundation
 /// تحليل المبالغ ورسائل البنوك — بلا واجهة، يُفحص وحده في tests/main.swift
 enum Parse {
     struct Money: Equatable { var fils: Int, cur: String }
-    struct Bank: Equatable { var money: Money?, merchant: String, last4: String? }
+    struct Bank: Equatable {
+        var money: Money?
+        var merchant: String
+        var last4: String?
+    }
 
     static let names: [(String, [String])] = [
         ("AED", ["AED", "د.إ", "DHS", "DH", "درهم", "\u{20C3}"]),
