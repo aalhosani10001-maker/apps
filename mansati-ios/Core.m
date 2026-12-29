@@ -449,7 +449,7 @@ static NSArray *backupKeys(void) { return @[@"list", @"watched", @"eps", @"activ
             self.state[k] = m;
         } else self.state[k] = v;
     }
-    [self.epsCache removeAllObjects];
+    // 4.9: لا نمسح حلقات المسلسلات المحفوظة عند المزامنة — كان يفضّي «مسلسلاتي» دقيقة كاملة لين ترجع تتحمّل
     [self save];
     [MNMigrate runIfNeeded:nil];   // نسخة قديمة بأرقام المصدر السابق: تُنقل تلقائياً
     [NSNotificationCenter.defaultCenter postNotificationName:MNListChanged object:nil];

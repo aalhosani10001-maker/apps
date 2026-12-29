@@ -130,3 +130,6 @@ iPhone catalog for the user's streaming platforms (UAE). Bundle com.abdelaziz.ma
 
 ## 4.8
 - Poster marks (bookmark/check) drop below the badge when the badge reaches them (was covering «نزلت اليوم»).
+
+## 4.9 (2026-12-29)
+- Bug: «مسلسلاتي»/قريباً/بلا موعد empty for ~1 min after opening. Cause: MNStore restore (called by cloud pull when the cloud copy is newer) wiped epsCache, so follow sections had no episodes until refetch. Fix: restore keeps epsCache (Migrate resets it itself when needed).
