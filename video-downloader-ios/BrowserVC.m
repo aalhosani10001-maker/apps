@@ -122,7 +122,7 @@ static void compileAdRules(void (^done)(void)) {
 @property (nonatomic, strong) NSLayoutConstraint *stripH, *bmH, *reloadW, *shieldW;
 @property (nonatomic, strong) UIStackView *leftStack, *rightStack, *stripStack, *bmStack;
 @property (nonatomic, strong) UIScrollView *strip, *bmBar;
-@property (nonatomic, strong) UIButton *shieldBtn, *wBack, *wFwd, *wReload, *wStar, *wTabs;
+@property (nonatomic, strong) UIButton *shieldBtn, *wBack, *wFwd, *wReload, *wStar, *wTabs, *wMore;
 @property (nonatomic) BOOL wide, laidOut;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *closedTabs;
 @property (nonatomic) NSInteger blockedCount;
@@ -245,6 +245,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
     UIButton *dls = tb(@"arrow.down.circle", @selector(openLibrary), L(@"التحميلات"));
     self.wTabs = tb(@"square.on.square", @selector(showTabs), L(@"عرض الصفحات"));
     UIButton *more = tb(@"ellipsis.circle", @selector(moreMenu), L(@"المزيد"));
+    self.wMore = more;
     self.rightStack = [[UIStackView alloc] initWithArrangedSubviews:@[self.wStar, sites, dls, self.wTabs, more]];
     self.rightStack.spacing = 2;
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[self.leftStack, self.fieldBox, self.rightStack, self.cancelBtn]];
@@ -324,6 +325,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
         [self.stripStack.leadingAnchor constraintEqualToAnchor:self.strip.contentLayoutGuide.leadingAnchor],
         [self.stripStack.trailingAnchor constraintEqualToAnchor:self.strip.contentLayoutGuide.trailingAnchor],
         [self.stripStack.heightAnchor constraintEqualToAnchor:self.strip.frameLayoutGuide.heightAnchor],
+        [self.stripStack.widthAnchor constraintGreaterThanOrEqualToAnchor:self.strip.frameLayoutGuide.widthAnchor],
         [row.topAnchor constraintEqualToAnchor:self.strip.bottomAnchor constant:7],
         [row.leadingAnchor constraintEqualToAnchor:self.topBar.leadingAnchor constant:12],
         [row.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor constant:-12],
@@ -336,6 +338,7 @@ static UIImage *tabsGlyph(NSUInteger n) {
         [self.bmStack.leadingAnchor constraintEqualToAnchor:self.bmBar.contentLayoutGuide.leadingAnchor],
         [self.bmStack.trailingAnchor constraintEqualToAnchor:self.bmBar.contentLayoutGuide.trailingAnchor],
         [self.bmStack.heightAnchor constraintEqualToAnchor:self.bmBar.frameLayoutGuide.heightAnchor],
+        [self.bmStack.widthAnchor constraintGreaterThanOrEqualToAnchor:self.bmBar.frameLayoutGuide.widthAnchor],
         [self.topBar.bottomAnchor constraintEqualToAnchor:self.bmBar.bottomAnchor],
         [hair.leadingAnchor constraintEqualToAnchor:self.topBar.leadingAnchor], [hair.trailingAnchor constraintEqualToAnchor:self.topBar.trailingAnchor],
         [hair.bottomAnchor constraintEqualToAnchor:self.topBar.bottomAnchor], [hair.heightAnchor constraintEqualToConstant:0.5],
@@ -563,6 +566,9 @@ static BOOL largeDevice(void) { return VGIsMac() || UIDevice.currentDevice.userI
         [x.heightAnchor constraintEqualToConstant:28].active = YES;
         [self.bmStack addArrangedSubview:x];
     }
+    UIView *spacer = [UIView new];
+    [spacer setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+    [self.bmStack addArrangedSubview:spacer];
 }
 - (void)bmTapped:(UIButton *)b {
     if (b.tag >= (NSInteger)VGStore.shared.bookmarks.count) return;
@@ -630,6 +636,7 @@ static BOOL largeDevice(void) { return VGIsMac() || UIDevice.currentDevice.userI
             [lb.trailingAnchor constraintEqualToAnchor:x.leadingAnchor constant:-2],
             [x.trailingAnchor constraintEqualToAnchor:chip.trailingAnchor constant:-4], [x.centerYAnchor constraintEqualToAnchor:chip.centerYAnchor],
             [x.widthAnchor constraintEqualToConstant:24], [x.heightAnchor constraintEqualToConstant:24]]];
+        [chip setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [chip addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(chipTapped:)]];
         [chip addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(chipHeld:)]];
         [self.stripStack addArrangedSubview:chip];
@@ -642,6 +649,9 @@ static BOOL largeDevice(void) { return VGIsMac() || UIDevice.currentDevice.userI
     [plus.widthAnchor constraintEqualToConstant:32].active = YES; [plus.heightAnchor constraintEqualToConstant:32].active = YES;
     plus.accessibilityLabel = L(@"صفحة جديدة");
     [self.stripStack addArrangedSubview:plus];
+    UIView *spacer = [UIView new];
+    [spacer setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+    [self.stripStack addArrangedSubview:spacer];
     if (curChip) dispatch_async(dispatch_get_main_queue(), ^{ [self.strip layoutIfNeeded]; [self.strip scrollRectToVisible:[self.strip convertRect:curChip.bounds fromView:curChip] animated:NO]; });
 }
 - (VGTab *)tabAtTag:(NSInteger)i { return (i >= 0 && i < (NSInteger)self.tabs.count) ? self.tabs[i] : nil; }
@@ -1610,9 +1620,28 @@ static BOOL userInitiated(WKNavigationAction *a) {
 }
 
 - (void)presentSheet:(UIAlertController *)a from:(id)src {
-    if ([src isKindOfClass:UIBarButtonItem.class]) a.popoverPresentationController.barButtonItem = src;
-    else { a.popoverPresentationController.sourceView = self.grabBtn; a.popoverPresentationController.sourceRect = self.grabBtn.bounds; }
+    UIView *v = nil;
+    if (self.wide) v = (src == self.tabsItem) ? self.wTabs : self.wMore;
+    if (!v && [src isKindOfClass:UIBarButtonItem.class] && !self.navigationController.toolbarHidden) a.popoverPresentationController.barButtonItem = src;
+    else {
+        if (!v) v = self.grabBtn.hidden ? self.topBar : self.grabBtn;
+        a.popoverPresentationController.sourceView = v; a.popoverPresentationController.sourceRect = v.bounds;
+    }
     [self presentViewController:a animated:YES completion:nil];
+}
+// أي قائمة أو ورقة بلا مكان تظهر منه (على الآيباد والماك) نثبتها تحت الشريط العلوي حتى لا يتوقف التطبيق
+- (void)presentViewController:(UIViewController *)vc animated:(BOOL)anim completion:(void (^)(void))done {
+    UIPopoverPresentationController *p = vc.popoverPresentationController;
+    BOOL sheet = [vc isKindOfClass:UIAlertController.class] && [(UIAlertController *)vc preferredStyle] == UIAlertControllerStyleActionSheet;
+    if (p && (sheet || [vc isKindOfClass:UIActivityViewController.class]) && !p.sourceView && !p.barButtonItem) {
+        UIView *v = self.wide ? self.wMore : self.topBar;
+        p.sourceView = v ?: self.view; p.sourceRect = (v ?: self.view).bounds;
+    } else if (p && p.barButtonItem && self.navigationController.toolbarHidden && [self.toolbarItems containsObject:p.barButtonItem]) {
+        p.barButtonItem = nil;
+        UIView *v = self.wMore ?: self.topBar;
+        p.sourceView = v; p.sourceRect = v.bounds;
+    }
+    [super presentViewController:vc animated:anim completion:done];
 }
 
 - (void)toast:(NSString *)t {
