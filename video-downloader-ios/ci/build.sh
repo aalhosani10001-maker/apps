@@ -12,4 +12,6 @@ APPDIR=$(ls -d build/mac/Build/Products/Release-maccatalyst/*.app | head -1)
 rm -rf build/pkg; mkdir -p build/pkg; cp -R "$APPDIR" "build/pkg/محمّل الفيديو.app"
 codesign -f --deep -s - "build/pkg/محمّل الفيديو.app" >> "$LOG" 2>&1; codesign --verify --strict "build/pkg/محمّل الفيديو.app" >> "$LOG" 2>&1 || bad "التوقيع"
 ditto -c -k --keepParent "build/pkg/محمّل الفيديو.app" "$OUT/$TAG-mac.zip"
+# لقطة لشاشة نسخة الماك للفحص (إن سمح الخادم بالتصوير)
+( open "build/pkg/محمّل الفيديو.app" && sleep 12 && screencapture -x "$OUT/shot-mac.png" && osascript -e 'tell application "System Events" to keystroke "t" using command down' && sleep 4 && screencapture -x "$OUT/shot-mac-2.png"; pkill -f "محمّل الفيديو.app" ) >> "$LOG" 2>&1 || true
 echo "نجح $TAG: $(du -h "$OUT/$TAG-mac.zip" | cut -f1) للماك ($(lipo -archs "build/pkg/محمّل الفيديو.app/Contents/MacOS/$NAME"))"

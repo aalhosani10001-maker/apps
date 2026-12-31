@@ -1,5 +1,5 @@
 # محمّل الفيديو — iPhone (video-downloader-ios)
-Browser + video downloader. Latest: 5.0 (build 9) — iPhone .ipa via theos; Mac version (Catalyst) via project.yml + ci/build.sh on build-apple.yml (dispatch app=video-downloader-ios), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
+Browser + video downloader. Latest: 6.0 (build 10) — iPhone .ipa via theos; Mac version (Catalyst) via project.yml + ci/build.sh on build-apple.yml (dispatch app=video-downloader-ios), bundle com.abdelaziz.videograb, iOS 14+ (private connection needs iOS 17).
 
 ## Files
 - main.m — app delegate, VGRTL container (VGWrapRTL), app lock / hide cover, crash reporter, VGArNum (Western digits), VGSize, localization.
@@ -18,6 +18,12 @@ Browser + video downloader. Latest: 5.0 (build 9) — iPhone .ipa via theos; Mac
 - Tab cards swipe to close. Keyboard shortcuts (Cmd T/W/L/R/[/]/D/Y/F, Shift-Cmd N/B/J/S/\, Esc).
 - Library: extract audio to .m4a (AVAssetExportPresetAppleM4A); Mac: Show in Finder (NSWorkspace via runtime).
 - Mac (Catalyst): VGDocs = ~/Downloads/تحميلات الفيديو; auto-save to Photos off by default on Mac (VGIsMac).
+
+## 6.0 additions
+- Shield.m: quick protection panel (shield button inside the address field): ads (content rules, per-site exceptions via if-domain ignore-previous-rules, key vg-ads-3-<hash>), pop-up blocking, sticky/overlay ad hider + cookie banner hider (VGShieldScript user script), redirect question, per-site off (vg_shield_off).
+- New windows: user-initiated (WKNavigationAction _isUserInitiated via KVC, fallback linkActivated) open straight in a new tab like Chrome; script pop-ups blocked with a small bar to open them. Cmd-click / middle click (modifierFlags/buttonNumber via KVC) → background tab.
+- Wide layout (Mac, iPad, width >= 700): tab strip at top (rebuildStrip), back/forward/reload/home left of the field, star/sites/downloads/tabs/menu right, favorites bar (vg_bmbar), bottom toolbar hidden. Mac: hidden title, min size 820x560, desktop user agent by default on Mac/iPad.
+- Reopen closed page (Cmd-Shift-T), Cmd-1..9, Ctrl-Tab. ci/build.sh takes Mac screenshots (shot-mac*.png) after build.
 
 ## Decisions
 - No UIContextMenu (mirrored Arabic): long-press → action sheets. Panels presented through VGWrapRTL.

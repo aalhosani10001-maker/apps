@@ -111,6 +111,13 @@ static void onCrash(NSException *e) {
     self.nav = nav;
     self.window.rootViewController = [[VGRTL alloc] initWithChild:nav];
     [self.window makeKeyAndVisible];
+#if TARGET_OS_MACCATALYST
+    // الماك: بدون عنوان النافذة وشريطها حتى يبدأ شريط الصفحات من الأعلى مثل كروم
+    UIWindowScene *sc = self.window.windowScene;
+    sc.titlebar.titleVisibility = UITitlebarTitleVisibilityHidden;
+    sc.titlebar.toolbar = nil;
+    sc.sizeRestrictions.minimumSize = CGSizeMake(820, 560);
+#endif
     if (VGLockOn()) { self.needsAuth = YES; [self showCover]; }
     NSString *crash = [NSString stringWithContentsOfFile:crashPath() encoding:NSUTF8StringEncoding error:nil];
     if (crash.length) {

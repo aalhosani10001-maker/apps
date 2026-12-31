@@ -333,3 +333,36 @@
 "إظهار في الفايندر" = "Show in Finder";
 "حفظ الصوت فقط (ملف صوتي)" = "Save audio only (audio file)";
 "تم حفظ الصوت ✓\n%@" = "Audio saved ✓\n%@";
+
+/* v6 */
+"الحماية من الإعلانات" = "Ad protection";
+"شريط المفضلة" = "Favorites bar";
+"إعادة فتح الصفحة المغلقة" = "Reopen closed page";
+"الصفحة التالية" = "Next page";
+"الصفحة السابقة" = "Previous page";
+"الصفحة 1" = "Page 1";
+"الصفحة 2" = "Page 2";
+"الصفحة 3" = "Page 3";
+"الصفحة 4" = "Page 4";
+"الصفحة 5" = "Page 5";
+"آخر صفحة" = "Last page";
+"حذف من المفضلة" = "Remove from favorites";
+"تكرار الصفحة" = "Duplicate page";
+"لا توجد صفحات مغلقة" = "No closed pages";
+"الحماية من الإعلانات والنوافذ" = "Protection from ads & pop-ups";
+"مفعّلة" = "On";
+"متوقفة" = "Off";
+"إظهار شريط المفضلة" = "Show favorites bar";
+"فُتح في صفحة جديدة بالخلفية" = "Opened in a new background page";
+"🛡️ منعنا نافذة منبثقة (%@) · اضغط للخيارات" = "🛡️ Blocked a pop-up (%@) · tap for options";
+"الحماية متوقفة في هذا الموقع" = "Protection is off on this site";
+"الحماية مفعّلة" = "Protection is on";
+"%@ · منعنا %@ في هذه الجلسة" = "%@ · %@ blocked this session";
+"منعنا %@ في هذه الجلسة" = "%@ blocked this session";
+"الحماية في %@" = "Protection on %@";
+"منع النوافذ المنبثقة" = "Block pop-ups";
+"إخفاء الإعلانات الثابتة أعلى وأسفل الصفحة" = "Hide sticky ads at the top and bottom";
+"إخفاء رسائل الكوكيز" = "Hide cookie banners";
+"السؤال قبل التحويل المفاجئ لموقع آخر" = "Ask before sudden redirects to another site";
+"إعادة الحماية لكل المواقع المستثناة (%@)" = "Restore protection on all excluded sites (%@)";
+"مسح المواقع المسموح لها بالنوافذ (%@)" = "Clear sites allowed to open windows (%@)";

@@ -146,6 +146,18 @@ void VGClosePanel(UIViewController *vc);
 BrowserVC *VGBrowser(void);
 void VGFavicon(NSString *host, void (^done)(UIImage *img));
 
+// الحماية (Shield.m)
+BOOL VGShieldAds(void);
+BOOL VGShieldPopups(void);
+BOOL VGShieldSticky(void);
+BOOL VGShieldCookies(void);
+BOOL VGShieldRedirects(void);
+NSArray<NSString *> *VGShieldOffSites(void);
+BOOL VGShieldOffFor(NSString *host);
+void VGShieldSetOff(NSString *host, BOOL off);
+NSString *VGShieldScript(void);
+MenuVC *VGShieldPanel(NSString *host, NSInteger blocked, void (^changed)(void));
+
 @interface BrowserVC : UIViewController <WKNavigationDelegate, UITextFieldDelegate, WKUIDelegate>
 - (void)openURLString:(NSString *)u mode:(NSInteger)mode;
 - (BOOL)currentIsPrivate;

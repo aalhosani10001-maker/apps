@@ -7,8 +7,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "5.0"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: "10"
 targets:
   VideoGrab:
     type: application
@@ -22,6 +22,7 @@ targets:
       - {path: LibraryVC.m}
       - {path: Store.m}
       - {path: ListsVC.m}
+      - {path: Shield.m}
       - {path: VG.h}
       - {path: Resources, excludes: ["Info.plist"]}
     settings:
