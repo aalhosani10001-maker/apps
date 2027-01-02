@@ -19,6 +19,6 @@ jobs:
           bash aqli-apple/ci/linux-test.sh "${{ github.event.inputs.model }}") 2>&1 | tee p/out.txt | tail -5
       - if: always()
         run: |
-          cp /tmp/aq/out/* p/ 2>/dev/null; cd p; git init -q -b aqli-out; echo "${{ github.run_id }}" > run.txt; git add -A
+          cp /tmp/aq/out/* p/ 2>/dev/null || true; cd p; git init -q -b aqli-out; echo "${{ github.run_id }}" > run.txt; git add -A
           git -c user.name=ci -c user.email=ci@local commit -qm t
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" aqli-out
