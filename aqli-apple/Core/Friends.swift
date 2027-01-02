@@ -272,14 +272,19 @@ enum Friends {
         let sys = finds ? "رشّح حتى 6 مواقع أو أدوات معروفة فعلاً تلبي الطلب. كل واحد في سطر: الاسم كما هو | رابط الصفحة الرئيسية الرسمية كاملاً | ماذا يفعل بالعربية في أقل من 12 كلمة | مجاني أو مدفوع أو جزئي. لا مقدمة ولا خاتمة. لا تكتب رابطاً لست متأكداً منه." : "أجب بالعربية باختصار ودقة، في أقل من 150 كلمة. ابدأ بالجواب. اذكر التاريخ الذي تعود إليه معلومتك إذا كانت مما يتغير. إذا لم تكن متأكداً فقل ذلك ولا تخترع."
         return try text(await call(f, "/chat/completions", ["model": m, "messages": [["role": "system", "content": sys], ["role": "user", "content": q]]]))
     }
+    private struct Reply: Sendable { var text: String, fail: String }
     /// يسأل حتى أربعة معاً، ومن يتعطل لا يعطل غيره
     static func consult(_ q: String, finds: Bool = false) async -> (views: [(Friend, String)], log: String) {
         let l = Array(ranked.prefix(4)); if l.isEmpty { return ([], "") }
-        return await withTaskGroup(of: (Int, String?, String).self) { g in
-            for (i, f) in l.enumerated() { g.addTask { do { return (i, try await ask(f, q, finds: finds), "") } catch { return (i, nil, error.localizedDescription) } } }
-            var v: [(Int, String)] = [], log = ""
-            for await (i, t, e) in g { if let t { v.append((i, t)); log += "\(l[i].name): \(t.count)\n" } else { log += "\(l[i].name): \(e)\n" } }
-            return (v.sorted { $0.0 < $1.0 }.map { (l[$0.0], $0.1) }, log)
+        // مهمة مستقلة لكل ذكاء، ثم تُجمع بترتيبها
+        let jobs: [Task<Reply, Never>] = l.map { f in
+            Task { do { return Reply(text: try await ask(f, q, finds: finds), fail: "") } catch { return Reply(text: "", fail: error.localizedDescription) } }
         }
+        var views: [(Friend, String)] = [], log = ""
+        for (f, j) in zip(l, jobs) {
+            let r = await withTaskCancellationHandler { await j.value } onCancel: { j.cancel() }
+            if r.fail.isEmpty { views.append((f, r.text)); log += "\(f.name): \(r.text.count)\n" } else { log += "\(f.name): \(r.fail)\n" }
+        }
+        return (views, log)
     }
 }
