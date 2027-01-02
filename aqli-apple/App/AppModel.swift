@@ -300,6 +300,11 @@ final class AppModel: ObservableObject {
     }
     func halt() { engine.stop.on = true; far?.cancel(); status = "يتوقف…" }
 
+    /// سؤاله الذي جاء هذا الرد عليه
+    func question(_ m: Msg) -> String {
+        let i = chat.msgs.firstIndex { $0.id == m.id } ?? chat.msgs.count
+        return String((chat.msgs[..<i].last { $0.mine }?.text ?? "").prefix(1800))
+    }
     /// يعيد السؤال نفسه عند ذكاء أقوى، ويبقى الجواب الأول للمقارنة
     func stronger(_ m: Msg, _ id: String? = nil) {
         guard !busy, let i = chat.msgs.firstIndex(where: { $0.id == m.id }) else { return }

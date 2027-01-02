@@ -21,15 +21,14 @@ struct Friend: Codable, Identifiable, Equatable {
     /// نماذج بديلة إذا وصل الأول لحده
     var spare: [String]? = nil
 
-    /// يعمل بلا مفتاح ولا حساب (الخدمة تسمح رسمياً بطلبين في الدقيقة لكل نموذج)
+    /// يعمل بلا مفتاح ولا حساب (حد ضيق في الدقيقة. باقي نماذج الخدمة نفسها تسمح بطلب واحد في السنة فقط، فلا تُضاف)
     var open: Bool { id.hasPrefix("free.") }
     var ready: Bool { open || !key.isEmpty }
 
     static let groups = ["أمريكية", "صينية", "كورية", "أوروبية", "أضفتها أنت"]
     static let known: [Friend] = [
-        Friend(id: "free.gpt", name: "شات جي بي تي المفتوح", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "النموذج المفتوح من الشركة نفسها.", model: "gpt-oss-120b", group: "جاهزة", spare: ["gpt-oss-20b", "Mistral-Small-3.2-24B-Instruct-2506"]),
-        Friend(id: "free.qwen", name: "كوين الكبير", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "صيني كبير، قوي في الشرح والتحليل.", model: "Qwen3.5-397B-A17B", group: "جاهزة", spare: ["Qwen3.8-27B", "Qwen3.6-27B"]),
-        Friend(id: "free.deepseek", name: "ديب سيك السريع", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "صيني سريع ودقيق.", model: "DeepSeek-V4.1-Flash-1017", group: "جاهزة", spare: ["Meta-Llama-3_3-70B-Instruct", "gemma-4-26b-a4b"]),
+        Friend(id: "free.qwen", name: "كوين", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "صيني، قوي بالعربي. سؤالان في الدقيقة.", model: "Qwen3.8-27B", group: "جاهزة"),
+        Friend(id: "free.poll", name: "بوليناشنز", base: "https://text.pollinations.ai/openai", page: "", free: true, about: "خدمة مفتوحة سريعة. سؤال كل 45 ثانية تقريباً.", model: "openai-fast", group: "جاهزة"),
         Friend(id: "gemini", name: "جيميناي من قوقل", base: "https://generativelanguage.googleapis.com/v1beta/openai", page: "https://aistudio.google.com/apikey", free: true, about: "مجاني بحد يومي، وقوي بالعربي. ابدأ به.", group: "أمريكية"),
         Friend(id: "groq", name: "قروك السريع", base: "https://api.groq.com/openai/v1", page: "https://console.groq.com/keys", free: true, about: "مجاني بحد يومي، وسريع جداً.", group: "أمريكية"),
         Friend(id: "openrouter", name: "أوبن راوتر", base: "https://openrouter.ai/api/v1", page: "https://openrouter.ai/settings/keys", free: true, about: "مفتاح واحد لنماذج مجانية كثيرة، منها صينية.", group: "أمريكية"),
@@ -104,6 +103,10 @@ enum Friends {
 
     private static func call(_ f: Friend, _ path: String, _ body: [String: Any]?, slow: Bool = false) async throws -> [String: Any] {
         let b = f.base.trimmingCharacters(in: CharacterSet(charactersIn: " /\n"))
+        // عنوان بوليناشنز هو عنوان المحادثة نفسه
+        let path = f.id == "free.poll" ? "" : path
+        var body = body
+        if f.id == "free.qwen", body != nil { body!["max_tokens"] = 6000; if !slow { body!["chat_template_kwargs"] = ["enable_thinking": false] } }
         guard let u = URL(string: b + path), u.scheme == "https" else { throw Fail("العنوان يجب أن يبدأ باتصال آمن") }
         var r = URLRequest(url: u); if !f.key.isEmpty { r.setValue("Bearer " + f.key, forHTTPHeaderField: "Authorization") }; r.setValue("application/json", forHTTPHeaderField: "Accept")
         if f.id == "claude" { r.setValue(f.key, forHTTPHeaderField: "x-api-key"); r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version") }
@@ -240,7 +243,7 @@ enum Friends {
     }
     /// ترتيب من يُسأل أولاً في «اسأل الأقوى» إذا لم يختر صاحبه
     static var ranked: [Friend] {
-        let o = ["claude", "openai", "gemini", "xai", "deepseek", "qwen", "kimi", "minimax", "seed", "free.qwen", "free.gpt", "free.deepseek", "zai", "mistral", "openrouter", "groq", "venice", "silicon", "stepfun", "hunyuan", "ernie", "exaone", "upstage"]
+        let o = ["claude", "openai", "gemini", "xai", "deepseek", "qwen", "kimi", "minimax", "seed", "free.qwen", "zai", "mistral", "openrouter", "groq", "venice", "silicon", "stepfun", "hunyuan", "ernie", "exaone", "upstage"]
         return active.sorted { (o.firstIndex(of: $0.id) ?? 50) < (o.firstIndex(of: $1.id) ?? 50) }
     }
     /// جواب كامل من ذكاء كبير. turns: رسائل هذه المحادثة وحدها

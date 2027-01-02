@@ -97,7 +97,7 @@ enum Web {
     /// «الاسم | الرابط | الوصف | السعر» من أجوبة الذكاءات، وما اتفق عليه أكثر من واحد أولاً
     static func named(_ views: [String]) -> [Hit] {
         var out: [Hit] = [], votes: [String: Int] = [:]
-        for v in views { for l in v.components(separatedBy: "\n") {
+        for v in views { for l in v.replacingOccurrences(of: "\\[[^\\]]*\\]\\((https?://[^)\\s]+)\\)", with: "$1", options: .regularExpression).components(separatedBy: "\n") {
             let p = l.components(separatedBy: "|").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " *-•\t[]()").union(.decimalDigits.subtracting(CharacterSet(charactersIn: "0123456789")))) }.filter { !$0.isEmpty }
             guard p.count >= 3, let i = p.firstIndex(where: { $0.contains(".") && $0.range(of: "^(https?://)?[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/\\S*)?$", options: .regularExpression) != nil }), i > 0 else { continue }
             let u = p[i].hasPrefix("http") ? p[i].replacingOccurrences(of: "http://", with: "https://") : "https://" + p[i], s = site(u)

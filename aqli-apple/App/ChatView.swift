@@ -10,8 +10,8 @@ struct ChatView: View {
     @State private var pickPhoto = false
     @State private var shown = 40
     @FocusState private var typing: Bool
-    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), more(Msg), who(Msg), share(ShareItem)
-        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .more(let m): "m\(m.id)"; case .who(let m): "w\(m.id)"; case .share(let s): "h\(s.id)" } } }
+    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), more(Msg), who(Msg), pages(Msg), share(ShareItem)
+        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .more(let m): "m\(m.id)"; case .who(let m): "w\(m.id)"; case .pages(let m): "g\(m.id)"; case .share(let s): "h\(s.id)" } } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -165,6 +165,7 @@ struct ChatView: View {
                     row("bolt", "اسأل الأقوى", "يعيد سؤالك عند ذكاء كبير لتقارن الجوابين") { panel = nil; app.stronger(m) }
                     row("person.2", "اختر من تسأل", "كل الذكاءات التي ربطتها") { panel = .who(m) }
                 }
+                row("safari", "افتح سؤالك في صفحة رسمية", "شات جي بي تي أو جيميناي، بلا مفتاح ولا حساب") { panel = .pages(m) }
                 row("doc.richtext", "ملف وورد", "تقدر تعدله بعدين") { file(m, .word) }
                 row("rectangle.on.rectangle", "عرض باوربوينت", "كل عنوان يصير شريحة") { file(m, .slides) }
                 row("doc", "ملف للطباعة", "صفحات جاهزة للإرسال") { file(m, .pdf) }
@@ -176,9 +177,18 @@ struct ChatView: View {
             Sheet(title: "من تسأل؟") {
                 ForEach(app.friends.filter { $0.on && $0.ready }) { f in row("bolt", f.name, f.group ?? "") { panel = nil; app.stronger(m, f.id) } }
             }
+        case .pages(let m):
+            Sheet(title: "افتحه في") {
+                let q = app.question(m), e = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+                Text("يُنسخ سؤالك. إذا لم يظهر في الصفحة فالصقه. لجواب أعجبك: انسخه وارجع وقل «تذكر أن…».").font(.subheadline).foregroundStyle(Color.soft)
+                row("bubble.left", "شات جي بي تي", "") { go("https://chatgpt.com/?q=" + e, q) }
+                row("sparkles", "جيميناي", "") { go("https://gemini.google.com/app", q) }
+                row("magnifyingglass", "بيربلكسيتي", "يجيب مع مصادره") { go("https://www.perplexity.ai/search?q=" + e, q) }
+            }
         case .share(let s): ShareSheet(value: s.value).presentationDetents([.medium, .large])
         }
     }
+    private func go(_ u: String, _ q: String) { UIPasteboard.general.string = q; panel = nil; if let u = URL(string: u) { UIApplication.shared.open(u) } }
     private func file(_ m: Msg, _ k: Ask.File) { if let u = app.export(m, k) { panel = .share(ShareItem(value: u)) } else { panel = nil } }
     private func row(_ i: String, _ t: String, _ a: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { HStack(spacing: 14) { Image(systemName: i).font(.title3).foregroundStyle(Color.accent).frame(width: 30); VStack(alignment: .leading, spacing: 2) { Text(t).font(.headline); if !a.isEmpty { Text(a).font(.footnote).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.leading) } }; Spacer() }.panel(14) }.buttonStyle(.plain)

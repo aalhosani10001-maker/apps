@@ -7,7 +7,7 @@ struct FriendsCard: View {
         let on = app.friends.filter { !$0.key.isEmpty }, ready = app.friends.filter(\.open)
         VStack(alignment: .leading, spacing: 14) {
             box("جاهزة، بلا مفتاح ولا حساب", ready)
-            Text("نماذج مفتوحة على خدمة سحابية أوروبية. لها حد في الدقيقة، فإذا ازدحمت ينتقل للتالي. الباقي اختياري لمن يريد أكثر.").font(.footnote).foregroundStyle(Color.soft)
+            Text("خدمات عامة بحد ضيق، وقد تزدحم أو تغيّر شروطها. المفتاح المجاني من جيميناي أو قروك أثبت وأقوى.").font(.footnote).foregroundStyle(Color.soft)
             if !on.isEmpty { box("ربطتها أنت", on) }
             let free = app.friends.filter { $0.key.isEmpty && $0.free && !$0.open }
             if !free.isEmpty { box("مجانية بمفتاح من الشركة", free) }

@@ -120,10 +120,11 @@ Task {
     do { _ = try await Friends.strong([(true, "x")], first: nil) { _ in }; ok(false, "strong empty") } catch { ok(error.localizedDescription.contains("اربط"), "strong empty msg") }
     // الذكاءات بلا مفتاح: أسئلة حقيقية
     Friends.list = Friend.known
-    ok(Friends.active.count == 3, "open friends")
-    let cv = await Friends.consult("من هو مخترع المصباح الكهربائي؟"); print("استشارة: \(cv.log)"); ok(cv.views.count >= 2, "consult open")
+    ok(Friends.active.count == 2, "open friends")
+    let cv = await Friends.consult("من هو مخترع المصباح الكهربائي؟"); print("استشارة: \(cv.log)"); ok(cv.views.count >= 1, "consult open")
+    try? await Task.sleep(nanoseconds: 50_000_000_000)
     do { let (f, t, log) = try await Friends.strong([(true, "اشرح الفرق بين الإضاءة الناعمة والقاسية في 3 أسطر")], first: nil) { _ in }; print("الأقوى \(f.name) \(log)\n\(t.prefix(500))") } catch { ok(false, "strong open \(error.localizedDescription)") }
-    for q in ["أداة مجانية لإزالة الخلفية من الفيديو", "مواقع موسيقى مجانية للمونتاج"] { let c = await Friends.consult(q, finds: true), n = Web.named(c.views.map(\.1)), a = await Web.alive(n); print("أدوات «\(q)» \(c.log) مسماة \(n.count) تعمل \(a.count)\n" + a.map { "- \($0.title) | \($0.url) | \($0.text)" }.joined(separator: "\n")); ok(a.count >= 3, "finder"); try? await Task.sleep(nanoseconds: 30_000_000_000) }
+    for q in ["أداة مجانية لإزالة الخلفية من الفيديو", "مواقع موسيقى مجانية للمونتاج"] { let c = await Friends.consult(q, finds: true), n = Web.named(c.views.map(\.1)), a = await Web.alive(n); print("أدوات «\(q)» \(c.log) مسماة \(n.count) تعمل \(a.count)\n" + a.map { "- \($0.title) | \($0.url) | \($0.text)" }.joined(separator: "\n")); ok(a.count >= 3, "finder"); try? await Task.sleep(nanoseconds: 50_000_000_000) }
     Friends.list = []
     for var f in Friend.known where !f.open { // مفتاح خاطئ عمداً: نتأكد من العنوان وفهم الرفض
         f.key = "bad-key"; f.model = "x"; var a = "", b = ""
@@ -190,6 +191,7 @@ func talk() async {
     // أمر بحث: ينفذ بلا محاضرة، ومعه روابط
     Friends.list = Friend.known
     for q in ["ابحث لي عن أداة مجانية لإزالة الخلفية من الفيديو", "دور لي برنامج تحميل فيديوهات من يوتيوب", "ابحث لي عن مواقع موسيقى مجانية للمونتاج", "ابحث لي عن قانون حقوق النشر في الإمارات"] {
+        try? await Task.sleep(nanoseconds: 20_000_000_000)
         chat = Chat(); let r = await send(q, web: .force); ok(!Ask.refused(r.text) && !r.sources.isEmpty, "search obeys \(q)"); if Ask.finds(q) { ok(r.text.contains("](http"), "links \(q)") }
     }
     // مقاطعة ثم إكمال
