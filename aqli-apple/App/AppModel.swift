@@ -20,6 +20,9 @@ final class AppModel: ObservableObject {
     @Published var web = false
     @Published var think = false
 
+    /// الذكاءات المربوطة. المفاتيح في خزنة الآيفون وحدها، ولا تدخل ملف النسخة
+    @Published var friends: [Friend] = [] { didSet { if ready { Friends.list = friends; Keys.save(friends) } } }
+
     let engine = Engine()
     private(set) var log: [String] = []
     private var ready = false, loaded = ""
@@ -53,6 +56,7 @@ final class AppModel: ObservableObject {
         #endif
         if mind.prefs.model.isEmpty || !Downloads.shared.has(mind.prefs.model) { mind.prefs.model = Downloads.shared.files.first ?? "" }
         Watch.start()
+        friends = Keys.load(); Friends.list = friends
         UNUserNotificationCenter.current().delegate = Notices.shared
         Remind.sync(mind.todos)
         Web.render = { await Browser.read($0) }
@@ -348,6 +352,7 @@ final class AppModel: ObservableObject {
         case .searching(let q): live = nil; status = q.isEmpty ? "يتحرى من الإنترنت…" : "يبحث عن: \(q)"
         case .reading(let n): status = n == 0 ? "لم تصل نتائج" : "يقرأ \(n) من النتائج…"
         case .part(let i, let n, let d): status = "الجزء \(i) من \(n) في «\(d)»"
+        case .asking(let n): status = n == 1 ? "يبحث ويستشير ذكاءً آخر…" : "يبحث ويستشير \(n) ذكاءات…"
         case .writing: status = think ? "يفكر…" : "يقرأ…"
         }
     }

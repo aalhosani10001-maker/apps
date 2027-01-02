@@ -70,10 +70,15 @@ do {
 }
 
 // البحث الحقيقي
+ok(Friends.pick(Friend.known[0], ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-flash-image", "gemma-4"]) == "gemini-3.8-flash", "pick")
 let sem = DispatchSemaphore(value: 0)
 Task {
     for q in ["سعر الذهب اليوم في الإمارات", "نادي الشارقة آخر الأخبار", "iPhone 18 Pro battery"] {
         let f = await Web.search(q); print("\n=== \(f.log)"); print(f.notes.prefix(700)) }
+    for var f in Friend.known { // مفتاح خاطئ عمداً: نتأكد من العنوان وفهم الرفض
+        if ["openrouter", "venice"].contains(f.id) { f.key = "x"; do { let l = try await Friends.models(f); print("\(f.id) \(l.count) -> \(Friends.pick(f, l) ?? "-")"); ok(Friends.pick(f, l) != nil, "models \(f.id)") } catch { print("\(f.id) models \(error.localizedDescription)") } }
+        f.key = "bad-key"; f.model = "x"; do { _ = try await Friends.ask(f, "x"); ok(false, "bad key \(f.id)") } catch { print("\(f.id) -> \(error.localizedDescription)"); ok(!error.localizedDescription.contains("404"), "endpoint \(f.id)") }
+    }
     if args.count > 2, fm.fileExists(atPath: args[2]) { await talk() }
     sem.signal()
 }

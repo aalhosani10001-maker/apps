@@ -35,6 +35,10 @@ struct SettingsView: View {
 
             Toggle(isOn: $app.mind.prefs.autoWeb) { VStack(alignment: .leading, spacing: 3) { Text("يتحرى من الإنترنت وحده"); Text("إذا كان السؤال عن معلومة عامة أو لم يكن ملماً به. تخرج عبارة البحث فقط، لا كلامك ولا ملفاتك.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
 
+            head("ذكاءات تساعده في البحث")
+            Text("يبحث في المواقع ويسأل الذكاءات المربوطة معاً، ثم يقارن ويعطيك الخلاصة. يصلها السؤال وحده، لا ذاكرتك ولا ملفاتك. الخطط المجانية قد تستخدم الأسئلة لتحسين نماذجها، فلا تسأل عن أمر سري وهي مفعّلة.").font(.subheadline).foregroundStyle(Color.soft)
+            FriendsCard()
+
             head("حفظ المخ")
             BackupCard(share: $share) { pick = .backup }
 

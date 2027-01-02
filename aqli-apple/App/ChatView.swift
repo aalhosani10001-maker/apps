@@ -147,9 +147,11 @@ struct ChatView: View {
         case .sources(let m):
             Sheet(title: "المصادر") {
                 ForEach(Array(m.sources.enumerated()), id: \.offset) { i, s in
-                    let n = i - m.sources.filter { !$0.url.hasPrefix("http") }.count + 1
+                    let n = m.sources[...i].filter { $0.url.hasPrefix("http") }.count
                     if s.url.hasPrefix("chat:") {
                         Button { panel = nil; app.openChat(String(s.url.dropFirst(5))) } label: { HStack(spacing: 12) { Image(systemName: "bubble.left.and.text.bubble.right").foregroundStyle(Color.accent); Text(s.title).multilineTextAlignment(.leading); Spacer(); Text("محادثة").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }.buttonStyle(.plain)
+                    } else if s.url.hasPrefix("ai:") {
+                        HStack(spacing: 12) { Image(systemName: "sparkles").foregroundStyle(Color.accent); Text(s.title); Spacer(); Text("رأي، ليس مصدراً").font(.footnote).foregroundStyle(Color.soft) }.panel(14)
                     } else if let u = URL(string: s.url), !s.url.isEmpty {
                         Link(destination: u) { HStack(alignment: .top, spacing: 12) { Text("\(n)").font(.headline).foregroundStyle(Color.accent); VStack(alignment: .leading, spacing: 3) { Text(s.title).multilineTextAlignment(.leading); Text((u.host ?? "") + (Web.trust(s.url) == 3 ? "، مصدر رسمي" : Web.trust(s.url) == 2 ? "، مصدر موثوق" : "")).font(.footnote).foregroundStyle(Web.trust(s.url) >= 2 ? Color.good : .soft) }; Spacer() } }.panel(14)
                     } else { HStack(spacing: 12) { Image(systemName: "doc.text").foregroundStyle(Color.accent); Text(s.title); Spacer(); Text("من ذاكرتك").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }
