@@ -59,10 +59,11 @@ struct FriendSheet: View {
                 Text("يُحفظ في خزنة هذا الآيفون فقط، ولا يدخل في نسخة المخ.").font(.footnote).foregroundStyle(Color.soft)
             }
             if !models.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("النموذج").font(.subheadline.weight(.semibold))
+                DisclosureGroup("خيارات متقدمة") {
+                    Text("اختار التطبيق النموذج المناسب. لا تغيّره إلا إذا كنت تعرف أنه متاح لحسابك.").font(.footnote).foregroundStyle(Color.soft)
                     Picker("النموذج", selection: $f.model) { ForEach(models, id: \.self) { Text($0).tag($0) } }.pickerStyle(.wheel).frame(height: 120)
-                }
+                    MainButton(title: "جرّب هذا النموذج واحفظه", icon: "arrow.triangle.2.circlepath", quiet: true) { link() }.disabled(wait)
+                }.tint(Color.accent)
             }
             if !state.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -70,7 +71,8 @@ struct FriendSheet: View {
                     if !raw.isEmpty { Button { UIPasteboard.general.string = f.name + "\n" + raw; app.toast = "نسخت التفاصيل" } label: { Label("انسخ تفاصيل الرفض", systemImage: "doc.on.doc").font(.footnote.bold()).foregroundStyle(Color.accent).frame(minHeight: 36) }.buttonStyle(.plain) }
                 }.panel(14)
             }
-            MainButton(title: wait ? "يجرب…" : models.isEmpty ? "جرّب واربط" : "احفظ النموذج", icon: "link") { link() }.disabled(wait || f.key.isEmpty)
+            if models.isEmpty || wait { MainButton(title: wait ? "يجرب…" : "جرّب واربط", icon: "link") { link() }.disabled(wait || f.key.isEmpty) }
+            else { MainButton(title: "تم", icon: "checkmark") { dismiss() } }
             if app.friends.contains(where: { $0.id == f.id && !$0.key.isEmpty }) { MainButton(title: "افصله واحذف المفتاح", icon: "trash", quiet: true) { unlink() } }
         }
     }
@@ -107,6 +109,42 @@ struct FriendSheet: View {
                 wait = false; raw = (error as? Reject)?.raw ?? ""; state = "لم ينجح: \(error.localizedDescription)"
                 app.note("\(f.name): \(error.localizedDescription) \(raw)")
             }
+        }
+    }
+}
+
+/// محرك البحث: جاهز بلا مفتاح، ومفتاح اختياري لحد أكبر
+struct SeekCard: View {
+    @EnvironmentObject private var app: AppModel
+    @State private var e = Seek.engine
+    @State private var state = ""
+    @State private var wait = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(Seek.engine.key.isEmpty && Seek.engine == Seek.Engine() ? "يعمل الآن بلا مفتاح، بحد محدود. إذا وصلت لحده فأنشئ مفتاحاً مجانياً والصقه." : "يعمل بإعدادك.").font(.subheadline).foregroundStyle(Color.soft)
+            Link(destination: URL(string: "https://app.tavily.com/home")!) { Label("افتح صفحة المفتاح", systemImage: "safari").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(minHeight: 44) }
+            SecureField("المفتاح، اختياري", text: $e.key).textInputAutocapitalization(.never).autocorrectionDisabled().padding(13).background(Color.page, in: .rect(cornerRadius: 13))
+            DisclosureGroup("محرك آخر") {
+                Text("ضع عنوان خدمة بحث ترد ببيانات منظمة، مثل بريف أو خادمك الخاص.").font(.footnote).foregroundStyle(Color.soft).frame(maxWidth: .infinity, alignment: .leading)
+                TextField("https://", text: $e.url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).environment(\.layoutDirection, .leftToRight).padding(13).background(Color.page, in: .rect(cornerRadius: 13))
+            }.font(.subheadline).tint(Color.accent)
+            if !state.isEmpty { Text(state).font(.subheadline) }
+            HStack {
+                Button { test() } label: { Text(wait ? "يجرب…" : "جرّب واحفظ").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(minHeight: 44) }.disabled(wait)
+                Spacer()
+                Button { e = Seek.Engine(); Seek.engine = e; Keys.save(e); Seek.forget(); state = "رجع للمحرك الجاهز، ومُسحت النتائج المحفوظة." } label: { Text("ارجع للجاهز").font(.subheadline).foregroundStyle(Color.soft).frame(minHeight: 44) }
+            }.buttonStyle(.plain)
+        }.panel()
+    }
+    private func test() {
+        e.key = e.key.trimmingCharacters(in: .whitespacesAndNewlines); e.url = e.url.trimmingCharacters(in: .whitespacesAndNewlines); if e.url.isEmpty { e.url = Seek.Engine().url }
+        wait = true; let x = e
+        Task {
+            defer { wait = false }
+            do {
+                let n = try await Seek.ask(x, "الشارقة", 5).count; guard n > 0 else { state = "رد المحرك بلا نتائج، فلم يُحفظ."; return }
+                Seek.engine = x; Keys.save(x); state = "يعمل، وحُفظ."
+            } catch { state = "لم ينجح، وبقي المحرك السابق: \(error.localizedDescription)"; app.note("البحث: \(error.localizedDescription)") }
         }
     }
 }

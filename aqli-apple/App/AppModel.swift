@@ -59,7 +59,8 @@ final class AppModel: ObservableObject {
         #endif
         if mind.prefs.model.isEmpty || !Downloads.shared.has(mind.prefs.model) { mind.prefs.model = Downloads.shared.files.first ?? "" }
         Watch.start()
-        friends = Keys.load(); Friends.list = friends
+        friends = Keys.load(); Friends.list = friends; Seek.engine = Keys.engine()
+        Seek.file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("search.json")
         UNUserNotificationCenter.current().delegate = Notices.shared
         Remind.sync(mind.todos)
         Web.render = { await Browser.read($0) }
@@ -401,10 +402,10 @@ final class AppModel: ObservableObject {
     private func step(_ s: Talk.Step) {
         guard busy else { return }
         switch s {
-        case .searching(let q): live = nil; status = q.isEmpty ? "يتحرى من الإنترنت…" : "يبحث عن: \(q)"
+        case .searching(let q): live = nil; status = q.isEmpty ? "بيدور…" : "بيدور… \(q)"
         case .reading(let n): status = n == 0 ? "لم تصل نتائج" : "يقرأ \(n) من النتائج…"
         case .part(let i, let n, let d): status = "الجزء \(i) من \(n) في «\(d)»"
-        case .asking(let n): status = n == 1 ? "يبحث ويستشير ذكاءً آخر…" : "يبحث ويستشير \(n) ذكاءات…"
+        case .asking(let n): status = n == 1 ? "بيدور… ويستشير ذكاءً آخر" : "بيدور… ويستشير \(n) ذكاءات…"
         case .writing: status = think ? "يفكر…" : "يقرأ…"
         }
     }

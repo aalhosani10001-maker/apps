@@ -82,7 +82,7 @@ final class Engine: @unchecked Sendable {
     func count(_ p: [Piece]) async -> Int { (try? await run { self.tokens(p).count }) ?? 0 }
 
     /// يولد الجواب. صاحب الطلب يصفّر stop في بدايته، لا هنا، حتى لا يضيع إيقاف وصل أثناء التجهيز
-    func say(_ pieces: [Piece], max cap: Int, warmth: Double, each: @escaping @Sendable (String) -> Void) async throws -> Out {
+    func say(_ pieces: [Piece], max cap: Int, warmth: Double, top: Double = 0.95, each: @escaping @Sendable (String) -> Void) async throws -> Out {
         return try await run { [self] in
             guard let ctx, let vocab else { throw Fail("العقل غير محمّل") }
             let want = tokens(pieces)
@@ -98,7 +98,7 @@ final class Engine: @unchecked Sendable {
             defer { llama_sampler_free(chain) }
             if warmth <= 0 { llama_sampler_chain_add(chain, llama_sampler_init_greedy()) } else {
                 llama_sampler_chain_add(chain, llama_sampler_init_top_k(64))
-                llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.95, 1))
+                llama_sampler_chain_add(chain, llama_sampler_init_top_p(Float(top), 1))
                 llama_sampler_chain_add(chain, llama_sampler_init_min_p(0.03, 1))
                 llama_sampler_chain_add(chain, llama_sampler_init_temp(Float(warmth)))
                 llama_sampler_chain_add(chain, llama_sampler_init_dist(UInt32.random(in: 1...UInt32.max - 1)))

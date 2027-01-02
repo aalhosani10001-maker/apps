@@ -13,7 +13,7 @@ struct SettingsView: View {
 
     private var main: some View {
         #if DEBUG
-        if AppModel.args.contains("-friends") { return AnyView(ScrollView { FriendsCard().padding(18) }.background(Color.page)) }
+        if AppModel.args.contains("-friends") { return AnyView(ScrollView { SeekCard().padding(18); FriendsCard().padding(18) }.background(Color.page)) }
         if AppModel.args.contains("-end") { return AnyView(ScrollView { BackupCard(share: $share) {}.padding(18) }.background(Color.page)) }
         #endif
         return AnyView(Screen(title: "العقل") { EmptyView() } content: {
@@ -35,6 +35,9 @@ struct SettingsView: View {
             Toggle(isOn: $app.mind.prefs.autoLearn) { VStack(alignment: .leading, spacing: 3) { Text("يتعلم من كلامك وحده"); Text("يحفظ ما تذكره عن نفسك وعملك، ويخبرك كل مرة.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
 
             Toggle(isOn: $app.mind.prefs.autoWeb) { VStack(alignment: .leading, spacing: 3) { Text("يتحرى من الإنترنت وحده"); Text("إذا كان السؤال عن معلومة عامة أو لم يكن ملماً به. تخرج عبارة البحث فقط، لا كلامك ولا ملفاتك.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
+
+            head("محرك البحث")
+            SeekCard()
 
             head("الذكاءات الأخرى")
             Text("في البحث: يسأل أول 4 منها مع المواقع ويقارن، ويصلها السؤال وحده. وفي «اسأل الأقوى»: يجيبك أقواها مباشرة، ويصله كلام المحادثة المفتوحة. لا نرسل ذاكرتك ولا ملفاتك، إلا ما ظهر منها في كلام المحادثة نفسها. كل شركة تحفظ الأسئلة حسب نظام بلدها، وبعضها يستخدمها للتدريب، فلا ترسل أمراً سرياً.").font(.subheadline).foregroundStyle(Color.soft)

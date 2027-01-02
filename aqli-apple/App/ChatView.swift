@@ -206,6 +206,11 @@ struct Status: View {
                 Circle().fill(Color.accent).frame(width: 10, height: 10).scaleEffect(on ? 1 : 0.55).opacity(on ? 1 : 0.5)
                 Text(text.isEmpty ? "لحظة…" : text).font(.subheadline).foregroundStyle(Color.soft).lineLimit(2)
             }
+            if text.hasPrefix("بيدور") { // شكل النتائج قبل وصولها
+                VStack(alignment: .leading, spacing: 10) { ForEach([0.92, 0.7, 0.82], id: \.self) { w in
+                    GeometryReader { g in RoundedRectangle(cornerRadius: 7).fill(Color.card).frame(width: g.size.width * w) }.frame(height: 18)
+                } }.opacity(on ? 1 : 0.5).accessibilityHidden(true)
+            }
             if !thought.isEmpty { Text(thought.suffix(220)).font(.footnote).foregroundStyle(Color.soft).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .onAppear { if !still { withAnimation(.easeInOut(duration: 0.7).repeatForever()) { on = true } } else { on = true } }

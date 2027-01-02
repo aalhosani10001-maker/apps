@@ -170,6 +170,19 @@ enum Keys {
     }
 }
 
+extension Keys {
+    private static let seek: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.abdelaziz.aqli.search", kSecAttrAccount as String: "engine"]
+    static func engine() -> Seek.Engine {
+        var k = seek; k[kSecReturnData as String] = true; var o: AnyObject?
+        guard SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess, let d = o as? Data, let e = try? JSONDecoder().decode(Seek.Engine.self, from: d) else { return Seek.Engine() }
+        return e
+    }
+    static func save(_ e: Seek.Engine) {
+        SecItemDelete(seek as CFDictionary); guard e != Seek.Engine(), let d = try? JSONEncoder().encode(e) else { return }
+        SecItemAdd(seek.merging([kSecValueData as String: d, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)
+    }
+}
+
 /// صفحات للطباعة بمقاس أي فور
 enum Printer {
     @MainActor static func pdf(_ html: String) -> Data {
@@ -255,6 +268,10 @@ enum Demo {
         var l = Msg(mine: false, text: "ما دام يوسف يحب السيارات فجرب له:\n1. مكعبات تركيب سيارة يبنيها بنفسه\n2. مسار سباق صغير تلعبونه معاً\n\nالأولى أفضل إذا كان يحب الفك والتركيب.")
         l.learned = UUID(); l.learnedText = "صاحبي عنده ولد اسمه يوسف يحب السيارات"
         c.msgs = [Msg(mine: true, text: "متى تأسس مركز التدخل المبكر ومن يخدم؟"), r, Msg(mine: true, text: "عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟"), l]
+        if AppModel.args.contains("-table") {
+            let h = [("أوبن شوت", "openshot.org", "مجاني", "محرر فيديو مفتوح بلا علامة مائية"), ("كاب كات", "capcut.com", "مجاني جزئياً", "قوالب جاهزة وترجمة تلقائية"), ("دافينشي", "blackmagicdesign.com", "مجاني جزئياً", "تلوين احترافي، يحتاج جهازاً قوياً")]
+            c.msgs = [Msg(mine: true, text: "ابحث لي عن برامج مونتاج"), Msg(mine: false, text: Seek.table(h.enumerated().map { Seek.Row(at: $0.offset, name: $0.element.0, cost: $0.element.2, note: $0.element.3) }, h.map { Web.Hit(title: $0.0, url: "https://" + $0.1, text: "") }))]
+        }
         if AppModel.args.contains("-strong") {
             var b = Msg(mine: false, text: "ابدأ بتحديد هدف واحد للحملة، ثم اختر الجمهور والمنصة.\n\n1. الهدف: زيادة الحضور\n2. الجمهور: أولياء الأمور\n3. القياس: عدد المسجلين"); b.by = "ديب سيك"
             c.msgs = [Msg(mine: true, text: "كيف أخطط لحملة فعالية؟"), b]; a.strong = true

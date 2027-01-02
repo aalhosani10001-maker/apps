@@ -27,7 +27,7 @@ extension String {
 
 /// بحث مباشر من الجهاز بلا حساب ولا مفتاح. لا يعمل إلا بطلب المستخدم
 enum Web {
-    struct Hit: Equatable { var title: String; var url: String; var text: String; var date = "" }
+    struct Hit: Codable, Equatable { var title: String; var url: String; var text: String; var date = "" }
     struct Found { var hits: [Hit]; var notes: String; var log: String }
 
     private static let agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
@@ -169,6 +169,7 @@ enum Web {
 
     static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "سعر", "اسعار", "الان", "حاليا", "الحالي", "الحاليه", "حالي", "news", "latest"]) }
 
+    static let vague = Set(Arabic.terms("مجاني مجانية مجانا موقع مواقع أداة أدوات برنامج برامج تطبيق تطبيقات أفضل رابط روابط بدون اونلاين تحميل تنزيل free online best top tool tools app apps website websites site software download downloader no without"))
     static func search(_ q: String, budget: Int = 6500, also: String = "", wide: Bool = false) async -> Found {
         var log = "البحث: \(q)\n", hits: [Hit] = []
         func add(_ name: String, _ f: () async throws -> [Hit]) async {
@@ -177,21 +178,24 @@ enum Web {
         }
         let all = Set(Arabic.terms(q + " " + also)), core = all.subtracting(Arabic.terms("آخر أخبار الأخبار خبر اليوم الآن حاليا الحالي الحالية أحدث جديد الجديد latest news today"))
         // كلمات عامة لا تدل على الموضوع: «مجاني» وحدها تجلب مواقع ألعاب
-        let vague = Set(Arabic.terms("مجاني مجانية مجانا موقع مواقع أداة أدوات برنامج برامج تطبيق تطبيقات أفضل رابط روابط بدون اونلاين تحميل تنزيل free online best top tool tools app apps website websites site software download downloader no without"))
         let sharp = wide ? core.subtracting(vague) : core
         let want = sharp.isEmpty ? (core.isEmpty ? all : core) : sharp
         // نتيجة لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
-        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (wide ? (want.count > 2 ? 2 : 1) : want.count > 4 ? 3 : want.count > 2 ? 2 : 1) } }
+        var vouched = Set<String>()
+        func tidy() { hits = hits.filter { h in vouched.contains(h.url) || want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (wide ? (want.count > 2 ? 2 : 1) : want.count > 4 ? 3 : want.count > 2 ? 2 : 1) } }
         // الرسوم والأنظمة من الجهات الحكومية أولاً
         let w = Set(Arabic.words(q)), rule = !w.isDisjoint(with: ["رسوم", "شروط", "قانون", "غرامه", "مخالفه", "مخالفات", "تجديد", "تاشيره", "اقامه", "رخصه", "وثائق", "مستندات", "هويه", "جواز", "ترخيص", "لائحه"])
         let abroad = !w.isDisjoint(with: ["السعوديه", "قطر", "الكويت", "البحرين", "عمان", "مصر", "الاردن", "المغرب", "امريكا", "بريطانيا"])
+        if !wide { // المحرك أولاً، ونتائجه مرتبة بالمعنى ولو كانت بلغة أخرى
+            await add("المحرك") { let l = try await Seek.fetch(q, top: 8); vouched = Set(l.map(\.url)); return l }
+        }
         if !also.isEmpty {
             await add("بنق عالمي") { Array(rss(try await get("https://www.bing.com/search?format=rss&setlang=en&q=" + enc(also))).prefix(6)) }; tidy()
             if hits.count < 3 { await add("دك عالمي") { Array(try await duck(also).prefix(6)) }; tidy() }
         }
         if wide, !Set(Arabic.words(q)).isDisjoint(with: ["تطبيق", "تطبيقات", "برنامج", "برامج", "ايفون", "ايباد", "app"]) { await add("متجر أبل") { try await store(also.isEmpty ? q : also) } }
         if rule, !abroad, !wide { await add("جهات رسمية") { Array(try await bing(q + " (site:gov.ae OR site:u.ae)").filter { trust($0.url) == 3 }.prefix(4)) }; tidy() }
-        await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy()
+        if hits.count < 4 { await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
         if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).prefix(20).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
