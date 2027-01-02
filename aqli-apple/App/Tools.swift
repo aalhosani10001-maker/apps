@@ -222,6 +222,7 @@ enum Demo {
             out("حُفظ \(a.vaultAt != nil)\n" + a.report)
         } else {
             let big = a.mind.docs.first { $0.name == "ملف كبير" }?.text.count ?? 0
+            try? await Task.sleep(for: .seconds(2)) // الحفظ على القرص مؤجل قليلاً
             let f = AppModel.fromDisk().flatMap { try? Data(contentsOf: $0) }.flatMap(Snapshot.read)
             out("رجع \(a.back) علامة \(a.mind.facts.contains { $0.text.contains("77") }) ملف \(big) محادثات \(a.chats.map(\.title)) مهارات \(a.mind.skills.count) خلاصات \(a.mind.digests.count) متابعات \(a.mind.todos.count) اختصار \(f?.mind.facts.count ?? -1)\n" + a.report)
         }
