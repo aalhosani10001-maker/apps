@@ -61,6 +61,9 @@ func talk() async {
             return m
         } catch { print("FAIL \(q) \(error.localizedDescription) \(Engine.errors)"); bad += 1; return Msg(mine: false, text: "") }
     }
+    for (q, yes) in [("انا عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟", true), ("شغلي يبدأ الساعة 7 ونص، متى أنام؟", true), ("انا تعبان وابي أرتاح", false), ("ابي افكار لمشروعي", false), ("سيارتي مرسيدس 2020 وفيها صوت", true), ("انا احب الردود المختصرة بدون مقدمات", true), ("عندي سؤال عن الفضاء", false)] {
+        let l = await t.learn(Chat(msgs: [Msg(mine: true, text: q), Msg(mine: false, text: "تمام.")]), mind: mind); print("LEARN \((l != nil) == yes ? "ok" : "BAD") \(q) => \(l ?? "-") | \(Talk.lastLearn)")
+    }
     _ = await send("السلام عليكم، شخبارك؟")
     ok(await send("متى تأسس مركز التدخل المبكر ومن يخدم؟").text.contains("1992"), "doc answer")
     _ = await send("انا عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟")
@@ -75,11 +78,14 @@ func talk() async {
     chat = Chat()
     _ = await send("ابحث اونلاين عن آخر مباراة لريال مدريد")
     _ = await send("عندي 3 كاميرات وكل كاميرا تحتاج بطاريتين وشاحن لكل 3 بطاريات، كم شاحن احتاج؟", think: true)
+    _ = await send("ابحث اونلاين عن سعر الذهب عيار 21 اليوم في الامارات")
+    chat = Chat(); _ = await send("كيف ازيد ثقتي بنفسي؟"); _ = await send("اكتب كابشن عن شهر القراءة")
+    _ = await send("لو كنت مكاني، تترك وظيفة مريحة عشان مشروع خاص؟")
     chat = Chat(); chat.pins = [madina.id]
     _ = await send("لخص الملف")
     // مقاطعة ثم إكمال
     chat = Chat(); chat.msgs = [Msg(mine: true, text: "اكتب قصة قصيرة عن بحار من خورفكان")]
-    DispatchQueue.global().asyncAfter(deadline: .now() + 25) { e.stop.on = true }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 7) { e.stop.on = true }
     if let (m, o) = try? await t.answer(chat, mind: mind, think: false, each: { _, _, _ in }) {
         print("\nSTOP \(o.stopped) \(m.text.suffix(80))")
         if let (m2, _) = try? await t.answer(chat, mind: mind, think: false, prefill: m.text, each: { _, _, _ in }) { print("CONT \(m2.text.dropFirst(max(0, m.text.count - 40)).prefix(200))"); ok(m2.text.hasPrefix(m.text), "continue") }

@@ -128,7 +128,7 @@ enum Web {
         await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy()
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
-        if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
+        if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).prefix(20).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
         if hits.count < 2 { await add("ويكيبيديا") { try await wiki(q) } }
         hits = Array(hits.prefix(10))
         // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
