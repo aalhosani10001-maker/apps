@@ -96,6 +96,7 @@ let sh = [Web.Hit(title: "A", url: "https://a.com/(x)", text: ""), Web.Hit(title
 let sg = [Web.Hit(title: "أفضل 10 مواقع أفلام", url: "https://blog.com/x", text: ""), Web.Hit(title: "JustWatch", url: "https://www.justwatch.com/us", text: ""), Web.Hit(title: "يلا فيديو — تطبيق مجاني", url: "https://yallavideo.app/(ar)", text: "")]
 let sr = Seek.rows("مقدمة\n1 | JustWatch | justwatch.com | ؟ | دليل\n1 | Tubi | tubitv.com | مجاني | أفلام\n1 | Crackle | privacy.com | مجاني | خطأ\n3 | يلا فيديو | ؟ | مجاني | تحميل\n9 | ج | j.com | مجاني | وهمي\n1 | Tubi | tubitv.com | مجاني | مكرر", sg)
 ok(sr.map(\.url) == ["https://www.justwatch.com/us", "https://tubitv.com", "https://yallavideo.app/(ar)"] && sr.map(\.sure) == [true, false, true] && Seek.table(sr).contains("yallavideo.app/%28ar%29"), "seek rows")
+ok(Seek.rows("2 | JustWatch | justwatch.com | Freemium | x", sg).first?.cost == "مجاني جزئياً", "cost ar")
 ok(Seek.near("منتج وهمي zzz123", [Web.Hit(title: "zzz123 figma", url: "https://f.com", text: ""), Web.Hit(title: "b", url: "https://b.com", text: ""), Web.Hit(title: "c", url: "https://c.com", text: ""), Web.Hit(title: "d", url: "https://d.com", text: "")]), "near code")
 ok(Seek.cracked("فوتوشوب كراك") && Seek.cracked("Photoshop cracked download") && !Seek.cracked("تصليح شاشة") && Seek.clean("فوتوشوب كراك") == "فوتوشوب", "cracked")
 Seek.keep("تجربة الحفظ", sh, now: Date().addingTimeInterval(-8 * 86400)); ok(Seek.cached("تجربة الحفظ") == nil, "cache old")

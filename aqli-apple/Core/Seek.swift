@@ -134,12 +134,14 @@ enum Seek {
             }
             let hit = hits[n - 1]; var url = "", sure = true
             if let h = hits.first(where: { owns($0.url) }) { url = h.url }
-            else if !roundup(hit.title), Arabic.fold(hit.title).contains(Arabic.fold(name)) { url = hit.url }
+            else if !roundup(hit.title), !["افلام", "موقع", "برنامج", "تطبيق", "اداه"].contains(Arabic.fold(name)), Arabic.fold(hit.title).contains(Arabic.fold(name)) { url = hit.url }
             else if p[2].range(of: "^(https?://)?[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/?$", options: .regularExpression) != nil {
                 let u = p[2].hasPrefix("http") ? p[2] : "https://" + p[2].lowercased(); if owns(u), URL(string: u) != nil { url = u; sure = false }
             }
             guard !url.isEmpty, seen.insert(Arabic.fold(name)).inserted, seen.insert(url).inserted else { return nil }
-            return Row(name: name, url: url, cost: p[3], note: p.count > 4 ? p[4...].joined(separator: "، ") : "", sure: sure)
+            // السعر بالعربي دائماً
+            let low = p[3].lowercased(), cost = low.range(of: "[a-z]", options: .regularExpression) == nil ? p[3] : low.contains("freemium") || low.contains("trial") ? "مجاني جزئياً" : low.contains("free") ? "مجاني" : low.contains("paid") ? "مدفوع" : "؟"
+            return Row(name: name, url: url, cost: cost, note: p.count > 4 ? p[4...].joined(separator: "، ") : "", sure: sure)
         }
     }
     /// النطاق الذي لم يأت من البحث لا يُعرض حتى يُفتح فعلاً
@@ -173,20 +175,22 @@ enum Seek {
     static func cracked(_ q: String) -> Bool { q.range(of: broken, options: .regularExpression) != nil }
     static func clean(_ q: String) -> String { q.replacingOccurrences(of: broken, with: " ", options: .regularExpression).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
 
+    /// مواقع تنشر أعمالاً بلا ترخيص
+    private static func pirate(_ h: Web.Hit) -> Bool { (h.title + " " + h.url).range(of: "(?i)we?cima|mycima|egy-?best|cima ?club|cima4u|fasel|akwam|akoam|arabseed|shahid4u|fmovies|123movies|putlocker|yts\\b|1337x|piratebay|وي ?سيما|ماي ?سيما|ايجي ?بست|فاصل إعلاني|مشاهدة و ?تحميل", options: .regularExpression) != nil }
     /// الكود يبحث أولاً. يجمع من المحرك ومتجر أبل وترشيحات الذكاءات التي فُتحت روابطها
     static func gather(_ q: String, english: () async -> String, step: @escaping @Sendable (Talk.Step) -> Void) async -> (hits: [Web.Hit], views: [(Friend, String)], log: String) {
         var log = "", hits: [Web.Hit] = []
         func add(_ name: String, _ f: () async throws -> [Web.Hit]) async {
             do { let l = try await f(); log += "\(name): \(l.count)\n"
                 // نتيجة واحدة لكل موقع، بلا صفحات النسخ المكسورة
-                for h in l where !hits.contains(where: { Web.site($0.url) == Web.site(h.url) }) && !cracked(h.title + " " + h.url) { hits.append(h) }
+                for h in l where !hits.contains(where: { Web.site($0.url) == Web.site(h.url) }) && !cracked(h.title + " " + h.url) && !pirate(h) { hits.append(h) }
             } catch { log += "\(name): \(error.localizedDescription)\n" }
         }
         async let asked = Friends.consult(q, finds: true)
         await add("المحرك") { try await fetch(q) }
         if !Set(Arabic.words(q)).isDisjoint(with: ["تطبيق", "تطبيقات", "ايفون", "ايباد", "app"]) { await add("متجر أبل") { try await Web.store(q) } }
         let a = await asked; log += a.log
-        let named = await Web.alive(Web.named(a.views.map(\.1)).filter { !cracked($0.title + " " + $0.url) })
+        let named = await Web.alive(Web.named(a.views.map(\.1)).filter { !cracked($0.title + " " + $0.url) && !pirate($0) })
         log += "مؤكدة: \(named.count)\n"
         hits = named + hits.filter { h in !named.contains { Web.site($0.url) == Web.site(h.url) } }
         if hits.count < 4 {
