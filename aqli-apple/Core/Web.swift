@@ -126,33 +126,37 @@ enum Web {
 
     static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "سعر", "اسعار", "الان", "حاليا", "الحالي", "الحاليه", "حالي", "news", "latest"]) }
 
-    static func search(_ q: String, budget: Int = 6500) async -> Found {
+    static func search(_ q: String, budget: Int = 6500, also: String = "", wide: Bool = false) async -> Found {
         var log = "البحث: \(q)\n", hits: [Hit] = []
         func add(_ name: String, _ f: () async throws -> [Hit]) async {
             do { let h = try await f(); log += "\(name): \(h.count)\n"; for x in h where !hits.contains(where: { $0.url == x.url }) { hits.append(x) } }
             catch { log += "\(name): \(error.localizedDescription)\n" }
         }
-        let all = Set(Arabic.terms(q)), core = all.subtracting(Arabic.terms("آخر أخبار الأخبار خبر اليوم الآن حاليا الحالي الحالية أحدث جديد الجديد latest news today"))
+        let all = Set(Arabic.terms(q + " " + also)), core = all.subtracting(Arabic.terms("آخر أخبار الأخبار خبر اليوم الآن حاليا الحالي الحالية أحدث جديد الجديد latest news today"))
         let want = core.isEmpty ? all : core
         // نتيجة لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
-        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (want.count > 4 ? 3 : want.count > 2 ? 2 : 1) } }
+        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (wide ? 1 : want.count > 4 ? 3 : want.count > 2 ? 2 : 1) } }
         // الرسوم والأنظمة من الجهات الحكومية أولاً
         let w = Set(Arabic.words(q)), rule = !w.isDisjoint(with: ["رسوم", "شروط", "قانون", "غرامه", "مخالفه", "مخالفات", "تجديد", "تاشيره", "اقامه", "رخصه", "وثائق", "مستندات", "هويه", "جواز", "ترخيص", "لائحه"])
         let abroad = !w.isDisjoint(with: ["السعوديه", "قطر", "الكويت", "البحرين", "عمان", "مصر", "الاردن", "المغرب", "امريكا", "بريطانيا"])
-        if rule, !abroad { await add("جهات رسمية") { Array(try await bing(q + " (site:gov.ae OR site:u.ae)").filter { trust($0.url) == 3 }.prefix(4)) }; tidy() }
+        if !also.isEmpty {
+            await add("بنق عالمي") { Array(rss(try await get("https://www.bing.com/search?format=rss&setlang=en&q=" + enc(also))).prefix(6)) }; tidy()
+            if hits.count < 3 { await add("دك عالمي") { Array(try await duck(also).prefix(6)) }; tidy() }
+        }
+        if rule, !abroad, !wide { await add("جهات رسمية") { Array(try await bing(q + " (site:gov.ae OR site:u.ae)").filter { trust($0.url) == 3 }.prefix(4)) }; tidy() }
         await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy()
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
         if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).prefix(20).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
         if hits.count < 2 || (!isNews(q) && !hits.contains { trust($0.url) >= 2 }) { await add("ويكيبيديا") { try await wiki(q) }; tidy() }
         // الموثوق أولاً، مع بقاء ترتيب الصلة داخل كل درجة
-        let sure = hits.filter { trust($0.url) > 0 }; if sure.count >= 2 { hits = sure }
+        let sure = hits.filter { trust($0.url) > 0 }; if sure.count >= 2, !wide { hits = sure }
         var rank: [(Hit, Double)] = []
         for (i, h) in hits.enumerated() {
             let match = Double(want.intersection(Arabic.terms(h.title + " " + h.text)).count) / Double(max(1, want.count))
             // في الأسئلة عن الآن: الخبر المؤرخ يتقدم على الصفحات العامة
             let fresh: Double = isNews(q) ? (h.date.isEmpty ? -2 : Date().timeIntervalSince(stamp(h.date)) < 60 * 86400 ? 4 : 0) : 0
-            let score: Double = Double(trust(h.url)) * 2.5 - Double(i) * 0.8 + match * 3 + fresh
+            let score: Double = Double(trust(h.url)) * (wide ? 0.3 : 2.5) - Double(i) * 0.8 + match * 3 + fresh
             rank.append((h, score))
         }
         rank.sort { $0.1 > $1.1 }

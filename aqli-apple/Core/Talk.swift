@@ -71,7 +71,7 @@ struct Talk {
         }
 
         if web == .force || (web == .auto && !local && Ask.factual(q) && !(p.skill != nil && ["كاتب", "مترجم", "محرر", "مدقق", "مشكّل", "مولّد", "صانع"].contains { p.skill!.name.contains($0) })) {
-            if let w = await look(chat, mind, q, again: nil, step: step) { parts.append(w.text); p.sources += w.sources; p.log = w.log; p.searched = w.query }
+            if let w = await look(chat, mind, q, again: nil, force: web == .force, step: step) { parts.append(w.text); p.sources += w.sources; p.log = w.log; p.searched = w.query }
             else if web == .force { parts.append("حاولت البحث في الإنترنت ولم تصل نتائج. قل له ذلك في جملة، ثم أعط أفضل ما تعرف مع بيان أنه قد يكون قديماً.") }
         }
         p.extra = parts.joined(separator: "\n\n")
@@ -79,18 +79,29 @@ struct Talk {
     }
 
     /// بحث في الإنترنت. again: عبارة جُربت ولم تكف
-    private func look(_ chat: Chat, _ mind: Mind, _ q: String, again: String?, step: @escaping @Sendable (Step) -> Void) async -> (text: String, sources: [Source], log: String, query: String)? {
+    private func look(_ chat: Chat, _ mind: Mind, _ q: String, again: String?, force: Bool = false, step: @escaping @Sendable (Step) -> Void) async -> (text: String, sources: [Source], log: String, query: String)? {
         step(.searching(""))
         let ask = Ask.query(Ask.bare(q)) + (again.map { "\nجُربت العبارة «\($0)» ولم تكفِ. اكتب عبارة مختلفة: مرادفات، أو اسم الجهة الرسمية، أو بالإنجليزية إذا كان الموضوع عالمياً أو تقنياً." } ?? "")
         let raw = await write(chat.msgs.dropLast() + [Msg(mine: true, text: ask)], mind, q, 40)
         var s = raw.components(separatedBy: "\n").first?.trimmingCharacters(in: CharacterSet(charactersIn: " \"«».:-*")) ?? ""
-        if Arabic.fold(s) == "خاص" { return nil }
+        let order = force || Ask.wantsWeb(q)
+        if Arabic.fold(s) == "خاص", !order { return nil }
+        // أمره بالبحث يُنفذ كما هو، ولو تردد العقل في كتابة العبارة
+        if Arabic.fold(s) == "خاص" || Ask.refused(s) { s = Ask.bare(q) }
         if s.count < 3 || s.count > 120 || s == again { s = Ask.bare(q) }
         step(.searching(s))
         // يسأل الذكاءات الأخرى ويبحث في المواقع معاً. يصلها السؤال وحده
         let phrase = s, n = Friends.active.count, alone = Arabic.terms(q).count < 2 || q.count > 400 ? s : Ask.bare(q)
         if n > 0 { step(.asking(n)) }
-        async let found = Web.search(phrase, budget: n > 0 ? 4300 : 6500)
+        // الأدوات والمواقع أكثرها بالإنجليزية، فيُبحث عنها باللغتين
+        let finds = Ask.finds(q); var world = ""
+        if finds {
+            world = await solo("اكتب عبارة بحث بالإنجليزية من 3 إلى 7 كلمات لهذا الطلب، العبارة وحدها بلا شرح:\n" + Ask.bare(q).prefix(300), 24, system: "أنت تكتب عبارات لمحرك بحث.")
+            world = (world.components(separatedBy: "\n").first ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " \"«».:-*"))
+            if world.range(of: "[A-Za-z]{3}", options: .regularExpression) == nil || world.count > 90 { world = "" }
+        }
+        let also = world
+        async let found = Web.search(phrase, budget: n > 0 ? 4300 : 6500, also: also, wide: finds)
         async let asked = Friends.consult(alone)
         let f = await found, a = await asked
         if f.hits.isEmpty && a.views.isEmpty { return nil }
@@ -108,7 +119,9 @@ struct Talk {
         - عنوان الخبر الحديث دليل كافٍ. استنتج منه الجواب ولو لم يكتبه أحد بنص السؤال، مثل خبر حديث يسمي شخصاً بمنصبه. الأحدث تاريخاً يغلب الأقدم، وصفحات التاريخ القديم لا تصف الوضع الحالي.
         - لا تقل إن الجواب غير مذكور وتقف. إذا لم تحسمه النتائج فأعط أقرب ما فيها، ثم ما تعرفه أنت من قبل بعبارة «من معرفتي السابقة، وقد يكون تغيّر»، ثم اسم الجهة التي تحسمه.
         - لا تخترع رقماً ولا اسماً ولا مصدراً.
+        - هو طلب البحث ليطلع ويقرر بنفسه. اعرض ما وُجد مباشرة، بلا تعليق على السماح أو القوانين أو الشروط إلا إذا سأل. نبهه في سطر فقط إذا كان موقع بعينه احتيالاً أو فيه ملف ضار.
         """
+        if finds { t += "\n- يريد موقعاً أو أداة أو برنامجاً: اكتب قائمة بأفضل ما في النتائج. لكل واحد: اسمه كما هو بلغته، وماذا يفعل في سطر، ومجاني أو مدفوع إن ذُكر، ورقم مصدره. ثم رشّح واحداً واذكر السبب. لا تكتب روابط، ستُضاف تحت جوابك." }
         let sites = f.hits.map { Source(title: $0.title, url: $0.url) }
         let views = a.views.map { Source(title: "رأي " + $0.0.name, url: "ai:" + $0.0.id) }
         return (t, sites + views, f.log + a.log, phrase)
@@ -138,6 +151,13 @@ struct Talk {
             p.extra = keep + w.text; c.msgs[c.msgs.count - 1].extra = p.extra
             each("", "", false); step(.writing)
             (m, o) = try await answer(c, mind: mind, think: think, each: each)
+        }
+        // طلب بحثاً: تصله النتائج ولو اعتذر العقل عن التعليق عليها
+        let sites = p.sources.filter { $0.url.hasPrefix("http") }
+        if p.searched != nil, !sites.isEmpty, !m.cut, !Ask.grave(q) {
+            func list(_ n: Int) -> String { sites.prefix(n).enumerated().map { i, s in "\(i + 1). [\(s.title.replacingOccurrences(of: "[\\[\\]]", with: "", options: .regularExpression).prefix(90))](\(s.url.replacingOccurrences(of: ")", with: "%29").replacingOccurrences(of: "(", with: "%28")))" }.joined(separator: "\n") }
+            if web == .force || Ask.wantsWeb(q), Ask.refused(m.text) { m.text = "هذا ما وجدته في البحث:\n\n" + list(9) }
+            else if Ask.finds(q) { m.text += "\n\n**الروابط**\n" + list(8) }
         }
         m.sources = p.sources; m.skill = p.skill?.name
         return (m, p, o)
@@ -258,7 +278,7 @@ struct Talk {
     func answer(_ chat: Chat, mind: Mind, think: Bool, prefill: String = "", each: @escaping @Sendable (String, String, Bool) -> Void) async throws -> (Msg, Engine.Out) {
         let q = chat.msgs.last { $0.mine }?.text ?? "", form = engine.form
         let p = try await fit(chat.msgs, mind, q, think: think, prefill: prefill)
-        let latin = Arabic.asksLatin(q)
+        let latin = Arabic.asksLatin(q) || Ask.finds(q)
         @Sendable func tidy(_ t: String) -> String { latin ? t : Arabic.noLatin(t) }
         // عند الإكمال نحافظ على المسافة بين آخر كلمة وأول كلمة
         @Sendable func lead(_ r: String) -> String { prefill.isEmpty ? "" : String(r.prefix { $0.isWhitespace }) }
