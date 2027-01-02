@@ -4,18 +4,20 @@ struct FriendsCard: View {
     @EnvironmentObject private var app: AppModel
     @State private var open: Friend?
     var body: some View {
-        let on = app.friends.filter { !$0.key.isEmpty }
+        let on = app.friends.filter { !$0.key.isEmpty }, ready = app.friends.filter(\.open)
         VStack(alignment: .leading, spacing: 14) {
-            if !on.isEmpty { box("المربوطة", on) }
-            let free = app.friends.filter { $0.key.isEmpty && $0.free }
-            if !free.isEmpty { box("مجانية، ابدأ بها", free) }
+            box("جاهزة، بلا مفتاح ولا حساب", ready)
+            Text("نماذج مفتوحة على خدمة سحابية أوروبية. لها حد في الدقيقة، فإذا ازدحمت ينتقل للتالي. الباقي اختياري لمن يريد أكثر.").font(.footnote).foregroundStyle(Color.soft)
+            if !on.isEmpty { box("ربطتها أنت", on) }
+            let free = app.friends.filter { $0.key.isEmpty && $0.free && !$0.open }
+            if !free.isEmpty { box("مجانية بمفتاح من الشركة", free) }
             ForEach(Friend.groups, id: \.self) { g in
                 let l = app.friends.filter { $0.key.isEmpty && !$0.free && ($0.group ?? "أضفتها أنت") == g }
                 if !l.isEmpty { box(g == "أضفتها أنت" ? g : g + "، تحتاج رصيداً", l) }
             }
             Button { open = Friend(id: "x." + UUID().uuidString, name: "", base: "https://", page: "", free: false, about: "أضفته أنت", group: "أضفتها أنت") } label: { Text("أضف ذكاءً غير موجود هنا").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 50).background(Color.card, in: .rect(cornerRadius: 18)) }.buttonStyle(.plain)
         }
-        .onAppear { if AppModel.args.contains("-link") { open = app.friends.first } }
+        .onAppear { if AppModel.args.contains("-link") { open = app.friends.first { !$0.open } } }
         .sheet(item: $open) { FriendSheet(f: $0).environmentObject(app).arabicScreen() }
     }
     private func box(_ t: String, _ l: [Friend]) -> some View {
@@ -27,13 +29,13 @@ struct FriendsCard: View {
     }
     private func row(_ f: Friend) -> some View {
         HStack(spacing: 12) {
-            Button { open = f } label: {
+            Button { if !f.open { open = f } } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) { Text(f.name).font(.headline); if f.free { Text("مجاني").font(.footnote.bold()).foregroundStyle(Color.good) } }
-                    Text(f.key.isEmpty ? f.about : f.on ? "مربوط" : "مربوط ومتوقف").font(.subheadline).foregroundStyle(Color.soft).multilineTextAlignment(.leading)
+                    HStack(spacing: 8) { Text(f.name).font(.headline); if f.free, !f.open { Text("مجاني").font(.footnote.bold()).foregroundStyle(Color.good) } }
+                    Text(f.open ? f.about : f.key.isEmpty ? f.about : f.on ? "مربوط" : "مربوط ومتوقف").font(.subheadline).foregroundStyle(Color.soft).multilineTextAlignment(.leading)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if f.key.isEmpty { Button { open = f } label: { Text("اربطه").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(minWidth: 56, minHeight: 44) }.buttonStyle(.plain) }
+            if !f.ready { Button { open = f } label: { Text("اربطه").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(minWidth: 56, minHeight: 44) }.buttonStyle(.plain) }
             else { Toggle("تفعيل \(f.name)", isOn: Binding(get: { f.on }, set: { v in if let k = app.friends.firstIndex(where: { $0.id == f.id }) { app.friends[k].on = v } })).labelsHidden().tint(Color.solid) }
         }.padding(.vertical, 12)
     }

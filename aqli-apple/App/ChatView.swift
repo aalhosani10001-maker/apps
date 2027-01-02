@@ -110,7 +110,7 @@ struct ChatView: View {
                     IconButton(icon: "plus", label: "أضف ملفاً أو مهارة") { typing = false; panel = .plus }
                     IconButton(icon: "globe", label: "ابحث في الإنترنت لهذه الرسالة", on: app.web) { app.web.toggle(); if app.web { app.toast = "سأبحث في الإنترنت لهذه الرسالة فقط" } }
                     IconButton(icon: "brain", label: "فكر بعمق قبل الجواب", on: app.think) { app.think.toggle(); if app.think { app.toast = "سأفكر أكثر قبل الجواب، ويأخذ وقتاً أطول" } }
-                    IconButton(icon: "bolt", label: "اسأل الأقوى لهذه الرسالة", on: app.strong) { if app.friends.contains(where: { $0.on && !$0.key.isEmpty }) { app.strong.toggle(); if app.strong { app.toast = "سؤالك وكلام هذه المحادثة يروح للذكاء الأقوى، بدون ذاكرتك وملفاتك" } } else { typing = false; app.toast = "اربط ذكاءً واحداً أولاً"; app.tab = 4 } }
+                    IconButton(icon: "bolt", label: "اسأل الأقوى لهذه الرسالة", on: app.strong) { if app.friends.contains(where: { $0.on && $0.ready }) { app.strong.toggle(); if app.strong { app.toast = "سؤالك وكلام هذه المحادثة يروح للذكاء الأقوى، بدون ذاكرتك وملفاتك" } } else { typing = false; app.toast = "شغّل ذكاءً واحداً أولاً"; app.tab = 4 } }
                     Spacer()
                     if app.busy { round("stop.fill", "أوقف") { app.halt() } }
                     else { round("arrow.up", "أرسل") { let t = text; guard app.brain == .ready || app.strong else { app.toast = app.brain == .loading ? "العقل يستعد، لحظات" : "ثبّت عقلاً أولاً من تبويب العقل"; return }; text = ""; app.send(t) }.disabled(empty).opacity(empty ? 0.35 : 1) }
@@ -161,7 +161,7 @@ struct ChatView: View {
         case .thought(let m): Sheet(title: "كيف فكر") { Rich(text: m.thought) }
         case .more(let m):
             Sheet(title: "ماذا أفعل بهذا الرد؟") {
-                if app.friends.contains(where: { $0.on && !$0.key.isEmpty }) {
+                if app.friends.contains(where: { $0.on && $0.ready }) {
                     row("bolt", "اسأل الأقوى", "يعيد سؤالك عند ذكاء كبير لتقارن الجوابين") { panel = nil; app.stronger(m) }
                     row("person.2", "اختر من تسأل", "كل الذكاءات التي ربطتها") { panel = .who(m) }
                 }
@@ -174,7 +174,7 @@ struct ChatView: View {
             }
         case .who(let m):
             Sheet(title: "من تسأل؟") {
-                ForEach(app.friends.filter { $0.on && !$0.key.isEmpty }) { f in row("bolt", f.name, f.group ?? "") { panel = nil; app.stronger(m, f.id) } }
+                ForEach(app.friends.filter { $0.on && $0.ready }) { f in row("bolt", f.name, f.group ?? "") { panel = nil; app.stronger(m, f.id) } }
             }
         case .share(let s): ShareSheet(value: s.value).presentationDetents([.medium, .large])
         }

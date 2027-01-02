@@ -21,8 +21,15 @@ struct Friend: Codable, Identifiable, Equatable {
     /// نماذج بديلة إذا وصل الأول لحده
     var spare: [String]? = nil
 
+    /// يعمل بلا مفتاح ولا حساب (الخدمة تسمح رسمياً بطلبين في الدقيقة لكل نموذج)
+    var open: Bool { id.hasPrefix("free.") }
+    var ready: Bool { open || !key.isEmpty }
+
     static let groups = ["أمريكية", "صينية", "كورية", "أوروبية", "أضفتها أنت"]
     static let known: [Friend] = [
+        Friend(id: "free.gpt", name: "شات جي بي تي المفتوح", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "النموذج المفتوح من الشركة نفسها.", model: "gpt-oss-120b", group: "جاهزة", spare: ["gpt-oss-20b", "Mistral-Small-3.2-24B-Instruct-2506"]),
+        Friend(id: "free.qwen", name: "كوين الكبير", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "صيني كبير، قوي في الشرح والتحليل.", model: "Qwen3.5-397B-A17B", group: "جاهزة", spare: ["Qwen3.8-27B", "Qwen3.6-27B"]),
+        Friend(id: "free.deepseek", name: "ديب سيك السريع", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "", free: true, about: "صيني سريع ودقيق.", model: "DeepSeek-V4.1-Flash-1017", group: "جاهزة", spare: ["Meta-Llama-3_3-70B-Instruct", "gemma-4-26b-a4b"]),
         Friend(id: "gemini", name: "جيميناي من قوقل", base: "https://generativelanguage.googleapis.com/v1beta/openai", page: "https://aistudio.google.com/apikey", free: true, about: "مجاني بحد يومي، وقوي بالعربي. ابدأ به.", group: "أمريكية"),
         Friend(id: "groq", name: "قروك السريع", base: "https://api.groq.com/openai/v1", page: "https://console.groq.com/keys", free: true, about: "مجاني بحد يومي، وسريع جداً.", group: "أمريكية"),
         Friend(id: "openrouter", name: "أوبن راوتر", base: "https://openrouter.ai/api/v1", page: "https://openrouter.ai/settings/keys", free: true, about: "مفتاح واحد لنماذج مجانية كثيرة، منها صينية.", group: "أمريكية"),
@@ -90,7 +97,7 @@ private final class Hold: @unchecked Sendable {
 
 enum Friends {
     nonisolated(unsafe) static var list: [Friend] = []
-    static var active: [Friend] { list.filter { $0.on && !$0.key.isEmpty && !$0.model.isEmpty } }
+    static var active: [Friend] { list.filter { $0.on && $0.ready && !$0.model.isEmpty } }
     private static let session: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 35; c.timeoutIntervalForResource = 45; return URLSession(configuration: c) }()
     /// النماذج الكبيرة تفكر قبل أن ترد
     private static let patient: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 180; c.timeoutIntervalForResource = 200; return URLSession(configuration: c) }()
@@ -98,7 +105,7 @@ enum Friends {
     private static func call(_ f: Friend, _ path: String, _ body: [String: Any]?, slow: Bool = false) async throws -> [String: Any] {
         let b = f.base.trimmingCharacters(in: CharacterSet(charactersIn: " /\n"))
         guard let u = URL(string: b + path), u.scheme == "https" else { throw Fail("العنوان يجب أن يبدأ باتصال آمن") }
-        var r = URLRequest(url: u); r.setValue("Bearer " + f.key, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Accept")
+        var r = URLRequest(url: u); if !f.key.isEmpty { r.setValue("Bearer " + f.key, forHTTPHeaderField: "Authorization") }; r.setValue("application/json", forHTTPHeaderField: "Accept")
         if f.id == "claude" { r.setValue(f.key, forHTTPHeaderField: "x-api-key"); r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version") }
         if let body { r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let q = r
@@ -115,7 +122,7 @@ enum Friends {
     /// للفحص فقط: رد مصطنع بدل الشبكة
     nonisolated(unsafe) static var fake: ((URLRequest) -> (Data, Int))?
     private static func read(_ f: Friend, _ d: Data, _ code: Int) throws -> [String: Any] {
-        if code != 200 { throw Reject.read(code, String(decoding: d, as: UTF8.self).replacingOccurrences(of: f.key, with: "***")) }
+        if code != 200 { throw Reject.read(code, String(decoding: d, as: UTF8.self).replacingOccurrences(of: f.key.isEmpty ? "\u{0}" : f.key, with: "***")) }
         if let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             // بعض الشركات ترد بنجاح وفي داخله رفض
             if let b = o["base_resp"] as? [String: Any], let n = b["status_code"] as? Int, n != 0 {
@@ -233,7 +240,7 @@ enum Friends {
     }
     /// ترتيب من يُسأل أولاً في «اسأل الأقوى» إذا لم يختر صاحبه
     static var ranked: [Friend] {
-        let o = ["claude", "openai", "gemini", "xai", "deepseek", "qwen", "kimi", "zai", "minimax", "seed", "mistral", "openrouter", "groq", "venice", "silicon", "stepfun", "hunyuan", "ernie", "exaone", "upstage"]
+        let o = ["claude", "openai", "gemini", "xai", "deepseek", "qwen", "kimi", "minimax", "seed", "free.qwen", "free.gpt", "free.deepseek", "zai", "mistral", "openrouter", "groq", "venice", "silicon", "stepfun", "hunyuan", "ernie", "exaone", "upstage"]
         return active.sorted { (o.firstIndex(of: $0.id) ?? 50) < (o.firstIndex(of: $1.id) ?? 50) }
     }
     /// جواب كامل من ذكاء كبير. turns: رسائل هذه المحادثة وحدها
@@ -260,16 +267,16 @@ enum Friends {
         return Arabic.digits(t)
     }
 
-    static func ask(_ f: Friend, _ q: String) async throws -> String { try await relay(f, []) { try await one(f, $0, q) } }
-    private static func one(_ f: Friend, _ m: String, _ q: String) async throws -> String {
-        let sys = "أجب بالعربية باختصار ودقة، في أقل من 150 كلمة. ابدأ بالجواب. اذكر التاريخ الذي تعود إليه معلومتك إذا كانت مما يتغير. إذا لم تكن متأكداً فقل ذلك ولا تخترع."
+    static func ask(_ f: Friend, _ q: String, finds: Bool = false) async throws -> String { try await relay(f, []) { try await one(f, $0, q, finds) } }
+    private static func one(_ f: Friend, _ m: String, _ q: String, _ finds: Bool = false) async throws -> String {
+        let sys = finds ? "رشّح حتى 6 مواقع أو أدوات معروفة فعلاً تلبي الطلب. كل واحد في سطر: الاسم كما هو | رابط الصفحة الرئيسية الرسمية كاملاً | ماذا يفعل بالعربية في أقل من 12 كلمة | مجاني أو مدفوع أو جزئي. لا مقدمة ولا خاتمة. لا تكتب رابطاً لست متأكداً منه." : "أجب بالعربية باختصار ودقة، في أقل من 150 كلمة. ابدأ بالجواب. اذكر التاريخ الذي تعود إليه معلومتك إذا كانت مما يتغير. إذا لم تكن متأكداً فقل ذلك ولا تخترع."
         return try text(await call(f, "/chat/completions", ["model": m, "messages": [["role": "system", "content": sys], ["role": "user", "content": q]]]))
     }
     /// يسأل حتى أربعة معاً، ومن يتعطل لا يعطل غيره
-    static func consult(_ q: String) async -> (views: [(Friend, String)], log: String) {
+    static func consult(_ q: String, finds: Bool = false) async -> (views: [(Friend, String)], log: String) {
         let l = Array(ranked.prefix(4)); if l.isEmpty { return ([], "") }
         return await withTaskGroup(of: (Int, String?, String).self) { g in
-            for (i, f) in l.enumerated() { g.addTask { do { return (i, try await ask(f, q), "") } catch { return (i, nil, error.localizedDescription) } } }
+            for (i, f) in l.enumerated() { g.addTask { do { return (i, try await ask(f, q, finds: finds), "") } catch { return (i, nil, error.localizedDescription) } } }
             var v: [(Int, String)] = [], log = ""
             for await (i, t, e) in g { if let t { v.append((i, t)); log += "\(l[i].name): \(t.count)\n" } else { log += "\(l[i].name): \(e)\n" } }
             return (v.sorted { $0.0 < $1.0 }.map { (l[$0.0], $0.1) }, log)

@@ -160,11 +160,11 @@ enum Keys {
         if SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess, let d = o as? Data { old = (try? JSONDecoder().decode([Friend].self, from: d)) ?? [] }
         // العناوين والأوصاف من النسخة الحالية، والمفتاح والاختيار من المحفوظ
         var all = Friend.known
-        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { all[i].key = x.key; all[i].model = x.model; all[i].on = x.on; all[i].best = x.best; all[i].spare = x.spare } }
+        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { if all[i].open { all[i].on = x.on; continue }; all[i].key = x.key; all[i].model = x.model; all[i].on = x.on; all[i].best = x.best; all[i].spare = x.spare } }
         return all + old.filter { x in !Friend.known.contains { $0.id == x.id } }
     }
     static func save(_ l: [Friend]) {
-        guard let d = try? JSONEncoder().encode(l.filter { !$0.key.isEmpty }) else { return }
+        guard let d = try? JSONEncoder().encode(l.filter(\.ready)) else { return }
         let set: [String: Any] = [kSecValueData as String: d, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         if SecItemUpdate(key as CFDictionary, set as CFDictionary) == errSecItemNotFound { SecItemAdd(key.merging(set) { $1 } as CFDictionary, nil) }
     }
