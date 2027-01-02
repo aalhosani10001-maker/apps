@@ -43,6 +43,8 @@ extension Mind {
             guard let i = skills.firstIndex(where: { $0.id == s.id }) else { if !s.builtin { skills.append(s); n += 1 }; continue }
             if skills[i].builtin, !s.builtin { skills[i] = s; n += 1 } else { skills[i].on = s.on }
         }
+        for g in m.digests where !digests.contains(where: { $0.id == g.id || ($0.title == g.title && $0.text == g.text) }) { digests.append(g); n += 1 }
+        for t in m.todos where !todos.contains(where: { $0.id == t.id }) { todos.append(t); n += 1 }
         if prefs.tone.isEmpty { prefs.tone = m.prefs.tone }
         if prefs.name == "عقلي", !m.prefs.name.isEmpty { prefs.name = m.prefs.name }
         return n

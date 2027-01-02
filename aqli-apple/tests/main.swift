@@ -20,8 +20,8 @@ ok(Arabic.digits("٢٠٢٧ ١٢٫٥٪") == "2027 12.5%", "digits")
 let fm = FileManager.default
 let skills = try! fm.contentsOfDirectory(atPath: here + "/Resources/skills").sorted().compactMap { f -> Skill? in
     var s = SkillFile.load(fm.contents(atPath: here + "/Resources/skills/" + f)!, file: f).first; s?.builtin = true; return s }
-ok(skills.count == 38 && skills.allSatisfy { !$0.name.isEmpty && !$0.words.isEmpty && !$0.about.isEmpty }, "skills \(skills.count)")
-for (q, n) in [("اكتب لي خبر صحفي عن زيارة مدرسة", "كاتب الأخبار"), ("ابي سيناريو ريلز عن القراءة", "سيناريو ريلز"), ("ترجم هذه الجملة للانجليزي", "المترجم"), ("لخص لي هذا", "الملخص"), ("لمبة المكينة شغالة", "مشخّص السيارات"), ("دقق النص التالي", "المدقق اللغوي"), ("أعد صياغة هذا النص", "محرر الفصحى"), ("أعرب الجملة", "معلم النحو"), ("شكّل لي هذا النص", "مشكّل النصوص"), ("راجع الترجمة هذي", "مراجع الترجمة"), ("اكتب تعليق صوتي لفيديو دقيقة", "كاتب التعليق الصوتي"), ("جهز اسئلة مقابلة مع ولي أمر", "محاور المقابلات"), ("سو لي خطة حملة عن القراءة", "مخطط المحتوى والحملات"), ("عندي موظف يتأخر كل يوم", "مستشار الإدارة"), ("اكتب اهداف سنوية للقسم", "الأهداف والمؤشرات"), ("اعرضها على المجلس", "مجلس المستشارين"), ("ابي اطور نفسي في الإخراج", "مدرب التطوير الذاتي"), ("وصلتني رسالة تقول البنك يوزع فلوس", "كاشف الشائعات"), ("حولها لمهارة", "صانع المهارات"), ("كود عطل يظهر في السيارة", "مشخّص السيارات"), ("اكتب مقترح لشراء كاميرات", "كاتب التقارير والعروض"), ("عندي 5 كراسي ونحو 20 ضيف", ""), ("كم عمر الشمس", ""), ("كيف حالك اليوم", "")] {
+ok(skills.count == 44 && skills.allSatisfy { !$0.name.isEmpty && !$0.words.isEmpty && !$0.about.isEmpty }, "skills \(skills.count)")
+for (q, n) in [("اكتب لي خبر صحفي عن زيارة مدرسة", "كاتب الأخبار"), ("ابي سيناريو ريلز عن القراءة", "سيناريو ريلز"), ("ترجم هذه الجملة للانجليزي", "المترجم"), ("لخص لي هذا", "الملخص"), ("لمبة المكينة شغالة", "مشخّص السيارات"), ("دقق النص التالي", "المدقق اللغوي"), ("أعد صياغة هذا النص", "محرر الفصحى"), ("أعرب الجملة", "معلم النحو"), ("شكّل لي هذا النص", "مشكّل النصوص"), ("راجع الترجمة هذي", "مراجع الترجمة"), ("اكتب تعليق صوتي لفيديو دقيقة", "كاتب التعليق الصوتي"), ("جهز اسئلة مقابلة مع ولي أمر", "محاور المقابلات"), ("سو لي خطة حملة عن القراءة", "مخطط المحتوى والحملات"), ("عندي موظف يتأخر كل يوم", "مستشار الإدارة"), ("اكتب اهداف سنوية للقسم", "الأهداف والمؤشرات"), ("اعرضها على المجلس", "مجلس المستشارين"), ("ابي اطور نفسي في الإخراج", "مدرب التطوير الذاتي"), ("وصلتني رسالة تقول البنك يوزع فلوس", "كاشف الشائعات"), ("حولها لمهارة", "صانع المهارات"), ("كود عطل يظهر في السيارة", "مشخّص السيارات"), ("اكتب مقترح لشراء كاميرات", "كاتب التقارير والعروض"), ("صيغ لي رد على الايميل", "كاتب الإيميلات"), ("حلل الملف", "محلل المستندات"), ("سو لي عرض باوربوينت عن القراءة", "صانع العروض"), ("وش علي اليوم", "سكرتيري"), ("رتب الملف", "مرتب المستندات"), ("عندي 5 كراسي ونحو 20 ضيف", ""), ("كم عمر الشمس", ""), ("كيف حالك اليوم", "")] {
     ok((Ask.skill(skills, for: q)?.name ?? "") == n, "skill \(q) -> \(Ask.skill(skills, for: q)?.name ?? "-")") }
 // النسخة الاحتياطية
 do {
@@ -47,6 +47,28 @@ if args.count > 3, let z = Zip(fm.contents(atPath: args[3])!) { ok(z.names.count
 ok(Form.gemma4.split("<|channel>thought\nفكر<channel|>جواب", think: true).answer == "جواب", "split")
 ok(Engine.looping(String(repeating: "هذا نص يتكرر كثيرا ", count: 12)), "loop")
 
+// 1.2
+ok(Ask.refers("كلمتك قبل عن ملف الصاغة") && Ask.topic("كلمتك قبل عن ملف الصاغة") == "ملف الصاغه" && !Ask.refers("اكتب عن الصاغة"), "refers \(Ask.topic("كلمتك قبل عن ملف الصاغة"))")
+ok(Ask.factual("من هو مدرب ريال مدريد؟") && Ask.factual("كم ارتفاع برج خليفة") && Ask.factual("متى تأسست الشارقة") && Ask.factual("شو شروط الإقامة الذهبية؟"), "factual yes")
+ok(!Ask.factual("متى اجتماعي مع سارة؟") && !Ask.factual("شو رايك في الفكرة؟") && !Ask.factual("اكتب خبر عن الزيارة") && !Ask.factual("كيف حالك؟"), "factual no")
+ok(Ask.unsure("للأسف لا أعرف الجواب") && Ask.unsure("لست متأكداً من التاريخ") && !Ask.unsure("تأسس سنة 1992"), "unsure")
+ok(Ask.remind("ذكرني اتصل بأحمد بكرة") && !Ask.remind("الذكريات جميلة") && Ask.agenda("شو عندي اليوم") && Ask.file("سو لي ملف وورد") == .word && Ask.file("ابي عرض تقديمي") == .slides && Ask.file("ورده حمرا") == nil, "intents")
+do {
+    let now = ISO8601DateFormatter().date(from: "2027-01-02T08:00:00Z")!
+    let t = Ask.todos("اتصل بأحمد | أحمد | 2027-01-04 | 17:00\nلا شيء\n- إرسال التقرير | - | ٢٠٢٧-٠١-٠٥ | -\nفكرة | - | - | -", now: now)
+    ok(t.count == 3 && t[0].timed && !t[1].timed && t[1].due != nil && t[2].due == nil && t[1].who.isEmpty, "todos \(t)")
+    ok(Ask.digest("العنوان: ملف الصاغة\nالخلاصة: طلب صياغة ملف الذهب وتقرر الموعد الأحد.\nالكلمات: ذهب، مجوهرات، صاغة")?.keys.count == 3, "digest")
+    ok(Web.trust("https://www.moe.gov.ae/x") == 3 && Web.trust("https://ar.wikipedia.org/a") == 2 && Web.trust("https://m.facebook.com/a") == 0 && Web.trust("https://x.co/a") == 1, "trust")
+    var m = Mind(); m.digests = [Digest(title: "ملف الصاغة", text: "طلب صياغة ملف محلات الذهب", keys: ["مجوهرات", "ذهب"], at: now, chat: UUID())]
+    ok(Talk.recall("المجوهرات", mind: m, past: [], asked: true)?.text.contains("محلات الذهب") == true && Talk.recall("طبخ كبسة", mind: m, past: [], asked: true) == nil && Talk.recall("", mind: m, past: [], asked: true) != nil, "recall")
+    let sample = "# تقرير المركز & الإنتاج\nإدارة الاتصال المؤسسي، يناير 2027\n## أنجز الفريق 48 تغطية في ديسمبر\n- تغطيات **ميدانية**: 30\n- مقابلات: 18\n- تسليم 92% في الموعد\n## المقارنة\n| الشهر | التغطيات | في الموعد |\n|---|---|---|\n| نوفمبر | 41 | 88% |\n| ديسمبر | 48 | 92% |\n## المطلوب\n1. اعتماد الجدول\n2. شراء كاميرا <جديدة>\nنص عادي فيه **كلمة عريضة** وآخره نقطة.\n> ملاحظة مهمة\n## English section\n- First point in English"
+    let out = ProcessInfo.processInfo.environment["OUT"] ?? "/tmp"
+    let w = Office.word(sample), pp = Office.powerpoint(sample)
+    try! w.write(to: URL(fileURLWithPath: out + "/a.docx")); try! pp.write(to: URL(fileURLWithPath: out + "/a.pptx")); try! Data(Office.html(sample).utf8).write(to: URL(fileURLWithPath: out + "/a.html"))
+    ok(Zip.word(w)?.contains("48 تغطية") == true && Office.readSlides(pp)?.contains("شراء كاميرا <جديدة>") == true, "office roundtrip")
+    ok(Office.slides(sample).count == 5 && Office.slides(sample)[0].cover, "slides \(Office.slides(sample).count)")
+}
+
 // البحث الحقيقي
 let sem = DispatchSemaphore(value: 0)
 Task {
@@ -62,35 +84,50 @@ func talk() async {
     let t = Talk(engine: e); var mind = Mind(); mind.skills = skills; mind.docs = [madina]
     mind.facts = [Fact(text: "اسم صاحبي عبدالعزيز، رئيس مركز الإنتاج الإعلامي في مدينة الشارقة للخدمات الإنسانية")]
     var chat = Chat()
-    func send(_ q: String, web: Bool = false, think: Bool = false) async -> Msg {
+    var past: [Chat] = []
+    let out = ProcessInfo.processInfo.environment["OUT"] ?? "/tmp"
+    func send(_ q: String, web: Talk.Net = .auto, think: Bool = false) async -> Msg {
         let t0 = Date()
         if let r = Ask.remember(q) { mind.facts.append(Fact(text: r)) }
-        if let f = Ask.fix(q) { mind.facts.append(Fact(kind: .fix, text: f, about: chat.msgs.dropLast().last { $0.mine }?.text ?? "")) }
-        chat.msgs.append(Msg(mine: true, text: q))
-        let p = await t.plan(chat, mind: mind, web: web || Ask.wantsWeb(q)) { _ in }
-        chat.msgs[chat.msgs.count - 1].extra = p.extra
+        chat.msgs.append(Msg(mine: true, text: q)); if chat.title.isEmpty { chat.title = String(q.prefix(40)) }
         do {
-            let (m, o) = try await t.answer(chat, mind: mind, think: think) { _, _, _ in }
-            chat.msgs.append(m)
-            print("\n### \(q)\n[مهارة \(p.skill?.name ?? "-") | مصادر \(p.sources.map(\.title)) | \(Int(Date().timeIntervalSince(t0)))s \(o.tokens)t \(String(format: "%.1f", o.speed))/s cut=\(m.cut)]\n\(m.text)")
-            if !m.thought.isEmpty { print("(فكر \(m.thought.count): \(m.thought.prefix(500)))") }
-            if !p.log.isEmpty { print(p.log) }
-            if let l = await t.learn(chat, mind: mind) { print(">>> تعلم: \(l)"); mind.facts.append(Fact(text: l, auto: true)) }
-            return m
+            let r = try await t.respond(chat, mind: mind, past: past, web: Ask.wantsWeb(q) ? .force : web, think: think, step: { s in if case .part(let i, let n, _) = s { print("  جزء \(i)/\(n)") } }, each: { _, _, _ in })
+            chat.msgs[chat.msgs.count - 1].extra = r.plan.extra; chat.msgs.append(r.msg)
+            for (k, v) in r.plan.notes { if let i = mind.docs.firstIndex(where: { $0.id == k }) { mind.docs[i].notes = v; print("[ملاحظات الملف \(v.count)]\n\(v.prefix(900))") } }
+            print("\n### \(q.prefix(300))\n[مهارة \(r.plan.skill?.name ?? "-") | بحث \(r.plan.searched ?? "-") | مصادر \(r.plan.sources.map { $0.title.prefix(40) + " " + String(Web.trust($0.url)) }) | \(Int(Date().timeIntervalSince(t0)))s \(r.out.tokens)t]\n\(r.msg.text)")
+            for l in await t.learn(chat, mind: mind) { print(">>> تعلم: \(l)"); mind.facts.append(Fact(text: l, auto: true)) }
+            return r.msg
         } catch { print("FAIL \(q) \(error.localizedDescription) \(Engine.errors)"); bad += 1; return Msg(mine: false, text: "") }
     }
-    for q in ["صحح لي: اعلنت المدينه عن اطلاق مبادرة جديده يشارك فيها المتطوعين و الاهالي",
-              "اعد صياغة النص: تم القيام بتنظيم ورشة عمل من قبل مركز التدخل المبكر وذلك من خلال التعاون مع الأهالي بشكل كبير",
-              "ترجم للانجليزي: نظّم مركز الإنتاج الإعلامي ورشة تصوير للأشخاص ذوي الإعاقة بمشاركة 25 متدرباً",
-              "عندي موظف ممتاز بس يتأخر عن التسليم كل مرة، كيف أكلمه؟",
-              "اكتب تعليق صوتي 30 ثانية عن يوم في مدرسة للأطفال",
-              "اعرضها على المجلس: أشتري كاميرا جديدة للمركز أو أصلح القديمة؟",
-              "شكل النص: زار الطلاب المتحف صباح اليوم",
-              "وصلتني رسالة تقول البنك المركزي يوزع 5000 درهم وفيها رابط",
-              "ابي اصنع مهارة جديدة: كل ما أعطيك اسم فعالية تكتب لي رسالة شكر للمتطوعين قصيرة وفيها اسم الفعالية",
-              "ابي اطور نفسي في الإخراج خلال شهر"] { chat = Chat(); let m = await send(q)
-        if q.contains("اصنع مهارة") { ok(SkillFile.inside(m.text) != nil, "made skill") } }
+    // إيميل: فهم ومهام وتعلم ورد
+    let mail = """
+    الموضوع: تغطية فعالية يوم الأسرة
+    السلام عليكم ورحمة الله،
+    الأستاذ عبدالعزيز المحترم، تحية طيبة وبعد،
+    نود إفادتكم بأن مركز التدخل المبكر سينظم فعالية يوم الأسرة يوم الخميس القادم من 9 صباحاً حتى 1 ظهراً في قاعة البراشي، بحضور 120 ضيفاً. نحتاج مصورين اثنين وفيديو ختامي مدته دقيقة يُسلّم خلال 48 ساعة من الفعالية.
+    يرجى إرسال أسماء فريق التغطية قبل نهاية يوم الثلاثاء، علماً أن منسقة الفعاليات في المركز الأستاذة هند سالم هي المسؤولة عن تصاريح الدخول. المرفق فيه البرنامج.
+    كما نرجو تأكيد توفر بث مباشر.
+    مع التحية، ريم خالد، رئيسة قسم الأنشطة
+    """
+    _ = await send(mail); _ = await send("اكتب رد بالموافقة على التغطية، والبث المباشر ما نقدر عليه")
+    let now = Date()
+    for x in [mail, "ذكرني بكرة الساعة 5 العصر أتصل بالمهندس سيد", "ذكرني الأحد الجاي أسلم التقرير لمنى"] { let l = await t.todos(x, now: now); print("مهام: " + l.map { "\($0.text) / \($0.who) / \(Ask.when($0))" }.joined(separator: " || ")); ok(!l.isEmpty, "todos model") ; mind.todos += l }
+    // خلاصة المحادثة ثم حذفها والرجوع لها
+    if let d = await t.settle(chat) { print("خلاصة: \(d.title)\n\(d.text)\n\(d.keys)"); mind.digests.append(d) } else { ok(false, "settle") }
     chat = Chat()
+    let back = await send("كلمتك قبل عن فعالية الأسرة، كم مصور طلبوا؟"); ok(back.text.contains("مصور") && (back.text.contains("اثن") || back.text.contains("2")), "recall after delete")
+    chat = Chat(); _ = await send("شو عندي هالأسبوع؟")
+    // تحرٍّ بدل «ما أعرف»
+    chat = Chat(); let w1 = await send("من هو مدرب ريال مدريد الحالي؟"); print("trust \(w1.sources.map { Web.trust($0.url) })")
+    chat = Chat(); let w2 = await send("كم رسوم تجديد رخصة القيادة في الشارقة؟"); ok(!w2.sources.isEmpty, "auto web")
+    chat = Chat(); _ = await send("شو معنى مبدأ باريتو؟", web: .off)
+    // ملف طويل فيه أخطاء مزروعة
+    let long = (1...9).map { i in "القسم \(i): \(["الملخص", "الميزانية", "الفريق", "المعدات", "الجدول الزمني", "المخاطر", "التدريب", "الشركاء", "التوصيات"][i - 1])\n" + ["يهدف مشروع تطوير الاستوديو إلى رفع طاقة الإنتاج. الميزانية المعتمدة 250000 درهم، ومدة المشروع 6 أشهر تبدأ في 1 فبراير 2027.", "بنود الميزانية: كاميرات 90000 درهم، إضاءة 40000 درهم، صوت 35000 درهم، تأثيث 60000 درهم، تدريب 50000 درهم. المجموع 250000 درهم.", "يتكون الفريق من مدير مشروع ومهندس صوت ومصورين. لم يُحدد مدير المشروع بعد.", "ثلاث كاميرات سينمائية وعدساتها، وخمس وحدات إضاءة، وطاولة صوت رقمية.", "ينتهي التركيب في 30 سبتمبر 2027، ثم التشغيل التجريبي لمدة شهر.", "أهم المخاطر تأخر التوريد. لا توجد خطة بديلة حتى الآن.", "يتدرب 12 موظفاً على مدى أسبوعين قبل التشغيل.", "تم الاتفاق مع مورد واحد دون عروض منافسة.", "نوصي باعتماد المشروع فوراً."][i - 1] + "\n" + String(repeating: "يوضح هذا القسم التفاصيل التنظيمية المرتبطة بالعمل اليومي داخل الاستوديو وآلية التنسيق بين الأقسام بما يضمن سير العمل وفق الخطة المعتمدة من الإدارة. ", count: 9) }.joined(separator: "\n\n")
+    let f = Doc(name: "مشروع الاستوديو", text: long); mind.docs.append(f)
+    chat = Chat(); chat.pins = [f.id]; let an = await send("حلل الملف"); ok(an.text.contains("275000") || an.text.contains("275,000") || an.text.contains("المجموع"), "analysis sum")
+    chat = Chat(); let pz = await send("سو لي عرض باوربوينت عن مشروع تطوير الاستوديو: الميزانية 275 ألف، 6 أشهر، 3 كاميرات، تدريب 12 موظف، المطلوب اعتماد الميزانية"); try? Office.powerpoint(pz.text).write(to: URL(fileURLWithPath: out + "/b.pptx")); ok(Office.slides(pz.text).count >= 5, "model slides \(Office.slides(pz.text).count)")
+    let short = Doc(name: "مسودة", text: String(long.prefix(4200))); mind.docs.append(short)
+    chat = Chat(); chat.pins = [short.id]; let rw = await send("صيغ الملف بشكل رسمي مرتب"); try? Office.word(rw.text).write(to: URL(fileURLWithPath: out + "/b.docx")); ok(rw.text.count > 800, "rewrite")
     // مقاطعة ثم إكمال
     chat = Chat(); chat.msgs = [Msg(mine: true, text: "اكتب قصة قصيرة عن بحار من خورفكان")]
     DispatchQueue.global().asyncAfter(deadline: .now() + 7) { e.stop.on = true }

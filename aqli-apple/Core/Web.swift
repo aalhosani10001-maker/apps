@@ -114,6 +114,16 @@ enum Web {
     private static func stamp(_ s: String) -> Date { rfc.date(from: s) ?? .distantPast }
     private static func day(_ s: String) -> String { rfc.date(from: s).map { Talk.today($0) } ?? s }
 
+    /// 3 رسمي، 2 موثوق، 1 عادي، 0 محتوى مستخدمين
+    static func trust(_ url: String) -> Int {
+        guard let h = URL(string: url)?.host?.lowercased() else { return 1 }
+        func any(_ l: [String]) -> Bool { l.contains { h == $0 || h.hasSuffix("." + $0) } }
+        if h.range(of: "(^|\\.)(gov|edu|ac|mil)(\\.[a-z]{2})?$", options: .regularExpression) != nil || any(["u.ae", "wam.ae", "tamm.abudhabi", "dubaipolice.gov.ae", "schs.ae", "who.int", "un.org", "unicef.org", "unesco.org", "worldbank.org", "imf.org", "europa.eu", "apple.com", "microsoft.com", "realmadrid.com", "fifa.com", "uefa.com"]) { return 3 }
+        if any(["wikipedia.org", "britannica.com", "reuters.com", "apnews.com", "afp.com", "bbc.com", "bbc.co.uk", "aljazeera.net", "aljazeera.com", "skynewsarabia.com", "alarabiya.net", "aawsat.com", "alkhaleej.ae", "albayan.ae", "emaratalyoum.com", "alittihad.ae", "aletihad.ae", "thenationalnews.com", "gulfnews.com", "khaleejtimes.com", "cnn.com", "nytimes.com", "ft.com", "bloomberg.com", "mayoclinic.org", "nhs.uk", "medlineplus.gov", "msdmanuals.com", "nature.com", "sciencedirect.com", "nationalgeographic.com", "theverge.com", "gsmarena.com", "islamweb.net", "almaany.com", "kooora.com"]) { return 2 }
+        if any(["facebook.com", "x.com", "twitter.com", "tiktok.com", "instagram.com", "pinterest.com", "quora.com", "reddit.com", "youtube.com", "blogspot.com", "ejaba.com", "telegram.me", "t.me", "threads.net", "snapchat.com", "scribd.com"]) { return 0 }
+        return 1
+    }
+
     static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "سعر", "اسعار", "الان", "حاليا", "news", "latest"]) }
 
     static func search(_ q: String, budget: Int = 6500) async -> Found {
@@ -129,11 +139,14 @@ enum Web {
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
         if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).prefix(20).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
-        if hits.count < 2 { await add("ويكيبيديا") { try await wiki(q) } }
-        hits = Array(hits.prefix(10))
+        if hits.count < 2 || (!isNews(q) && !hits.contains { trust($0.url) >= 2 }) { await add("ويكيبيديا") { try await wiki(q) }; tidy() }
+        // الموثوق أولاً، مع بقاء ترتيب الصلة داخل كل درجة
+        let sure = hits.filter { trust($0.url) > 0 }; if sure.count >= 2 { hits = sure }
+        let rank = hits.enumerated().map { i, h in (h, Double(trust(h.url)) * 2.5 - Double(i) * 0.8 + 3 * Double(want.intersection(Arabic.terms(h.title + " " + h.text)).count) / Double(max(1, want.count))) }
+        hits = Array(rank.sorted { $0.1 > $1.1 }.map(\.0).prefix(9))
         // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
         let pages = await withTaskGroup(of: (Int, String).self) { g -> [Int: String] in
-            let pick = hits.enumerated().filter { render != nil || !$0.element.url.contains("news.google.com") }.prefix(3)
+            let pick = hits.enumerated().filter { render != nil || !$0.element.url.contains("news.google.com") }.prefix(4)
             for (i, h) in pick { g.addTask {
                 var t = h.url.contains("news.google.com") ? "" : (try? await get(h.url)).map(page) ?? ""
                 if t.count < 300, let r = render, let x = await r(h.url) { t = page(x) }
@@ -143,7 +156,7 @@ enum Web {
         }
         var notes = "", left = budget
         for (i, h) in hits.enumerated() {
-            var t = "[\(i + 1)] \(h.title)" + (h.date.isEmpty ? "" : " — \(day(h.date))") + (h.text.isEmpty ? "" : "\n" + String(h.text.prefix(500)))
+            var t = "[\(i + 1)] " + ["", "", "(مصدر موثوق) ", "(مصدر رسمي) "][trust(h.url)] + h.title + (h.date.isEmpty ? "" : " — \(day(h.date))") + (h.text.isEmpty ? "" : "\n" + String(h.text.prefix(500)))
             if let p = pages[i], !p.isEmpty {
                 let c = Chunks.cut(p, size: 600)
                 let best = Index(c).find(q + " " + h.title, top: 3, cover: 0.15).map(\.at).sorted()

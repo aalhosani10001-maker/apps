@@ -20,4 +20,4 @@ mkdir -p $T/s; printf -- '---\nname: demo-skill\ndescription: تجربة است�
 swiftc -O -swift-version 5 Core/*.swift tests/main.swift -I $T/mod/llama -I $T/mod/zlib -L $LIB -lggml -lggml-base -Xlinker -rpath -Xlinker $LIB -o $T/run 2>&1 | grep -E "error|warning: unre" | head -40
 [ -x $T/run ] || { echo "فشل البناء"; exit 1; }
 M=""; if [ -n "${1:-}" ]; then M=$T/$(basename "$1"); [ -s $M ] || curl -sfL --retry 3 -o $M "https://huggingface.co/$1"; ls -la $M; fi
-LIB=$LIB LD_LIBRARY_PATH=$LIB timeout 3000 $T/run "$HERE" "$M" $T/s.zip
+mkdir -p $T/out; OUT=$T/out LIB=$LIB LD_LIBRARY_PATH=$LIB timeout 3000 $T/run "$HERE" "$M" $T/s.zip
