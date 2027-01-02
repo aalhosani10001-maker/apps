@@ -56,7 +56,10 @@ enum Web {
         rss(try await get("https://www.bing.com/search?format=rss&setlang=ar&cc=AE&q=" + enc(q)))
     }
     static func news(_ q: String) async throws -> [Hit] {
-        rss(try await get("https://news.google.com/rss/search?hl=ar&gl=AE&ceid=AE:ar&q=" + enc(q))).map { var h = $0; h.text = ""; return h }
+        let u = "https://news.google.com/rss/search?hl=ar&gl=AE&ceid=AE:ar&q=" + enc(q)
+        var d = try? await get(u)
+        if d == nil { try? await Task.sleep(nanoseconds: 1_500_000_000); d = try await get(u) } // رفض مؤقت أحياناً
+        return rss(d ?? "").map { var h = $0; h.text = ""; return h }
     }
     static func bingPage(_ q: String) async throws -> [Hit] {
         let h = try await get("https://www.bing.com/search?setlang=ar&q=" + enc(q))
@@ -192,10 +195,6 @@ enum Web {
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
         if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).prefix(20).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
-        // احتياطي إذا لم ترد أخبار قوقل
-        if isNews(q) || hits.count < 2, !hits.contains(where: { $0.url.contains("news.google.com") }) {
-            await add("أخبار بنق") { Array(rss(try await get("https://www.bing.com/news/search?format=rss&setlang=ar&cc=AE&q=" + enc(q))).prefix(12).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy()
-        }
         if hits.count < 2 || (!isNews(q) && !hits.contains { trust($0.url) >= 2 }) { await add("ويكيبيديا") { try await wiki(q) }; tidy() }
         // على الجهاز: متصفح حقيقي إذا لم تكف النتائج
         if hits.count < 3, let r = render {
