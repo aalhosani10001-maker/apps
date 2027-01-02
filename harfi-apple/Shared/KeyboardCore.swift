@@ -484,6 +484,8 @@ final class KeyboardCore: UIView, KeysDelegate {
         let w = word
         let rtl = engine.lang.rtl
         let sc = shortcut.map { [Guess(text: $0.text, cost: 0, completion: false, correction: true, over: $0.typed, mail: TextOps.isMail($0.text))] } ?? []
+        // رفض الاختصار يخص المرة الحالية فقط
+        if sc.isEmpty { rejected.subtract(cfg.shortcuts.map(\.key)) }
         let mails = mailGuesses().filter { m in !sc.contains { $0.text == m.text } }
         if plain || (!cfg.suggestions && !cfg.autocorrect) || TextOps.mailToken(ctx).contains("@") || (w.isEmpty && !(sc + mails).isEmpty) {
             bar.show(Array((sc + mails).prefix(3)), rtl: rtl)

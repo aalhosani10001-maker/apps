@@ -20,6 +20,8 @@ final class Engine {
     private var learned = SharedBox.learned()
     private var dirty = 0
     private let fixes: [String: [String: String]] = (try? JSONDecoder().decode([String: [String: String]].self, from: Res.data("fixes", "json"))) ?? [:]
+    /// كلمات لا تُقترح أبداً، وتُكتب إذا كتبها المستخدم بنفسه
+    private static let never: Set<String> = ["nazi", "nazis", "nazism"]
     var ready: Bool { dict != nil }
 
     func use(_ id: String) {
@@ -95,6 +97,7 @@ final class Engine {
             // london ← London
             else if lang.id == "en", let k = list.firstIndex(where: { !$0.completion && $0.cost < 0.001 }), list[k].text != typed, low(typed) == typed { list[k].correction = true }
         }
+        list.removeAll { Self.never.contains($0.text.lowercased()) && $0.text.lowercased() != typed.lowercased() }
         if let f = fix(typed) {
             for i in list.indices { list[i].correction = list[i].correction && f.soft }
             list.removeAll { $0.text == f.text }

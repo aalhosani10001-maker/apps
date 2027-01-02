@@ -249,6 +249,8 @@ struct LiveKeyboard: UIViewRepresentable {
         return c
     }
     func updateUIView(_ c: KeyboardCore, context: Context) {
+        var cfg = cfg
+        if Args.has("-say") { cfg.emails = ["abdelaziz.media@gmail.com", "abdelaziz@example.ae"]; cfg.atKey = Args.has("-at") }
         c.systemDark = context.environment.colorScheme == .dark
         if let l = lang, c.langID != l { c.use(lang: l) }
         c.keys.picked = picked
@@ -257,7 +259,6 @@ struct LiveKeyboard: UIViewRepresentable {
         if let s = Args.value("-say"), context.coordinator.text.isEmpty {
             let b = context.coordinator
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                c.change { $0.emails = ["abdelaziz.media@gmail.com", "abdelaziz@example.ae"]; $0.atKey = Args.has("-at") }
                 if let l = Args.value("-lang") { c.use(lang: l) }
                 b.text = s; c.sync(force: true)
             }
