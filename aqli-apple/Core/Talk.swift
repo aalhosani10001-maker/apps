@@ -144,18 +144,19 @@ struct Talk {
         if g.hits.isEmpty { m.text = "محركات البحث لم ترد الآن. افتح العبارة جاهزة في:\n\n" + Seek.doors(key); each("", m.text, false); return (m, p, out) }
         let near = Seek.near(key, g.hits); if near { lead += "أقرب نتيجة:\n\n" }
         step(.reading(g.hits.count))
-        let hits = near ? Array(g.hits.prefix(3)) : g.hits, head = lead
+        if near { m.text = lead + Seek.list(g.hits, 3); each("", m.text, false); return (m, p, out) }
+        let hits = g.hits, head = lead
         let notes = hits.enumerated().map { "[\($0.offset + 1)] \($0.element.title)\n\($0.element.url)\n\($0.element.text.prefix(240))" }.joined(separator: "\n\n")
         step(.writing)
         // يعيد مرة واحدة إذا لم يلتزم بالشكل، ثم يعرض النتائج كما هي
         for extra in ["", "\n\nاكتب الأسطر بالشكل المطلوب فقط، بلا اعتذار ولا شرح."] {
             let form = engine.form
-            guard let o = try? await engine.say(form.build(system: Seek.system, turns: [(true, "الطلب: \(key)\n\nالنتائج:\n\(notes)\(extra)")], think: false), max: 900, warmth: 0.4, top: 0.9, each: { raw in
-                let r = Seek.rows(form.split(raw, think: false).answer, count: hits.count); if !r.isEmpty { each("", head + Seek.table(r, hits), false) }
+            guard let o = try? await engine.say(form.build(system: SYSTEM_PROMPT, turns: [(true, "الطلب: \(key)\n\nالنتائج:\n\(notes)\(extra)")], think: false), max: 900, warmth: 0.4, top: 0.9, each: { raw in
+                let r = Seek.rows(form.split(raw, think: false).answer, hits).filter(\.sure); if !r.isEmpty { each("", head + Seek.table(r), false) }
             }) else { break }
-            out = o; let r = Seek.rows(form.split(o.raw, think: false).answer, count: hits.count)
+            out = o; let r = await Seek.verified(Seek.rows(form.split(o.raw, think: false).answer, hits))
             if o.stopped { m.cut = true }
-            if r.count >= min(3, hits.count) || o.stopped && !r.isEmpty { m.text = lead + Seek.table(r, hits); break }
+            if r.count >= min(3, hits.count) || o.stopped && !r.isEmpty { m.text = lead + Seek.table(r); break }
             if o.stopped { break }
         }
         if m.text.isEmpty { m.text = lead + Seek.list(hits, 9) }

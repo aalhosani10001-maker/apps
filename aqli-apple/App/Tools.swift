@@ -270,7 +270,7 @@ enum Demo {
         c.msgs = [Msg(mine: true, text: "متى تأسس مركز التدخل المبكر ومن يخدم؟"), r, Msg(mine: true, text: "عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟"), l]
         if AppModel.args.contains("-table") {
             let h = [("أوبن شوت", "openshot.org", "مجاني", "محرر فيديو مفتوح بلا علامة مائية"), ("كاب كات", "capcut.com", "مجاني جزئياً", "قوالب جاهزة وترجمة تلقائية"), ("دافينشي", "blackmagicdesign.com", "مجاني جزئياً", "تلوين احترافي، يحتاج جهازاً قوياً")]
-            c.msgs = [Msg(mine: true, text: "ابحث لي عن برامج مونتاج"), Msg(mine: false, text: Seek.table(h.enumerated().map { Seek.Row(at: $0.offset, name: $0.element.0, cost: $0.element.2, note: $0.element.3) }, h.map { Web.Hit(title: $0.0, url: "https://" + $0.1, text: "") }))]
+            c.msgs = [Msg(mine: true, text: "ابحث لي عن برامج مونتاج"), Msg(mine: false, text: Seek.table(h.map { Seek.Row(name: $0.0, url: "https://" + $0.1, cost: $0.2, note: $0.3) }))]
         }
         if AppModel.args.contains("-strong") {
             var b = Msg(mine: false, text: "ابدأ بتحديد هدف واحد للحملة، ثم اختر الجمهور والمنصة.\n\n1. الهدف: زيادة الحضور\n2. الجمهور: أولياء الأمور\n3. القياس: عدد المسجلين"); b.by = "ديب سيك"

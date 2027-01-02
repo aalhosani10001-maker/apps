@@ -28,7 +28,7 @@ extension Ask {
     static func finds(_ q: String) -> Bool {
         let w = Arabic.words(q), short = w.count <= 5 && ["مواقع", "ادوات", "برامج", "تطبيقات"].contains(w.first ?? "") // «مواقع أفلام» طلب بحث
         guard short || wantsWeb(q) || has(q, ["وين احصل", "وين القي", "ابي", "ابغي", "عطني", "اعطني", "اقترح", "رشح"]) else { return false }
-        return !Set(Arabic.words(gist(q)).map { $0.hasPrefix("ال") ? String($0.dropFirst(2)) : $0 }).isDisjoint(with: ["موقع", "مواقع", "اداه", "ادوات", "برنامج", "برامج", "تطبيق", "تطبيقات", "رابط", "روابط", "لينك", "مكتبه", "قوالب", "قالب", "اضافه", "اضافات", "كورس", "كورسات", "دوره", "دورات", "قناه", "قنوات", "متجر", "متاجر", "منصه", "منصات", "website", "site", "tool", "tools", "app", "software"])
+        return !Set(Arabic.words(gist(q)).map { $0.hasPrefix("ال") ? String($0.dropFirst(2)) : $0 }).isDisjoint(with: ["موقع", "مواقع", "اداه", "ادوات", "برنامج", "برامج", "تطبيق", "تطبيقات", "رابط", "روابط", "لينك", "مكتبه", "قوالب", "قالب", "اضافه", "اضافات", "كورس", "كورسات", "دوره", "دورات", "قناه", "قنوات", "متجر", "متاجر", "منصه", "منصات", "منتج", "منتجات", "website", "site", "tool", "tools", "app", "software"])
     }
     /// اعتذر بدل أن يجيب
     static func refused(_ a: String) -> Bool {
