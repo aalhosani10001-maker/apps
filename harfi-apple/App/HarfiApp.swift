@@ -20,6 +20,13 @@ final class Model: ObservableObject {
     private var timer: Timer?
 
     init() {
+        if Args.has("-seed") {   // للاختبار: بيانات تشبه استعمال حقيقي
+            var s = Config()
+            s.updated = Date()
+            s.shortcuts += [Shortcut(key: "1", text: "aziz.work@schs.ae"), Shortcut(key: "2", text: "aziz10@gmail.com"), Shortcut(), Shortcut(key: "3", text: "")]
+            s.symbols = ["ar": ["ح": "❤️", "1": "aziz.work@schs.ae", "2": "aziz10@gmail.com"], "en": ["a": "❤️"]]
+            SharedBox.save(s)
+        }
         var c = SharedBox.config()
         if let t = Args.value("-theme") { c.theme = t }
         cfg = c

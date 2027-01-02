@@ -23,9 +23,21 @@ for i in $(seq 1 60); do [ -s "$OUT" ] && break; sleep 2; done
 cp "$OUT" "$SHOTS/"; xcrun simctl terminate "$UDID" $BID
 head -1 "$SHOTS/selftest.txt"
 [ -f ci/logic ] && exit 0   # المنطق فقط بلا لقطات
-shot b1-mail -tab 1 -lang en -say "send abd"
-shot b2-at -tab 1 -lang en -say "abdelaziz@" -at
-shot b3-texts -tab 3
+# فتح التطبيق بالبناء النهائي (Release) نفسه، بلا أي وسائط، ثم كل تبويب: يجب أن يبقى حياً
+xcodebuild -project Harfi.xcodeproj -scheme Harfi -configuration Release -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/simr $SIGN build > "$ROOT/dist/$APP-simr.log" 2>&1 || { echo "فشل بناء Release للمحاكي"; grep error: "$ROOT/dist/$APP-simr.log" | head; }
+alive() { local n=$1; shift; local pid; pid=$(xcrun simctl launch "$1" $BID "${@:2}" | awk '{print $NF}'); sleep 8
+  xcrun simctl io "$1" screenshot "$SHOTS/$n.png" 2> /dev/null
+  if kill -0 "$pid" 2>/dev/null; then echo "✓ فتح $n"; else echo "✗ انهار $n"; fi | tee -a "$SHOTS/open.txt"
+  xcrun simctl terminate "$1" $BID 2>/dev/null; sleep 1; }
+xcrun simctl uninstall "$UDID" $BID
+xcrun simctl install "$UDID" build/simr/Build/Products/Release-iphonesimulator/Harfi.app
+alive o0-clean "$UDID"
+alive o1-seed "$UDID" -seed
+alive o2-after "$UDID"
+for t in 1 2 3 4; do alive "o3-tab$t" "$UDID" -tab $t; done
+xcrun simctl list runtimes | grep iOS >> "$SHOTS/open.txt"
+sleep 8; cp ~/Library/Logs/DiagnosticReports/Harfi* "$SHOTS/" 2>/dev/null
 # الاختبار الكامل يستهلك 15 دقيقة من خادم الماك: أنشئ ملف ci/full عند الحاجة له فقط
 [ -f ci/full ] || { echo "تم تصوير الشاشات"; exit 0; }
 # تفعيل الكيبورد الحقيقي في المحاكي
