@@ -132,9 +132,10 @@ enum Web {
             do { let h = try await f(); log += "\(name): \(h.count)\n"; for x in h where !hits.contains(where: { $0.url == x.url }) { hits.append(x) } }
             catch { log += "\(name): \(error.localizedDescription)\n" }
         }
-        let want = Set(Arabic.terms(q))
+        let all = Set(Arabic.terms(q)), core = all.subtracting(Arabic.terms("آخر أخبار الأخبار خبر اليوم الآن حاليا الحالي الحالية أحدث جديد الجديد latest news today"))
+        let want = core.isEmpty ? all : core
         // نتيجة لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
-        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (want.count > 3 ? 3 : want.count > 2 ? 2 : 1) } }
+        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (want.count > 4 ? 3 : want.count > 2 ? 2 : 1) } }
         // الرسوم والأنظمة من الجهات الحكومية أولاً
         let w = Set(Arabic.words(q)), rule = !w.isDisjoint(with: ["رسوم", "شروط", "قانون", "غرامه", "مخالفه", "مخالفات", "تجديد", "تاشيره", "اقامه", "رخصه", "وثائق", "مستندات", "هويه", "جواز", "ترخيص", "لائحه"])
         let abroad = !w.isDisjoint(with: ["السعوديه", "قطر", "الكويت", "البحرين", "عمان", "مصر", "الاردن", "المغرب", "امريكا", "بريطانيا"])
