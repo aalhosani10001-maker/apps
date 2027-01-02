@@ -1,0 +1,1 @@
+نجح Aqli-1.5.0: 6.8M | _CodeSignature AppIcon60x60@2x.png AppIcon76x76@2x~ipad.png Aqli Assets.car Frameworks Info.plist madina.md Metadata.appintents PkgInfo skills 
