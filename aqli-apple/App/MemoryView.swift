@@ -10,11 +10,11 @@ struct MemoryView: View {
 
     var body: some View {
         Screen(title: "الذاكرة") {
-            IconButton(icon: "plus", label: "أضف", on: true) { if part == 2 { pick = true } else { edit = Fact(kind: part == 1 ? .fix : .fact, text: "") } }
+            IconButton(icon: "plus", label: "أضف", on: true) { if part == 2 { pick = true } else if part == 3 { app.toast = "المواضيع تُكتب وحدها من محادثاتك" } else { edit = Fact(kind: part == 1 ? .fix : .fact, text: "") } }
         } content: {
-            Picker("القسم", selection: $part) { Text("معلومات").tag(0); Text("تصحيحات").tag(1); Text("ملفات").tag(2) }.pickerStyle(.segmented)
-            if app.mind.facts.count + app.mind.docs.count > 8 { Field(title: "", hint: "ابحث في الذاكرة", text: $q) }
-            if part == 2 { docs } else { facts }
+            Picker("القسم", selection: $part) { Text("معلومات").tag(0); Text("تصحيحات").tag(1); Text("ملفات").tag(2); Text("مواضيع").tag(3) }.pickerStyle(.segmented)
+            if app.mind.facts.count + app.mind.docs.count + app.mind.digests.count > 8 { Field(title: "", hint: "ابحث في الذاكرة", text: $q) }
+            if part == 2 { docs } else if part == 3 { topics } else { facts }
         }
         .sheet(item: $edit) { FactSheet(f: $0).environmentObject(app).arabicScreen() }
         .sheet(item: $doc) { DocSheet(d: $0).environmentObject(app).arabicScreen() }
@@ -36,6 +36,22 @@ struct MemoryView: View {
                     if f.auto { Text("تعلمها من كلامك").font(.footnote).foregroundStyle(Color.good) }
                 }.panel(14)
             }.buttonStyle(.plain)
+        }
+    }
+    @ViewBuilder private var topics: some View {
+        let list = app.mind.digests.filter { hit($0.title + $0.text + $0.keys.joined()) }.sorted { $0.at > $1.at }
+        if list.isEmpty { Empty(icon: "bubble.left.and.text.bubble.right", title: "لا مواضيع بعد", text: "إذا تركت محادثة كتب خلاصتها هنا. قل له «كلمتك عن كذا» فيرجع لها، حتى لو حذفت المحادثة.") }
+        ForEach(list) { d in
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) { Text(d.title).font(.headline); Spacer(); Text(d.at, format: .dateTime.day().month()).font(.footnote).foregroundStyle(Color.soft) }
+                Text(d.text).font(.subheadline).foregroundStyle(Color.soft).lineLimit(5)
+                HStack(spacing: 18) {
+                    if let c = d.chat, app.chats.contains(where: { $0.id == c }) { Button { app.openChat(c.uuidString); app.tab = 0 } label: { Text("افتح المحادثة").font(.footnote.bold()).foregroundStyle(Color.accent).frame(minHeight: 36) }.buttonStyle(.plain) }
+                    else { Text(d.kind == .web ? "بحث من الإنترنت" : "المحادثة محذوفة").font(.footnote).foregroundStyle(Color.soft) }
+                    Spacer()
+                    Button { app.mind.digests.removeAll { $0.id == d.id } } label: { Text("انسها").font(.footnote.bold()).foregroundStyle(Color.soft).frame(minWidth: 44, minHeight: 36) }.buttonStyle(.plain)
+                }
+            }.panel(14)
         }
     }
     @ViewBuilder private var docs: some View {

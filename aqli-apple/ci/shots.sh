@@ -26,9 +26,10 @@ brain() { local D="$(xcrun simctl get_app_container "$UDID" $BID data)/Library/A
 brain; ls -la /tmp/small.gguf
 shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; sleep 9; xcrun simctl io "$UDID" screenshot "$SHOTS/$n.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID; sleep 1; }
 sleep 15
-for T in 0 1 2 3; do shot a$T -demo -tab $T; done
-xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
+for T in 0 1 2 3 4; do shot a$T -demo -tab $T; done
+xcrun simctl ui "$UDID" appearance dark; for T in 1 4; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
 xcrun simctl launch "$UDID" $BID -demo -end > /dev/null; sleep 7; xcrun simctl io "$UDID" screenshot "$SHOTS/a5.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
+cp /tmp/aqli.pdf "$SHOTS/" 2>/dev/null
 # الخزنة: حفظ، حذف التطبيق، تثبيت، استرجاع
 xcrun simctl uninstall "$UDID" $BID; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" $A
 for V in 1 2; do

@@ -33,6 +33,8 @@ struct SettingsView: View {
             }.panel()
             Toggle(isOn: $app.mind.prefs.autoLearn) { VStack(alignment: .leading, spacing: 3) { Text("يتعلم من كلامك وحده"); Text("يحفظ ما تذكره عن نفسك وعملك، ويخبرك كل مرة.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
 
+            Toggle(isOn: $app.mind.prefs.autoWeb) { VStack(alignment: .leading, spacing: 3) { Text("يتحرى من الإنترنت وحده"); Text("إذا كان السؤال عن معلومة عامة أو لم يكن ملماً به. تخرج عبارة البحث فقط، لا كلامك ولا ملفاتك.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
+
             head("حفظ المخ")
             BackupCard(share: $share) { pick = .backup }
 
@@ -53,8 +55,8 @@ struct SettingsView: View {
             Button("نزّل") { if !down.custom(link) { app.toast = "الرابط لازم يكون مباشراً لملف عقل" }; link = "" }; Button("إلغاء", role: .cancel) {}
         } message: { Text("لتجربة عقل أحدث عند صدوره، بلا انتظار نسخة جديدة من التطبيق.") }
         .alert("مسح كل ما تعلمه؟", isPresented: $wipe) {
-            Button("امسح", role: .destructive) { app.mind.facts = []; app.mind.docs = []; app.chats.forEach(app.delete); app.newChat(); Vault.clear(); app.toast = "مُسحت الذاكرة والمحادثات" }; Button("إلغاء", role: .cancel) {}
-        } message: { Text("المعلومات والتصحيحات والملفات والمحادثات. لا يمكن التراجع. المهارات والعقل المثبت يبقيان.") }
+            Button("امسح", role: .destructive) { app.mind.facts = []; app.mind.docs = []; app.mind.digests = []; app.mind.todos = []; app.chats.forEach(app.delete); app.newChat(); Vault.clear(); app.toast = "مُسحت الذاكرة والمحادثات" }; Button("إلغاء", role: .cancel) {}
+        } message: { Text("المعلومات والتصحيحات والملفات والمتابعات والخلاصات والمحادثات. لا يمكن التراجع. المهارات والعقل المثبت يبقيان.") }
     }
     private var others: [String] { Array(Set(down.files + Array(down.going.keys)).filter { f in !Downloads.list.contains { $0.file == f } }).sorted() }
     private func head(_ t: String) -> some View { Text(t).font(.title3.bold()).padding(.top, 14).accessibilityAddTraits(.isHeader) }
@@ -140,7 +142,7 @@ struct BrainNotice: View {
         else {
             VStack(alignment: .leading, spacing: 12) {
                 if case .failed(let w) = app.brain { Text("لم يعمل العقل: \(w)") } else { Text("ينقصه العقل. نزّله مرة واحدة، وبعدها يعمل بلا إنترنت.") }
-                MainButton(title: "اختر العقل") { app.tab = 3 }
+                MainButton(title: "اختر العقل") { app.tab = 4 }
             }.panel()
         }
     }
@@ -158,7 +160,7 @@ struct WelcomeView: View {
                 line("lock", "خاص", "كلامك وملفاتك لا تخرج من الآيفون.")
                 line("brain", "يتعلم منك", "قل له «تذكر أن…» أو صحح له، فيلتزم.")
                 line("wand.and.stars", "يتطور", "أضف له مهارات وملفات وعقولاً أحدث.")
-                line("globe", "يبحث إذا طلبت", "لا يلمس الإنترنت إلا إذا قلت له ابحث.")
+                line("globe", "يتحرى", "يتحرى من مصادر موثوقة بدل أن يقول لا أعرف.")
                 if app.back {
                     HStack(alignment: .top, spacing: 12) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good); Text("رجعت ذاكرتك السابقة: \(app.mind.facts.count) معلومة، \(app.mind.docs.count) ملف، \(app.chats.count) محادثة.") }.panel(14)
                 } else {

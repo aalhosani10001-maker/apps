@@ -23,9 +23,10 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $app.tab) {
             ChatView().tabItem { Label("المحادثة", systemImage: "bubble.left.and.text.bubble.right.fill") }.tag(0)
-            MemoryView().tabItem { Label("الذاكرة", systemImage: "tray.full.fill") }.tag(1)
-            SkillsView().tabItem { Label("المهارات", systemImage: "wand.and.stars") }.tag(2)
-            SettingsView().tabItem { Label("العقل", systemImage: "gearshape.fill") }.tag(3)
+            TodosView().tabItem { Label("المتابعات", systemImage: "checklist") }.tag(1).badge(app.mind.todos.filter { t in !t.done && (t.due.map { $0 < Date() } ?? false) }.count)
+            MemoryView().tabItem { Label("الذاكرة", systemImage: "tray.full.fill") }.tag(2)
+            SkillsView().tabItem { Label("المهارات", systemImage: "wand.and.stars") }.tag(3)
+            SettingsView().tabItem { Label("العقل", systemImage: "gearshape.fill") }.tag(4)
         }
         .tint(Color.accent)
         .onChange(of: phase) { _, p in

@@ -20,12 +20,14 @@ enum Reader {
                 return seen.count > 20 ? seen : t.precomposedStringWithCompatibilityMapping
             }
             if ext == "docx" { return Zip.word(d) ?? "" }
+            if ext == "pptx" { return Office.readSlides(d) ?? "" }
+            if ext == "xlsx" { return Office.readSheet(d) ?? "" }
             if let i = UIImage(data: d) { return see(i) }
             if ["rtf", "html", "htm"].contains(ext) {
                 if ext == "rtf" { return (try? NSAttributedString(data: d, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil))?.string ?? "" }
                 return Web.page(String(decoding: d, as: UTF8.self))
             }
-            if d.prefix(4) == Data([0x50, 0x4B, 3, 4]) { return Zip.word(d) ?? "" }
+            if d.prefix(4) == Data([0x50, 0x4B, 3, 4]) { return Zip.word(d) ?? Office.readSlides(d) ?? Office.readSheet(d) ?? "" }
             if let s = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .utf16) { return s }
             let arabic = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsArabic.rawValue)))
             return d.contains(0) ? "" : String(data: d, encoding: arabic) ?? ""
@@ -149,6 +151,18 @@ enum Watch {
     }
 }
 
+/// صفحات للطباعة بمقاس أي فور
+enum Printer {
+    @MainActor static func pdf(_ html: String) -> Data {
+        let r = UIPrintPageRenderer(), page = CGRect(x: 0, y: 0, width: 595, height: 842)
+        r.addPrintFormatter(UIMarkupTextPrintFormatter(markupText: html), startingAtPageAt: 0)
+        r.setValue(page, forKey: "paperRect"); r.setValue(page.insetBy(dx: 54, dy: 54), forKey: "printableRect")
+        let d = NSMutableData(); UIGraphicsBeginPDFContextToData(d, page, nil); r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
+        for i in 0..<r.numberOfPages { UIGraphicsBeginPDFPage(); r.drawPage(at: i, in: page) }
+        UIGraphicsEndPDFContext(); return d as Data
+    }
+}
+
 struct ShareItem: Identifiable { let id = UUID(); let value: Any }
 struct ShareSheet: UIViewControllerRepresentable {
     let value: Any
@@ -181,7 +195,7 @@ enum Demo {
     @MainActor static func vault(_ a: AppModel) async {
         func out(_ s: String) { try? s.write(toFile: "/tmp/aqli-vault.txt", atomically: true, encoding: .utf8) }
         if AppModel.args.contains("-vault1") {
-            a.add(Fact(text: "علامة الخزنة 77"))
+            a.add(Fact(text: "علامة الخزنة 77")); a.mind.digests = [Digest(title: "ت", text: "خ")]; a.mind.todos = [Todo(text: "م", due: Date().addingTimeInterval(9000), timed: true)]
             a.mind.docs.append(Doc(name: "ملف كبير", text: (0..<90_000).map { _ in String(Int.random(in: 1000...99999)) }.joined(separator: " ")))
             var c = Chat(); c.title = "محادثة الخزنة"; c.msgs = [Msg(mine: true, text: "مرحبا")]; a.chat = c; a.chats = [c]; a.chat.skill = nil
             for _ in 0..<40 { try? await Task.sleep(for: .seconds(1)); if a.vaultAt != nil { break } }
@@ -190,7 +204,7 @@ enum Demo {
         } else {
             let big = a.mind.docs.first { $0.name == "ملف كبير" }?.text.count ?? 0
             let f = AppModel.fromDisk().flatMap { try? Data(contentsOf: $0) }.flatMap(Snapshot.read)
-            out("رجع \(a.back) علامة \(a.mind.facts.contains { $0.text.contains("77") }) ملف \(big) محادثات \(a.chats.map(\.title)) مهارات \(a.mind.skills.count) اختصار \(f?.mind.facts.count ?? -1)\n" + a.report)
+            out("رجع \(a.back) علامة \(a.mind.facts.contains { $0.text.contains("77") }) ملف \(big) محادثات \(a.chats.map(\.title)) مهارات \(a.mind.skills.count) خلاصات \(a.mind.digests.count) متابعات \(a.mind.todos.count) اختصار \(f?.mind.facts.count ?? -1)\n" + a.report)
         }
     }
     /// محادثة آلية متكررة بلا أداة اختبار، لكشف تجمد الواجهة
@@ -222,6 +236,10 @@ enum Demo {
         l.learned = UUID(); l.learnedText = "صاحبي عنده ولد اسمه يوسف يحب السيارات"
         c.msgs = [Msg(mine: true, text: "متى تأسس مركز التدخل المبكر ومن يخدم؟"), r, Msg(mine: true, text: "عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟"), l]
         a.chat = c; a.chats = [c]
+        let d = Calendar.current.startOfDay(for: Date())
+        a.mind.todos = [Todo(text: "إرسال أسماء فريق التغطية", who: "ريم خالد", due: d.addingTimeInterval(-86400)), Todo(text: "الاتصال بالمهندس سيد", who: "سيد", due: d.addingTimeInterval(23 * 3600 + 1800), timed: true), Todo(text: "تسليم تقرير ديسمبر", who: "منى", due: d.addingTimeInterval(3 * 86400)), Todo(text: "تجديد اشتراك المكتبة")]
+        a.mind.digests = [Digest(title: "صياغة ملف الصاغة", text: "طلبت صياغة ملف محلات الذهب، وتقرر أن يكون في 4 أقسام، وبقي اعتماد الأسعار.", keys: ["ذهب"], chat: c.id)]
+        if let u = a.export(Msg(mine: false, text: "# تقرير\n## قسم\n- نقطة أولى\n| أ | ب |\n|---|---|\n| 1 | 2 |"), .pdf) { try? FileManager.default.removeItem(atPath: "/tmp/aqli.pdf"); try? FileManager.default.copyItem(at: u, to: URL(fileURLWithPath: "/tmp/aqli.pdf")) }
     }
 }
 #endif

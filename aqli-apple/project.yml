@@ -6,8 +6,8 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -49,7 +49,7 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: ملف معرفة أو مهارة
             LSHandlerRank: Alternate
-            LSItemContentTypes: [public.text, net.daringfireball.markdown, com.adobe.pdf, public.json, public.zip-archive, org.openxmlformats.wordprocessingml.document, public.data]
+            LSItemContentTypes: [public.text, net.daringfireball.markdown, com.adobe.pdf, public.json, public.zip-archive, org.openxmlformats.wordprocessingml.document, org.openxmlformats.presentationml.presentation, org.openxmlformats.spreadsheetml.sheet, public.data]
         ITSAppUsesNonExemptEncryption: false
   AqliUITests:
     type: bundle.ui-testing

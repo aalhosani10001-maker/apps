@@ -1,12 +1,13 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
     enum Brain: Equatable { case none, loading, ready, failed(String) }
 
-    @Published var mind = Mind() { didSet { saveMind() } }
+    @Published var mind = Mind() { didSet { saveMind(); if ready, mind.todos != oldValue.todos { Remind.sync(mind.todos) } } }
     @Published var chats: [Chat] = []
     @Published var chat = Chat()
     @Published var brain = Brain.none
@@ -45,13 +46,15 @@ final class AppModel: ObservableObject {
         if let s = saved { for c in s.chats where !chats.contains(where: { $0.id == c.id }) { chats.append(c); keepChat(c) } }
         chats.sort { $0.at > $1.at }
         if let c = chats.first, Date().timeIntervalSince(c.at) < 6 * 3600 { chat = c }
-        if Self.args.contains("-end") { tab = 3 }
+        if Self.args.contains("-end") { tab = 4 }
         if let i = Self.args.firstIndex(of: "-tab"), Self.args.indices.contains(i + 1) { tab = Int(Self.args[i + 1]) ?? 0 }
         #if DEBUG
         if Self.args.contains("-demo") { Demo.fill(self) }
         #endif
         if mind.prefs.model.isEmpty || !Downloads.shared.has(mind.prefs.model) { mind.prefs.model = Downloads.shared.files.first ?? "" }
         Watch.start()
+        UNUserNotificationCenter.current().delegate = Notices.shared
+        Remind.sync(mind.todos)
         Web.render = { await Browser.read($0) }
         saveMind()
         loadBrain()
@@ -130,8 +133,67 @@ final class AppModel: ObservableObject {
         chats.removeAll { $0.id == c.id }; try? FileManager.default.removeItem(at: chatDir.appendingPathComponent(c.id.uuidString + ".json"))
         if chat.id == c.id { chat = Chat() }
     }
-    func newChat() { guard !busy else { return }; chat = Chat(); web = false }
-    func show(_ c: Chat) { guard !busy else { toast = "انتظر حتى يكتمل الجواب"; return }; chat = c }
+    func newChat() { guard !busy else { return }; settle(chat); chat = Chat(); web = false }
+    func show(_ c: Chat) { guard !busy else { toast = "انتظر حتى يكتمل الجواب"; return }; if c.id != chat.id { settle(chat); chat = c } }
+
+    // MARK: المرجع بين المحادثات
+    /// خلاصة صغيرة تُكتب في الخلفية عند ترك المحادثة، وتبقى ولو حُذفت
+    private var settling: Task<Void, Never>?
+    private func settle(_ c: Chat, then: (@MainActor () -> Void)? = nil) {
+        guard brain == .ready, !busy, settling == nil, c.msgs.count >= 2, (c.settled ?? 0) < c.msgs.count, c.msgs.contains(where: { !$0.mine && !$0.text.isEmpty }) else { then?(); return }
+        engine.stop.on = false
+        settling = Task {
+            let d = await Talk(engine: engine).settle(c)
+            settling = nil
+            if let d, !engine.stop.on {
+                mind.digests.removeAll { $0.chat == c.id && $0.kind == .chat }; mind.digests.append(d); trim()
+                if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i].settled = c.msgs.count; chats[i].title = d.title; keepChat(chats[i]); if chat.id == c.id { chat.settled = c.msgs.count; chat.title = d.title } }
+            }
+            then?()
+        }
+    }
+    private func trim() { // الأقدم من بحوث الويب يسقط أولاً
+        let web = mind.digests.filter { $0.kind == .web }.sorted { $0.at < $1.at }
+        if web.count > 300 { let old = Set(web.prefix(web.count - 300).map(\.id)); mind.digests.removeAll { old.contains($0.id) } }
+    }
+    /// حذف المحادثة مع إبقاء خلاصتها مرجعاً
+    func deleteKeeping(_ c: Chat) {
+        if mind.digests.contains(where: { $0.chat == c.id }) && (c.settled ?? 0) >= c.msgs.count { delete(c); return }
+        toast = "أكتب خلاصتها ثم أحذفها"; settle(c) { self.delete(c) }
+    }
+    func openChat(_ id: String) {
+        if let u = UUID(uuidString: id), let c = chats.first(where: { $0.id == u }) { show(c) }
+        else if let u = UUID(uuidString: id), let d = mind.digests.first(where: { $0.chat == u }) { toast = "المحادثة محذوفة، وخلاصتها: \(d.text.prefix(160))" }
+    }
+
+    // MARK: المتابعات
+    func toggle(_ t: Todo) { if let i = mind.todos.firstIndex(where: { $0.id == t.id }) { mind.todos[i].done.toggle(); mind.todos[i].at = Date() } }
+    /// يستخرج المتابعات من رسالة ويسجلها
+    func track(_ m: Msg) {
+        guard !busy, brain == .ready, let i = chat.msgs.firstIndex(where: { $0.id == m.id }) else { return }
+        let before = chat.msgs[..<i].last { $0.mine }?.text ?? "", text = Ask.email(before) ? before : before + "\n\n" + m.text
+        busy = true; engine.stop.on = false; status = "يستخرج المتابعات…"
+        Task {
+            let id = chat.id, l = await Talk(engine: engine).todos(text)
+            busy = false; status = ""
+            guard !l.isEmpty else { toast = "لم أجد مهمة واضحة"; return }
+            save(l, in: id)
+            if chat.id == id, let k = chat.msgs.firstIndex(where: { $0.id == m.id }) { chat.msgs[k].todos = l.map(\.id); saveChat() }
+        }
+    }
+    private func save(_ l: [Todo], in id: UUID) {
+        mind.todos += l.map { var t = $0; t.chat = id; return t }
+        if l.contains(where: { $0.due != nil }) { Remind.ask() }
+        toast = l.count == 1 ? "سجلت المتابعة" : "سجلت \(l.count) متابعات"
+    }
+    /// يخرج الرد ملفاً
+    func export(_ m: Msg, _ k: Ask.File) -> URL? {
+        let t = Office.title(Block.parse(m.text), chat.title.isEmpty ? "مستند" : chat.title)
+        let name = String(t.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\n#&'")).joined(separator: " ").prefix(50)).trimmingCharacters(in: .whitespaces)
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent((name.isEmpty ? "مستند" : name) + (k == .word ? ".docx" : k == .slides ? ".pptx" : ".pdf"))
+        let d = k == .word ? Office.word(m.text) : k == .slides ? Office.powerpoint(m.text) : Printer.pdf(Office.html(m.text))
+        do { try d.write(to: u, options: .atomic); return u } catch { toast = "تعذر إنشاء الملف"; return nil }
+    }
 
     // MARK: العقل
     func loadBrain() {
@@ -188,7 +250,23 @@ final class AppModel: ObservableObject {
         }
         chat.msgs.append(m)
         if chat.title.isEmpty { chat.title = String(q.replacingOccurrences(of: "\n", with: " ").prefix(48)) }
-        saveChat(); reply(web: web || Ask.wantsWeb(q)); web = false
+        saveChat()
+        if Ask.remind(q), brain == .ready { remind(q); return }
+        reply(web: web || Ask.wantsWeb(q) ? .force : net); web = false
+    }
+    private var net: Talk.Net { mind.prefs.autoWeb ? .auto : .off }
+    /// «ذكرني ...»: يسجل ويؤكد الموعد كما فهمه
+    private func remind(_ q: String) {
+        busy = true; status = "يسجل التذكير…"; let id = chat.id
+        Task {
+            await settling?.value
+            engine.stop.on = false
+            let l = await Talk(engine: engine).todos(q); busy = false; status = ""
+            guard !l.isEmpty else { reply(web: .off); return }
+            save(l, in: id)
+            var r = Msg(mine: false, text: "سجلتها:\n" + l.map { "- \($0.text)" + ($0.due == nil ? "، بلا موعد. قل لي متى أو افتحها من المتابعات" : "، \(Ask.when($0))" + ($0.timed ? "" : "، وأنبهك 9 صباحاً")) }.joined(separator: "\n"))
+            r.todos = l.map(\.id); if chat.id == id { chat.msgs.append(r); saveChat() }
+        }
     }
     @discardableResult func add(_ f: Fact) -> UUID {
         if let i = mind.facts.firstIndex(where: { $0.kind == f.kind && $0.text == f.text }) { return mind.facts[i].id }
@@ -202,48 +280,57 @@ final class AppModel: ObservableObject {
     }
     func redo(_ m: Msg) {
         guard !busy, let i = chat.msgs.firstIndex(where: { $0.id == m.id }) else { return }
-        let had = m.sources.contains { !$0.url.isEmpty }
-        chat.msgs.removeSubrange(i...); reply(web: had)
+        let had = m.sources.contains { $0.url.hasPrefix("http") }
+        chat.msgs.removeSubrange(i...); reply(web: had ? .force : net)
     }
     func more(_ m: Msg) {
         guard !busy, chat.msgs.last?.id == m.id else { return }
-        chat.msgs.removeLast(); reply(web: false, continuing: m)
+        chat.msgs.removeLast(); reply(web: .off, continuing: m)
     }
     func halt() { engine.stop.on = true; status = "يتوقف…" }
 
-    private func reply(web: Bool, continuing: Msg? = nil) {
+    private func reply(web: Talk.Net, continuing: Msg? = nil) {
         guard brain == .ready else { toast = brain == .loading ? "العقل يستعد، لحظات" : "ثبّت عقلاً أولاً من تبويب العقل"; if let c = continuing { chat.msgs.append(c) }; return }
-        busy = true; live = nil; status = web ? "يجهز البحث…" : "يقرأ…"; engine.stop.on = false
+        busy = true; live = nil; status = "يقرأ…"
+        if settling != nil { engine.stop.on = true }
         UIApplication.shared.isIdleTimerDisabled = true
         let talk = Talk(engine: engine), id = chat.id
-        var c = chat; let think = self.think, m = mind
+        var c = chat; let think = self.think, m = mind, past = chats
         Task {
+            await settling?.value
+            engine.stop.on = false
             defer { busy = false; live = nil; status = ""; UIApplication.shared.isIdleTimerDisabled = false; release() }
-            do {
-                var plan = Talk.Plan()
-                if continuing == nil {
-                    plan = await talk.plan(c, mind: m, web: web) { s in Task { @MainActor in self.step(s) } }
-                    if engine.stop.on { chat.msgs.append(Msg(mine: false, text: "", cut: true)); saveChat(); return }
-                    c.msgs[c.msgs.count - 1].extra = plan.extra
-                    if !plan.log.isEmpty { note(plan.log) }
+            let show: @Sendable (String, String, Bool) -> Void = { thought, text, thinking in
+                Task { @MainActor in
+                    guard self.busy else { return }
+                    var l = self.live ?? continuing ?? Msg(mine: false, text: ""); l.text = text; l.thought = thought; self.live = l
+                    if !text.isEmpty || thinking, !self.status.hasPrefix("الجزء") { self.status = thinking ? "يفكر…" : "يكتب…" }
                 }
-                status = think ? "يفكر…" : "يقرأ…"
-                let seed = Msg(mine: false, text: continuing?.text ?? "", sources: continuing?.sources ?? plan.sources, skill: continuing?.skill ?? plan.skill?.name)
-                var (r, o) = try await talk.answer(c, mind: m, think: think && continuing == nil, prefill: continuing?.text ?? "") { thought, text, busy in
-                    Task { @MainActor in
-                        guard self.busy else { return }
-                        var l = self.live ?? seed; l.text = text; l.thought = thought; self.live = l
-                        self.status = busy ? "يفكر…" : "يكتب…"
+            }
+            do {
+                var r: Msg
+                if let x = continuing {
+                    r = try await talk.answer(c, mind: m, think: false, prefill: x.text, each: show).0; r.sources = x.sources; r.skill = x.skill
+                } else {
+                    let a = try await talk.respond(c, mind: m, past: past, web: web, think: think, step: { s in Task { @MainActor in self.step(s) } }, each: show)
+                    r = a.msg; c.msgs[c.msgs.count - 1].extra = a.plan.extra
+                    if !a.plan.log.isEmpty { note(a.plan.log) }
+                    for (k, v) in a.plan.notes { if let i = mind.docs.firstIndex(where: { $0.id == k }) { mind.docs[i].notes = v } }
+                    if r.text.isEmpty, !r.cut { r.text = "تعذر علي الجواب هذه المرة. اضغط «أعد الجواب»."; note("جواب فارغ: \(a.out.tokens) \(a.out.raw.prefix(200))") }
+                    // ما تحقق منه من الإنترنت يبقى معرفة عنده
+                    if a.plan.searched != nil, !r.cut, r.text.count > 30, !Ask.unsure(r.text), let q = c.msgs.last?.text {
+                        let src = a.plan.sources.filter { $0.url.hasPrefix("http") }.prefix(2).map(\.title).joined(separator: "، ")
+                        mind.digests.append(Digest(kind: .web, title: String(Ask.bare(q).prefix(90)), text: String(r.text.prefix(700)) + "\nالمصدر: " + src, keys: [a.plan.searched!], chat: nil)); trim()
                     }
                 }
-                r.sources = seed.sources; r.skill = seed.skill
-                if r.text.isEmpty, !o.stopped { r.text = "ما طلع مني جواب. جرب تعيد صياغة السؤال."; note("جواب فارغ: \(o.tokens) \(o.raw.prefix(200))") }
                 guard chat.id == id else { return }
                 c.msgs.append(r); chat = c; live = nil; saveChat()
                 if mind.prefs.autoLearn, !r.cut, continuing == nil, c.msgs.dropLast().last?.learned == nil {
                     status = "يراجع ما قلته…"
-                    if let t = await talk.learn(c, mind: m), !engine.stop.on, let i = chat.msgs.indices.last {
-                        chat.msgs[i].learned = add(Fact(text: t, auto: true)); chat.msgs[i].learnedText = t; saveChat()
+                    let l = await talk.learn(c, mind: m)
+                    if !l.isEmpty, !engine.stop.on, let i = chat.msgs.indices.last {
+                        let ids = l.map { add(Fact(text: $0, auto: true)) }
+                        chat.msgs[i].learned = ids[0]; chat.msgs[i].learnedMore = Array(ids.dropFirst()); chat.msgs[i].learnedText = l.joined(separator: "\n"); saveChat()
                     }
                 }
             } catch {
@@ -256,14 +343,16 @@ final class AppModel: ObservableObject {
         }
     }
     private func step(_ s: Talk.Step) {
+        guard busy else { return }
         switch s {
-        case .searching(let q): status = q.isEmpty ? "يكتب عبارة البحث…" : "يبحث عن: \(q)"
+        case .searching(let q): live = nil; status = q.isEmpty ? "يتحرى من الإنترنت…" : "يبحث عن: \(q)"
         case .reading(let n): status = n == 0 ? "لم تصل نتائج" : "يقرأ \(n) من النتائج…"
-        default: break
+        case .part(let i, let n, let d): status = "الجزء \(i) من \(n) في «\(d)»"
+        case .writing: status = think ? "يفكر…" : "يقرأ…"
         }
     }
     func forget(_ m: Msg) {
-        if let id = m.learned { mind.facts.removeAll { $0.id == id } }
+        let ids = [m.learned].compactMap { $0 } + (m.learnedMore ?? []); mind.facts.removeAll { ids.contains($0.id) }
         if let i = chat.msgs.firstIndex(where: { $0.id == m.id }) { chat.msgs[i].learned = nil; chat.msgs[i].learnedText = nil; saveChat() }
     }
 
@@ -275,8 +364,8 @@ final class AppModel: ObservableObject {
         if ext == "gguf" { Downloads.shared.adopt(u); return }
         guard let d = try? Data(contentsOf: u) else { toast = "تعذر فتح الملف"; return }
         if ["json", "aqli"].contains(ext), let s = Snapshot.read(d) { merge(s); return }
-        if ["skill", "zip"].contains(ext) || (ext == "md" && String(decoding: d.prefix(4), as: UTF8.self).hasPrefix("---")) { teach(d, u.lastPathComponent); tab = 2; return }
-        keep(u, d) { _ in self.tab = 1 }
+        if ["skill", "zip"].contains(ext) || (ext == "md" && String(decoding: d.prefix(4), as: UTF8.self).hasPrefix("---")) { teach(d, u.lastPathComponent); tab = 3; return }
+        keep(u, d) { _ in self.tab = 2 }
     }
     func teach(_ k: Skill) { if let i = mind.skills.firstIndex(where: { $0.id == k.id }) { mind.skills[i] = k } else { mind.skills.insert(k, at: 0) }; toast = "تعلمت مهارة «\(k.name)»" }
     func teach(_ d: Data, _ name: String) {
@@ -322,6 +411,6 @@ final class AppModel: ObservableObject {
         return file(Snapshot(mind: m, chats: c))
     }
     var report: String {
-        "عقلي \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\nالعقل: \(mind.prefs.model) \(brain)\nالذاكرة: \(mind.facts.count) معلومة، \(mind.docs.count) ملف، \(mind.skills.count) مهارة\nالمتاح: \(os_proc_available_memory() / 1_048_576)\nآخر تجمد: \(UserDefaults.standard.string(forKey: "lastHang") ?? "لا يوجد")\nآخر عطل: \(UserDefaults.standard.string(forKey: "lastCrash") ?? "لا يوجد")\n\n" + log.joined(separator: "\n") + "\n" + Engine.errors
+        "عقلي \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\nالعقل: \(mind.prefs.model) \(brain)\nالذاكرة: \(mind.facts.count) معلومة، \(mind.docs.count) ملف، \(mind.skills.count) مهارة، \(mind.digests.count) خلاصة، \(mind.todos.count) متابعة\nالمتاح: \(os_proc_available_memory() / 1_048_576)\nآخر تجمد: \(UserDefaults.standard.string(forKey: "lastHang") ?? "لا يوجد")\nآخر عطل: \(UserDefaults.standard.string(forKey: "lastCrash") ?? "لا يوجد")\n\n" + log.joined(separator: "\n") + "\n" + Engine.errors
     }
 }

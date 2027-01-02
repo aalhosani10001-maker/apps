@@ -10,8 +10,8 @@ struct ChatView: View {
     @State private var pickPhoto = false
     @State private var shown = 40
     @FocusState private var typing: Bool
-    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), share(ShareItem)
-        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .share(let s): "h\(s.id)" } } }
+    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), more(Msg), share(ShareItem)
+        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .more(let m): "m\(m.id)"; case .share(let s): "h\(s.id)" } } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,7 +43,7 @@ struct ChatView: View {
     }
     private var state: String {
         switch app.brain {
-        case .ready: "داخل جهازك، بلا إنترنت"
+        case .ready: app.mind.prefs.autoWeb ? "داخل جهازك، ويتحرى عند الحاجة" : "داخل جهازك، بلا إنترنت"
         case .loading: "يستعد…"
         case .none: down.going.isEmpty ? "لم يُثبّت عقل بعد" : "ينزل العقل…"
         case .failed: "لم يعمل العقل"
@@ -56,7 +56,7 @@ struct ChatView: View {
                 Text("تفضل، وش في بالك؟").font(.system(size: 30, weight: .bold)).padding(.top, 36)
                 if app.brain == .none || app.brain != .ready && app.brain != .loading { BrainNotice() }
                 if app.brain == .ready, app.due {
-                    Button { app.tab = 3 } label: { HStack(spacing: 12) { Image(systemName: "square.and.arrow.up").foregroundStyle(Color.accent); Text(app.outAt == nil ? "احفظ نسخة من مخي خارج الجوال" : "مر أسبوع على آخر نسخة من مخي").multilineTextAlignment(.leading); Spacer(); Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }.buttonStyle(.plain)
+                    Button { app.tab = 4 } label: { HStack(spacing: 12) { Image(systemName: "square.and.arrow.up").foregroundStyle(Color.accent); Text(app.outAt == nil ? "احفظ نسخة من مخي خارج الجوال" : "مر أسبوع على آخر نسخة من مخي").multilineTextAlignment(.leading); Spacer(); Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }.buttonStyle(.plain)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(ideas.enumerated()), id: \.offset) { i, t in
@@ -71,7 +71,7 @@ struct ChatView: View {
             .padding(.horizontal, 18).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.scrollDismissesKeyboard(.interactively)
     }
-    private let ideas = [("tray.and.arrow.down", "تذكر أن "), ("film", "سيناريو ريلز عن "), ("globe", "ابحث عن "), ("text.quote", "انتقد هذه الفكرة بصراحة: ")]
+    private let ideas = [("sun.max", "شو عندي اليوم؟"), ("bell", "ذكرني "), ("envelope", "لخص لي هذا الايميل: "), ("doc.richtext", "سو لي ملف وورد عن "), ("globe", "ابحث عن ")]
 
     private var talk: some View {
         ScrollViewReader { r in
@@ -147,16 +147,28 @@ struct ChatView: View {
         case .sources(let m):
             Sheet(title: "المصادر") {
                 ForEach(Array(m.sources.enumerated()), id: \.offset) { i, s in
-                    let n = i - m.sources.filter { $0.url.isEmpty }.count + 1
-                    if let u = URL(string: s.url), !s.url.isEmpty {
-                        Link(destination: u) { HStack(alignment: .top, spacing: 12) { Text("\(n)").font(.headline).foregroundStyle(Color.accent); VStack(alignment: .leading, spacing: 3) { Text(s.title).multilineTextAlignment(.leading); Text(u.host ?? "").font(.footnote).foregroundStyle(Color.soft) }; Spacer() } }.panel(14)
+                    let n = i - m.sources.filter { !$0.url.hasPrefix("http") }.count + 1
+                    if s.url.hasPrefix("chat:") {
+                        Button { panel = nil; app.openChat(String(s.url.dropFirst(5))) } label: { HStack(spacing: 12) { Image(systemName: "bubble.left.and.text.bubble.right").foregroundStyle(Color.accent); Text(s.title).multilineTextAlignment(.leading); Spacer(); Text("محادثة").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }.buttonStyle(.plain)
+                    } else if let u = URL(string: s.url), !s.url.isEmpty {
+                        Link(destination: u) { HStack(alignment: .top, spacing: 12) { Text("\(n)").font(.headline).foregroundStyle(Color.accent); VStack(alignment: .leading, spacing: 3) { Text(s.title).multilineTextAlignment(.leading); Text((u.host ?? "") + (Web.trust(s.url) == 3 ? "، مصدر رسمي" : Web.trust(s.url) == 2 ? "، مصدر موثوق" : "")).font(.footnote).foregroundStyle(Web.trust(s.url) >= 2 ? Color.good : .soft) }; Spacer() } }.panel(14)
                     } else { HStack(spacing: 12) { Image(systemName: "doc.text").foregroundStyle(Color.accent); Text(s.title); Spacer(); Text("من ذاكرتك").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }
                 }
             }
         case .thought(let m): Sheet(title: "كيف فكر") { Rich(text: m.thought) }
+        case .more(let m):
+            Sheet(title: "ماذا أفعل بهذا الرد؟") {
+                row("doc.richtext", "ملف وورد", "تقدر تعدله بعدين") { file(m, .word) }
+                row("rectangle.on.rectangle", "عرض باوربوينت", "كل عنوان يصير شريحة") { file(m, .slides) }
+                row("doc", "ملف للطباعة", "صفحات جاهزة للإرسال") { file(m, .pdf) }
+                row("checklist", "سجّل المتابعات", "يستخرج المهام والمواعيد وينبهك") { panel = nil; app.track(m) }
+                row("square.and.arrow.up", "مشاركة النص", "") { panel = .share(ShareItem(value: m.text)) }
+                if !m.thought.isEmpty { row("brain", "كيف فكر", "") { panel = .thought(m) } }
+            }
         case .share(let s): ShareSheet(value: s.value).presentationDetents([.medium, .large])
         }
     }
+    private func file(_ m: Msg, _ k: Ask.File) { if let u = app.export(m, k) { panel = .share(ShareItem(value: u)) } else { panel = nil } }
     private func row(_ i: String, _ t: String, _ a: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { HStack(spacing: 14) { Image(systemName: i).font(.title3).foregroundStyle(Color.accent).frame(width: 30); VStack(alignment: .leading, spacing: 2) { Text(t).font(.headline); if !a.isEmpty { Text(a).font(.footnote).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.leading) } }; Spacer() }.panel(14) }.buttonStyle(.plain)
     }
@@ -200,6 +212,8 @@ struct MessageView: View {
                         let have = app.mind.skills.contains { $0.id == s.id && $0.body == s.body }
                         Button { app.teach(s) } label: { Label(have ? "مضافة لمهاراتي" : "أضفها لمهاراتي", systemImage: have ? "checkmark" : "wand.and.stars").font(.subheadline.bold()).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(Color.solid.opacity(have ? 0.5 : 1), in: .capsule) }.buttonStyle(.plain).disabled(have)
                     }
+                    if last, !m.text.isEmpty, !m.cut { quick }
+                    if let t = m.todos, !t.isEmpty { Button { app.tab = 1 } label: { Label("في المتابعات: \(t.count)", systemImage: "checklist").font(.footnote.bold()).foregroundStyle(Color.good).frame(minHeight: 32) }.buttonStyle(.plain) }
                     if !m.text.isEmpty { actions }
                 }
             }
@@ -212,13 +226,28 @@ struct MessageView: View {
             }
         }
     }
+    /// الخطوة المتوقعة بعد هذا الرد
+    @ViewBuilder private var quick: some View {
+        let q = app.chat.msgs.last { $0.mine }?.text ?? "", k = Ask.file(q)
+        if k != nil || ["مرتب المستندات", "صانع العروض", "ملخص الإيميلات"].contains(m.skill ?? "") {
+            HStack(spacing: 8) {
+                if m.skill == "ملخص الإيميلات" { if m.todos == nil { big("سجّل المتابعات", "checklist") { app.track(m) } }; big("اكتب الرد", "arrowshape.turn.up.backward") { app.send("اكتب رد على الايميل") } }
+                else {
+                    let f: Ask.File = k ?? (m.skill == "صانع العروض" ? .slides : .word)
+                    big(f == .slides ? "افتحه باوربوينت" : f == .word ? "افتحه وورد" : "ملف للطباعة", "doc.richtext") { if let u = app.export(m, f) { open(.share(ShareItem(value: u))) } }
+                }
+            }
+        }
+    }
+    private func big(_ t: String, _ i: String, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) { Label(t, systemImage: i).font(.subheadline.bold()).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 44).background(Color.solid, in: .capsule) }.buttonStyle(.plain)
+    }
     private var actions: some View {
         HStack(spacing: 2) {
             act(copied ? "checkmark" : "doc.on.doc", "نسخ") { UIPasteboard.general.string = m.text; copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
             act(voice.reading == m.id ? "stop.circle" : "speaker.wave.2", "استماع") { voice.toggle(m) }
-            act("square.and.arrow.up", "مشاركة") { open(.share(ShareItem(value: m.text))) }
             act("arrow.clockwise", "أعد الجواب") { app.redo(m) }
-            if !m.thought.isEmpty { act("brain", "كيف فكر") { open(.thought(m)) } }
+            act("ellipsis.circle", "المزيد: ملف وورد أو عرض أو متابعات") { open(.more(m)) }
             Spacer(minLength: 0)
             if !m.sources.isEmpty { small("المصادر \(m.sources.count)") { open(.sources(m)) } }
             small("صحّح") { open(.fix(m)) }
@@ -235,30 +264,26 @@ struct MessageView: View {
 /// عرض النص المنسق: عناوين ونقاط وأرقام وكود
 struct Rich: View {
     let text: String
-    private enum Block { case head(String), para(String), item(String, String), code(String) }
-    private var blocks: [Block] {
-        var o: [Block] = [], code: [String]?
-        for l in text.components(separatedBy: "\n") {
-            let t = l.trimmingCharacters(in: .whitespaces)
-            if t.hasPrefix("```") { if let c = code { o.append(.code(c.joined(separator: "\n"))); code = nil } else { code = [] }; continue }
-            if code != nil { code!.append(l); continue }
-            if t.isEmpty || t == "---" || t == "***" { continue }
-            if t.hasPrefix("#") { o.append(.head(t.trimmingCharacters(in: CharacterSet(charactersIn: "# *")))) }
-            else if let p = ["- ", "* ", "• "].first(where: t.hasPrefix) { o.append(.item("•", String(t.dropFirst(p.count)))) }
-            else if let m = t.range(of: "^\\d{1,2}[.)-]\\s+", options: .regularExpression) { o.append(.item(t[m].trimmingCharacters(in: CharacterSet(charactersIn: ".)- ")), String(t[m.upperBound...]))) }
-            else { o.append(.para(t)) }
-        }
-        if let c = code { o.append(.code(c.joined(separator: "\n"))) }
-        return o
-    }
+    private func item(_ n: String, _ t: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(n).fontWeight(.semibold).foregroundStyle(Color.accent).frame(minWidth: 16, alignment: .leading); Text(inline(t)).lineSpacing(5) } }
     private func inline(_ s: String) -> AttributedString { (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s) }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+            ForEach(Array(Block.parse(text).enumerated()), id: \.offset) { _, b in
                 switch b {
-                case .head(let t): Text(inline(t)).font(.headline).padding(.top, 5)
+                case .head(let n, let t): Text(inline(t)).font(n == 1 ? .title3.bold() : .headline).padding(.top, 5)
                 case .para(let t): Text(inline(t)).lineSpacing(5)
-                case .item(let n, let t): HStack(alignment: .firstTextBaseline, spacing: 8) { Text(n).fontWeight(.semibold).foregroundStyle(Color.accent).frame(minWidth: 16, alignment: .leading); Text(inline(t)).lineSpacing(5) }
+                case .bullet(let t): item("•", t)
+                case .number(let n, let t): item("\(n)", t)
+                case .quote(let t): Text(inline(t)).foregroundStyle(Color.soft).padding(.leading, 12)
+                case .table(let rows):
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { k, r in
+                                GridRow { ForEach(Array(r.enumerated()), id: \.offset) { _, c in Text(inline(c)).font(k == 0 ? .subheadline.bold() : .subheadline).frame(maxWidth: 190, alignment: .leading) } }
+                                if k == 0 { Divider() }
+                            }
+                        }.padding(14)
+                    }.background(Color.card, in: .rect(cornerRadius: 14))
                 case .code(let t):
                     VStack(alignment: .leading, spacing: 6) {
                         Text(t).font(.system(.footnote, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).environment(\.layoutDirection, .leftToRight)
@@ -307,7 +332,7 @@ struct ChatList: View {
             }
         }
         .alert("حذف المحادثة؟", isPresented: Binding(get: { gone != nil }, set: { if !$0 { gone = nil } })) {
-            Button("احذف", role: .destructive) { if let g = gone { app.delete(g) } }; Button("إلغاء", role: .cancel) {}
-        } message: { Text("ما تعلمته منها يبقى في الذاكرة.") }
+            Button("احذف وأبقِ الخلاصة") { if let g = gone { app.deleteKeeping(g) } }; Button("احذف كل شيء", role: .destructive) { if let g = gone { app.mind.digests.removeAll { $0.chat == g.id }; app.delete(g) } }; Button("إلغاء", role: .cancel) {}
+        } message: { Text("الخلاصة تخليه يتذكر الموضوع إذا رجعت له.") }
     }
 }
