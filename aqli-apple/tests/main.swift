@@ -15,6 +15,7 @@ ok(Ask.remember("هل تتذكر الفيلم") == nil, "remember no")
 ok(Ask.fix("غلط، الصحيح أن الفرع في كلباء") == "الفرع في كلباء", "fix \(Ask.fix("غلط، الصحيح أن الفرع في كلباء") ?? "-")")
 ok(Ask.fix("ما الصحيح في هذا") == nil && Ask.fix("خطأي كبير اليوم") == nil, "fix no")
 ok(Ask.bare("ابحث اونلاين عن سعر الذهب") == "سعر الذهب" && Ask.bare("ابحث لي في النت عن مطعم") == "مطعم" && Ask.bare("ابحث عن الشارقة") == "الشارقة", "bare \(Ask.bare("ابحث لي في النت عن مطعم"))")
+ok(Arabic.noLatin("خطة (Action Plan) ثم\n```\nf (x)\n```") == "خطة ثم\n```\nf (x)\n```" && Arabic.asksLatin("ترجم هذا") && !Arabic.asksLatin("كيف حالك"), "latin")
 ok(Arabic.digits("٢٠٢٧ ١٢٫٥٪") == "2027 12.5%", "digits")
 let fm = FileManager.default
 let skills = try! fm.contentsOfDirectory(atPath: here + "/Resources/skills").sorted().compactMap { f -> Skill? in
@@ -88,8 +89,7 @@ func talk() async {
               "وصلتني رسالة تقول البنك المركزي يوزع 5000 درهم وفيها رابط",
               "ابي اصنع مهارة جديدة: كل ما أعطيك اسم فعالية تكتب لي رسالة شكر للمتطوعين قصيرة وفيها اسم الفعالية",
               "ابي اطور نفسي في الإخراج خلال شهر"] { chat = Chat(); let m = await send(q)
-        if q.contains("اصنع مهارة") { let i = m.text.range(of: "```"), j = m.text.range(of: "```", options: .backwards)
-            if let i, let j, i.lowerBound < j.lowerBound { ok(SkillFile.parse(String(m.text[i.lowerBound..<j.upperBound]), file: "x.md")?.words.isEmpty == false, "made skill") } else { ok(false, "made skill fence") } } }
+        if q.contains("اصنع مهارة") { ok(SkillFile.inside(m.text) != nil, "made skill") } }
     chat = Chat()
     // مقاطعة ثم إكمال
     chat = Chat(); chat.msgs = [Msg(mine: true, text: "اكتب قصة قصيرة عن بحار من خورفكان")]

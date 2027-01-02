@@ -196,6 +196,10 @@ struct MessageView: View {
                 if m.text.isEmpty { Text("توقف قبل أن يكتب.").foregroundStyle(Color.soft) } else { Rich(text: m.text) }
                 if !live {
                     if m.cut && last { Button { m.text.isEmpty ? app.redo(m) : app.more(m) } label: { Text(m.text.isEmpty ? "أجب الآن" : "أكمل الجواب").font(.subheadline.bold()).foregroundStyle(Color.accent).padding(.horizontal, 16).frame(height: 40).overlay(Capsule().stroke(Color.accent)) }.buttonStyle(.plain) }
+                    if !m.cut, m.text.contains("title:"), let s = SkillFile.inside(m.text) {
+                        let have = app.mind.skills.contains { $0.id == s.id && $0.body == s.body }
+                        Button { app.teach(s) } label: { Label(have ? "مضافة لمهاراتي" : "أضفها لمهاراتي", systemImage: have ? "checkmark" : "wand.and.stars").font(.subheadline.bold()).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(Color.solid.opacity(have ? 0.5 : 1), in: .capsule) }.buttonStyle(.plain).disabled(have)
+                    }
                     if !m.text.isEmpty { actions }
                 }
             }

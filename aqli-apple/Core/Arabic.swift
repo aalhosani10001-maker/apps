@@ -34,6 +34,13 @@ enum Arabic {
     /// تنظيف الجواب: الأرقام وعلامات الهروب الزائدة
     static func clean(_ s: String) -> String { digits(s).replacingOccurrences(of: "\\\\([#_*~])", with: "$1", options: .regularExpression) }
 
+    /// يحذف المقابل الإنجليزي بين قوسين مثل (Action Plan) من رد عربي، خارج كتل الكود
+    static func noLatin(_ s: String) -> String {
+        s.components(separatedBy: "```").enumerated().map { $0.offset % 2 == 1 ? $0.element : $0.element.replacingOccurrences(of: " ?\\([A-Za-z][A-Za-z '&/-]*\\)", with: "", options: .regularExpression) }.joined(separator: "```")
+    }
+    private static let wantsLatin = ["انجليز", "ترجم", "برمج", "كود", "prompt"]
+    static func asksLatin(_ q: String) -> Bool { q.range(of: "[A-Za-z]", options: .regularExpression) != nil || wantsLatin.contains { fold(q).contains($0) } }
+
     static let stop: Set<String> = Set("""
     من في علي الي عن مع هل ما ماذا متي اين كيف كم لماذا ليش ليه شو وش ايش شنو وين هو هي هم انت انا نحن هذا هذه ذلك تلك الذي التي اللي كل كان كانت يكون ان او ثم لا لم لن قد بعد قبل عند عندي عندك لي لك له لها به بها فيه فيها منه منها يا اي ابي ابغي اريد ممكن لو سمحت عطني اعطني اكتب لخص اشرح قول قل خبرني علمني هات ابغاك ابيك الان شي شيء غير بس يعني حق مال
     the a an of in on to is are was what who when where how why for and or my your i you me it this that

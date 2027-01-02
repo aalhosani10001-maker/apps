@@ -278,6 +278,7 @@ final class AppModel: ObservableObject {
         if ["skill", "zip"].contains(ext) || (ext == "md" && String(decoding: d.prefix(4), as: UTF8.self).hasPrefix("---")) { teach(d, u.lastPathComponent); tab = 2; return }
         keep(u, d) { _ in self.tab = 1 }
     }
+    func teach(_ k: Skill) { if let i = mind.skills.firstIndex(where: { $0.id == k.id }) { mind.skills[i] = k } else { mind.skills.insert(k, at: 0) }; toast = "تعلمت مهارة «\(k.name)»" }
     func teach(_ d: Data, _ name: String) {
         let s = SkillFile.load(d, file: name)
         guard !s.isEmpty else { toast = "لم أجد مهارة في هذا الملف"; return }

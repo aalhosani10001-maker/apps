@@ -81,6 +81,14 @@ enum SkillFile {
         return Skill(id: id, name: String(name.prefix(60)), about: String((head["description"] ?? "").prefix(600)), words: words, body: body, group: head["group"])
     }
 
+    /// مهارة كتبها العقل داخل رده
+    static func inside(_ reply: String) -> Skill? {
+        guard let a = reply.range(of: "```"), let b = reply.range(of: "```", range: a.upperBound..<reply.endIndex) else { return nil }
+        let t = String(reply[a.lowerBound..<b.upperBound])
+        guard t.contains("---"), t.contains("title:"), let s = parse(t, file: "مهارة.md"), !s.words.isEmpty else { return nil }
+        return s
+    }
+
     static func load(_ data: Data, file: String) -> [Skill] {
         if let z = Zip(data) {
             return z.names.filter { $0.hasSuffix(".md") && !$0.contains("__MACOSX") && (($0 as NSString).lastPathComponent.uppercased() == "SKILL.MD" || !z.names.contains { $0.uppercased().hasSuffix("SKILL.MD") }) }

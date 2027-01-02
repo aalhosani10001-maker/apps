@@ -92,13 +92,15 @@ struct Talk {
     func answer(_ chat: Chat, mind: Mind, think: Bool, prefill: String = "", each: @escaping @Sendable (String, String, Bool) -> Void) async throws -> (Msg, Engine.Out) {
         let q = chat.msgs.last { $0.mine }?.text ?? "", form = engine.form
         let p = try await fit(chat.msgs, mind, q, think: think, prefill: prefill)
+        let latin = Arabic.asksLatin(q)
+        @Sendable func tidy(_ t: String) -> String { latin ? t : Arabic.noLatin(t) }
         // عند الإكمال نحافظ على المسافة بين آخر كلمة وأول كلمة
         @Sendable func lead(_ r: String) -> String { prefill.isEmpty ? "" : String(r.prefix { $0.isWhitespace }) }
         let o = try await engine.say(p, max: think ? 3000 : 2000, warmth: mind.prefs.warmth) { raw in
-            let s = form.split(raw, think: think); each(s.thought, Arabic.clean(prefill + lead(raw) + s.answer), s.thinking)
+            let s = form.split(raw, think: think); each(s.thought, tidy(Arabic.clean(prefill + lead(raw) + s.answer)), s.thinking)
         }
         let s = form.split(o.raw, think: think)
-        var m = Msg(mine: false, text: Arabic.clean(prefill + lead(o.raw) + s.answer))
+        var m = Msg(mine: false, text: tidy(Arabic.clean(prefill + lead(o.raw) + s.answer)))
         m.thought = s.thought; m.cut = o.full || o.stopped; m.speed = o.tokens > 8 ? o.speed : nil
         return (m, o)
     }
