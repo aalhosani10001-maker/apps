@@ -37,7 +37,7 @@ enum Arabic {
     """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { fold(String($0)) })
 
     private static let heads = ["وال", "بال", "كال", "فال", "لل", "ال"]
-    private static let tails = ["هما", "كما", "ات", "ون", "ين", "ان", "ها", "هم", "كم", "نا", "وا", "يه", "ه", "ي", "ك"]
+    private static let tails = ["هما", "كما", "ات", "ون", "ين", "ان", "ها", "هم", "كم", "نا", "وا", "يه", "ه", "ي", "ك", "ا"]
 
     static func stem(_ w: String) -> String {
         guard let f = w.unicodeScalars.first, (0x0600...0x06FF).contains(f.value) else {

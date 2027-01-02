@@ -130,7 +130,7 @@ final class Engine: @unchecked Sendable {
     /// حلقة تكرار: آخر مقطع معاد 4 مرات
     static func looping(_ s: String) -> Bool {
         let u = Array(s.utf16.suffix(800))
-        for n in [12, 20, 32, 48, 64, 96, 140] where u.count >= n * 4 {
+        for n in 10...160 where u.count >= n * 4 {
             let a = u.suffix(n)
             if (1...3).allSatisfy({ u.dropLast(n * $0).suffix(n).elementsEqual(a) }), Set(a).count > 3 { return true }
         }

@@ -15,6 +15,7 @@ jobs:
       - run: |
           mkdir -p p
           (swift --version 2>&1 | head -2
+          if [ "${{ github.event.inputs.model }}" = probe ]; then python3 aqli-apple/tests/probe.py; exit 0; fi
           bash aqli-apple/ci/linux-test.sh "${{ github.event.inputs.model }}") 2>&1 | tee p/out.txt | tail -5
       - if: always()
         run: |
