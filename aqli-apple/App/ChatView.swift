@@ -190,7 +190,7 @@ struct MessageView: View {
                 if m.text.isEmpty { Text("توقف قبل أن يكتب.").foregroundStyle(Color.soft) } else { Rich(text: m.text) }
                 if !live {
                     if m.cut && last { Button { m.text.isEmpty ? app.redo(m) : app.more(m) } label: { Text(m.text.isEmpty ? "أجب الآن" : "أكمل الجواب").font(.subheadline.bold()).foregroundStyle(Color.accent).padding(.horizontal, 16).frame(height: 40).overlay(Capsule().stroke(Color.accent)) }.buttonStyle(.plain) }
-                    actions
+                    if !m.text.isEmpty { actions }
                 }
             }
             if let t = m.learnedText {

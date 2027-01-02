@@ -94,4 +94,5 @@ func talk() async {
     await e.unload()
 }
 sem.wait()
+ok(Arabic.clean("\\#وسم ٥") == "#وسم 5", "clean")
 print("\nDONE bad=\(bad)"); exit(bad == 0 ? 0 : 1)
