@@ -160,7 +160,7 @@ enum Keys {
         if SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess, let d = o as? Data { old = (try? JSONDecoder().decode([Friend].self, from: d)) ?? [] }
         // العناوين والأوصاف من النسخة الحالية، والمفتاح والاختيار من المحفوظ
         var all = Friend.known
-        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { all[i].key = x.key; all[i].model = x.model; all[i].on = x.on; all[i].best = x.best } }
+        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { all[i].key = x.key; all[i].model = x.model; all[i].on = x.on; all[i].best = x.best; all[i].spare = x.spare } }
         return all + old.filter { x in !Friend.known.contains { $0.id == x.id } }
     }
     static func save(_ l: [Friend]) {

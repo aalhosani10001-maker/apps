@@ -89,13 +89,33 @@ let sem = DispatchSemaphore(value: 0)
 Task {
     for q in ["سعر الذهب اليوم في الإمارات", "نادي الشارقة آخر الأخبار", "iPhone 18 Pro battery"] {
         let f = await Web.search(q); print("\n=== \(f.log)"); print(f.notes.prefix(700)) }
+    // ردود الشركات كما في وثائقها
+    typealias W = Reject.Why
+    for (c, b, w) in [(429, #"{"error":{"code":"1113","message":"Insufficient balance or no resource package. Please recharge."}}"#, W.balance), (429, #"{"error":{"code":"1302","message":"Rate limit reached for requests"}}"#, .limit), (429, #"{"error":{"code":"1305","message":"The service may be temporarily overloaded"}}"#, .busy), (429, #"{"error":{"type":"exceeded_current_quota_error","message":"Your account is suspended due to insufficient balance"}}"#, .balance), (429, "You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-3-pro", .model), (429, "RESOURCE_EXHAUSTED Resource has been exhausted (e.g. check quota).", .limit), (429, #"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#, .balance), (402, "Insufficient Balance", .balance), (401, "bad", .key), (400, "API key not valid. Please pass a valid API key.", .key), (400, #"{"error":{"code":"1211","message":"Unknown Model, please check the model code."}}"#, .model), (403, "Your newly created team doesn't have any credits or licenses yet.", .balance), (403, #"{"code":"unsupported_country_region_territory"}"#, .region), (404, "No endpoints found matching your data policy (Free model publication)", .privacy), (503, "x", .busy)] as [(Int, String, W)] {
+        let r = Reject.read(c, b); ok(r.why == w, "reject \(b.prefix(60)) -> \(r.why)")
+    }
+    func say(_ t: String) -> Data { Data(#"{"choices":[{"message":{"content":"\#(t)"}}]}"#.utf8) }
+    func model(_ r: URLRequest) -> String { (r.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["model"] as? String) ?? "" }
+    let broke = Data(#"{"error":{"code":"1113","message":"Insufficient balance or no resource package. Please recharge."}}"#.utf8), slow = Data(#"{"error":{"code":"1302","message":"Rate limit reached"}}"#.utf8)
+    var z = Friend.known.first { $0.id == "zai" }!; z.key = "k"
+    // القائمة لا تذكر المجاني، والمدفوع يرفض: يجب أن يصل للمجاني
+    Friends.fake = { r in r.url!.path.hasSuffix("/models") ? (Data(#"{"data":[{"id":"glm-5.3"},{"id":"glm-4.7"}]}"#.utf8), 200) : model(r) == "glm-4.5-flash" ? (say("أبوظبي"), 200) : (broke, 429) }
+    do { let r = try await Friends.link(z) { _ in }; ok(r.friend.model == "glm-4.5-flash" && r.waiting == nil, "link free \(r.friend.model)") } catch { ok(false, "link free \(error.localizedDescription)") }
+    Friends.fake = { r in r.url!.path.hasSuffix("/models") ? (Data("{}".utf8), 404) : (slow, 429) }
+    do { let r = try await Friends.link(z) { _ in }; ok(r.waiting?.why == .limit && r.friend.on, "link waiting") } catch { ok(false, "link waiting \(error.localizedDescription)") }
+    Friends.fake = { _ in (broke, 429) }
+    do { _ = try await Friends.link(z) { _ in }; ok(false, "link broke") } catch { ok((error as? Reject)?.why == .balance, "link broke \(error.localizedDescription)") }
+    // نموذج وصل لحده وقت السؤال: ينتقل للبديل
+    z.model = "a"; z.spare = ["b"]; Friends.fake = { model($0) == "b" ? (say("جواب"), 200) : (slow, 429) }
+    do { let t = try await Friends.ask(z, "س"); ok(t == "جواب", "relay") } catch { ok(false, "relay \(error.localizedDescription)") }
+    Friends.fake = nil
     Friends.list = []
     do { _ = try await Friends.strong([(true, "x")], first: nil) { _ in }; ok(false, "strong empty") } catch { ok(error.localizedDescription.contains("اربط"), "strong empty msg") }
     for var f in Friend.known { // مفتاح خاطئ عمداً: نتأكد من العنوان وفهم الرفض
         f.key = "bad-key"; f.model = "x"; var a = "", b = ""
         do { a = "قائمة \(try await Friends.models(f).count)" } catch { a = error.localizedDescription }
         do { b = "رد " + (try await Friends.ask(f, "x")) } catch { b = error.localizedDescription }
-        print("رابط \(f.id) | \(a) | \(b)"); ok(b.contains("المفتاح"), "endpoint \(f.id): \(b)")
+        print("رابط \(f.id) | \(a) | \(b)"); ok(b.contains("المفتاح غير صحيح"), "endpoint \(f.id): \(b)")
     }
     if args.count > 2, fm.fileExists(atPath: args[2]) { await talk() }
     sem.signal()

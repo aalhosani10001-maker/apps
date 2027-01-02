@@ -18,6 +18,8 @@ struct Friend: Codable, Identifiable, Equatable {
     var group: String? = nil
     /// الأدق عنده، لزر «اسأل الأقوى»
     var best: String? = nil
+    /// نماذج بديلة إذا وصل الأول لحده
+    var spare: [String]? = nil
 
     static let groups = ["أمريكية", "صينية", "كورية", "أوروبية", "أضفتها أنت"]
     static let known: [Friend] = [
@@ -44,6 +46,41 @@ struct Friend: Codable, Identifiable, Equatable {
     ]
 }
 
+/// سبب رفض الشركة. الرمز وحده لا يكفي: أكثرها يرسل 429 للحد وللرصيد وللزحام معاً
+struct Reject: LocalizedError, Equatable {
+    enum Why { case key, balance, limit, busy, model, region, closed, privacy, other }
+    var why: Why, raw = ""
+    var errorDescription: String? {
+        switch why {
+        case .key: "المفتاح غير صحيح. انسخه كاملاً من جديد من صفحة الشركة"
+        case .balance: "المفتاح سليم، لكن الشركة تطلب رصيداً مدفوعاً في حسابك"
+        case .limit: "وصلت للحد المجاني عند الشركة، جرب لاحقاً"
+        case .busy: "خوادم الشركة مزدحمة الآن، جرب بعد قليل"
+        case .model: "النموذج غير متاح لهذا الحساب"
+        case .region: "الشركة لا تخدم بلدك حالياً"
+        case .closed: "حسابك غير مفعّل لهذه الخدمة. أكمل التفعيل في صفحة الشركة"
+        case .privacy: "اسمح بالنماذج المجانية من إعدادات الخصوصية في صفحة الشركة، ثم جرب"
+        case .other: "رفضت الشركة الطلب"
+        }
+    }
+    static func read(_ code: Int, _ body: String) -> Reject {
+        let b = body.lowercased(), raw = "\(code) " + String(body.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).prefix(400))
+        func has(_ l: [String]) -> Bool { l.contains(where: b.contains) }
+        func r(_ w: Why) -> Reject { Reject(why: w, raw: raw) }
+        if code == 401 { return r(.key) }
+        if has(["unsupported_country", "not available in your country", "location is not supported", "unsupported region", "region is not supported", "country, region"]) { return r(.region) }
+        if has(["data policy", "guardrail restrictions"]) { return r(.privacy) }
+        // حصة النموذج المجانية صفر أو انتهت: غيره قد يعمل
+        if has(["limit: 0", "freetieronly", "free tier of the model"]) { return r(.model) }
+        if code == 402 || has(["insufficient balance", "insufficient_balance", "insufficient_quota", "insufficient credit", "insufficient_user_quota", "no resource package", "exceeded_current_quota", "recharge", "top up", "arrearage", "overdue", "credit balance", "any credits", "purchase credits", "add credits", "balance is insufficient", "not enough balance", "payment required", "1113"]) { return r(.balance) }
+        if code >= 500 || has(["overload", "temporarily", "capacity", "service_tier_capacity"]) { return r(.busy) }
+        if code == 429 { return r(.limit) }
+        if [400, 403, 404, 422].contains(code), has(["api key", "api_key", "apikey", "invalid_iam_token", "authentication"]) { return r(.key) }
+        if [400, 403, 404, 422].contains(code), has(["model", "endpoint"]) { return r(.model) }
+        return r(code == 403 ? .closed : .other)
+    }
+}
+
 /// يوقف الاتصال إذا ضغط «أوقف»
 private final class Hold: @unchecked Sendable {
     private let l = NSLock(); private var t: URLSessionTask?, off = false
@@ -66,50 +103,60 @@ enum Friends {
         if let body { r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let q = r
         let hold = Hold()
+        if let fake { let (d, c) = fake(q); return try read(f, d, c) }
         let (d, code): (Data, Int) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { c in
                 let t = (slow ? patient : session).dataTask(with: q) { d, r, e in if let d, let h = r as? HTTPURLResponse { c.resume(returning: (d, h.statusCode)) } else { c.resume(throwing: (e as? URLError)?.code == .timedOut ? Fail("تأخر في الرد") : e ?? Fail("لا رد")) } }
                 hold.set(t); t.resume()
             }
         } onCancel: { hold.stop() }
-        switch code {
-        case 200: break
-        case 401, 403: throw Fail("المفتاح غير صحيح أو غير مفعّل")
-        case 400 where String(decoding: d, as: UTF8.self).lowercased().contains("api key"): throw Fail("المفتاح غير صحيح أو غير مفعّل")
-        case 400, 404 where String(decoding: d, as: UTF8.self).lowercased().contains("model"): throw Fail("النموذج غير متاح لهذا الحساب")
-        case 402: throw Fail("يحتاج رصيداً مدفوعاً")
-        case 429: throw Fail("وصلت للحد المجاني، جرب لاحقاً")
-        default: throw Fail("رد غير متوقع (\(code))")
-        }
+        return try read(f, d, code)
+    }
+    /// للفحص فقط: رد مصطنع بدل الشبكة
+    nonisolated(unsafe) static var fake: ((URLRequest) -> (Data, Int))?
+    private static func read(_ f: Friend, _ d: Data, _ code: Int) throws -> [String: Any] {
+        if code != 200 { throw Reject.read(code, String(decoding: d, as: UTF8.self).replacingOccurrences(of: f.key, with: "***")) }
         if let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             // بعض الشركات ترد بنجاح وفي داخله رفض
-            if let b = o["base_resp"] as? [String: Any], let n = b["status_code"] as? Int, n != 0 { throw Fail(n == 1004 || n == 2049 ? "المفتاح غير صحيح أو غير مفعّل" : n == 1008 ? "يحتاج رصيداً مدفوعاً" : "رفضت الشركة الطلب (\(n))") }
+            if let b = o["base_resp"] as? [String: Any], let n = b["status_code"] as? Int, n != 0 {
+                throw Reject(why: [1004, 2049].contains(n) ? .key : n == 1008 ? .balance : [1002, 1039, 1041, 2056].contains(n) ? .limit : .other, raw: "\(n) \(b["status_msg"] as? String ?? "")")
+            }
+            if o["choices"] == nil, o["data"] == nil, let e = o["error"] { throw Reject.read(400, "\(e)") }
             return o
         }
         throw Fail("رد غير مفهوم")
     }
 
     static func models(_ f: Friend) async throws -> [String] {
-        let spare = ["exaone": ["k-exaone_v2.5"], "minimax": ["MiniMax-M3"], "zai": ["glm-4.7-flash", "glm-5.3-flash"], "upstage": ["solar-pro3", "solar-pro2"], "hunyuan": ["hunyuan-turbos-latest"]][f.id]
         let o: [String: Any]
-        do { o = try await call(f, "/models", nil) } catch { if let spare, error.localizedDescription.hasPrefix("رد غير") || error.localizedDescription.hasPrefix("النموذج") { return spare }; throw error }
-        return ((o["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }.map { $0.hasPrefix("models/") ? String($0.dropFirst(7)) : $0 }
+        do { o = try await call(f, "/models", nil) } catch { // بعض الشركات بلا قائمة
+            if let r = error as? Reject, r.why == .key { throw r }
+            if let l = sure[f.id] { return l }; throw error
+        }
+        let l = ((o["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }.map { $0.hasPrefix("models/") ? String($0.dropFirst(7)) : $0 }
+        // المجاني قد لا يظهر في القائمة
+        return (sure[f.id] ?? []).filter { !l.contains($0) } + l
     }
+    /// نماذج معروفة بالاسم عند الشركة، المجاني أولاً
+    private static let sure = ["zai": ["glm-4.7-flash", "glm-4.5-flash"], "exaone": ["k-exaone_v2.5"], "minimax": ["MiniMax-M3"], "upstage": ["solar-pro3", "solar-pro2"], "hunyuan": ["hunyuan-turbos-latest"], "openrouter": ["openrouter/free"]]
+
     /// الأنسب للأسئلة العامة من قائمة الشركة نفسها، فلا يتعطل إذا تغيرت الأسماء
-    static func pick(_ f: Friend, _ all: [String]) -> String? {
+    static func pick(_ f: Friend, _ all: [String]) -> String? { choices(f, all).first }
+    /// كل المناسب مرتباً، الأفضل أولاً
+    static func choices(_ f: Friend, _ all: [String]) -> [String] {
         let skip = ["embed", "image", "tts", "audio", "whisper", "guard", "live", "vision", "video", "moderation", "transcribe", "realtime", "ocr", "rerank", "uncensored", "coder", "code", "robot", "computer", "search", "instruct-0", "veo", "imagen", "aqa", "dall", "sora", "safeguard", "content-safety", "lyria", "omni"]
         var l = all.filter { m in !skip.contains { m.lowercased().contains($0) } }
-        if f.id == "openrouter" { l = l.filter { $0.hasSuffix(":free") } }
+        if f.id == "openrouter" { l = l.filter { $0.hasSuffix(":free") || $0 == "openrouter/free" } }
         let want: [String]
         switch f.id {
         case "gemini": want = ["^gemini-[0-9.]+-flash$", "^gemini-.*flash", "^gemini"]
         case "groq": want = ["gpt-oss-120b", "qwen", "llama-3.3", "gpt-oss"]
-        case "openrouter": want = ["gpt-oss-120b", "deepseek", "qwen", "gemma", "llama", "nemotron"]
+        case "openrouter": want = ["gpt-oss-120b", "deepseek", "qwen", "^openrouter/free$", "gemma", "llama", "nemotron"]
         case "venice": want = ["glm", "qwen", "deepseek", "llama"]
         case "openai": want = ["^gpt-[0-9.]+-mini$", "^gpt-.*mini", "^gpt-"]
         case "claude": want = ["haiku", "sonnet"]
         case "xai": want = ["grok.*fast", "^grok"]
-        case "zai": want = ["^glm-4.7-flash$", "^glm-[0-9.]+-flash$", "^glm.*flash", "^glm"]
+        case "zai": want = ["^glm-4.7-flash$", "^glm-4.5-flash$", "^glm-[0-9.]+-flash$", "^glm.*flash", "^glm"]
         case "qwen": want = ["^qwen[0-9.]+-plus$", "^qwen[0-9.]+-flash$", "^qwen-plus", "^qwen"]
         case "deepseek": want = ["flash", "chat", "deepseek"]
         case "kimi": want = ["^kimi-k[0-9.]+$", "^kimi", "moonshot"]
@@ -124,11 +171,48 @@ enum Friends {
         case "mistral": want = ["mistral-medium-latest", "mistral-small-latest", "mistral-large-latest"]
         default: want = ["latest", "chat", "instruct"]
         }
+        var out: [String] = []
         for w in want {
             let hit = l.filter { $0.range(of: w, options: .regularExpression) != nil }.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-            if let h = hit.first { return h }
+            for h in hit where !out.contains(h) { out.append(h) }
         }
-        return f.id == "openrouter" ? "openrouter/free" : l.first
+        return out.isEmpty ? Array(l.prefix(5)) : out
+    }
+
+    /// يربط بأول نموذج يجيب فعلاً، بدل أن يقف عند أول رفض
+    static func link(_ x: Friend, step: @escaping @Sendable (Int) -> Void) async throws -> (friend: Friend, models: [String], waiting: Reject?) {
+        var f = x; let all = try await models(f)
+        var l = choices(f, all); if !f.model.isEmpty, all.contains(f.model) { l.removeAll { $0 == f.model }; l.insert(f.model, at: 0) }
+        // واحد من كل عائلة أولاً، فلا تضيع المحاولات على نسخ النموذج نفسه
+        let tries = Array(l.prefix(6)); guard !tries.isEmpty else { throw Fail("لا توجد نماذج متاحة لهذا المفتاح") }
+        var seen: [(String, Reject)] = [], raw = ""
+        for (i, m) in tries.enumerated() {
+            try Task.checkCancellation(); step(i + 1); f.model = m
+            do {
+                _ = try await one(f, m, "ما عاصمة الإمارات؟")
+                f.best = strongest(f, all); f.spare = Array(tries.filter { $0 != m }.prefix(3)); f.on = true
+                return (f, [m] + all.filter { $0 != m }, nil)
+            } catch let r as Reject {
+                seen.append((m, r)); raw += "\(m): \(r.raw)\n"
+                if [.key, .region, .closed, .privacy].contains(r.why) || r.why == .balance && !f.free && f.id != "qwen" { break }
+            } catch { if (error as? URLError) != nil { throw error }; raw += "\(m): \(error.localizedDescription)\n"; seen.append((m, Reject(why: .other))) }
+        }
+        for w in [Reject.Why.key, .region, .closed, .privacy] { if let r = seen.first(where: { $0.1.why == w }) { throw Reject(why: w, raw: r.1.raw) } }
+        // مؤقت: المفتاح سليم، فيُحفظ ويعمل عندما تفتح الشركة
+        if let t = seen.first(where: { [.limit, .busy].contains($0.1.why) }) {
+            f.model = t.0; f.best = strongest(f, all); f.spare = Array(tries.filter { $0 != t.0 }.prefix(3)); f.on = true
+            return (f, [t.0] + all.filter { $0 != t.0 }, Reject(why: t.1.why, raw: raw))
+        }
+        throw Reject(why: seen.contains { $0.1.why == .balance } ? .balance : seen.last?.1.why ?? .other, raw: raw)
+    }
+    /// يعيد بنموذج بديل إذا كان الرفض يخص النموذج لا الحساب
+    private static func relay(_ f: Friend, _ first: [String], _ go: (String) async throws -> String) async throws -> String {
+        var l: [String] = []; for m in first + [f.model] + (f.spare ?? []) where !l.contains(m) { l.append(m) }
+        var last: Error = Fail("لا رد")
+        for m in l.prefix(4) {
+            do { return try await go(m) } catch { last = error; if let r = error as? Reject, [.limit, .busy, .model, .balance, .other].contains(r.why) { continue }; throw error }
+        }
+        throw last
     }
 
     /// الأقوى عند الشركة. المجاني يبقى على نموذجه المجاني حتى لا يُخصم منه
@@ -156,9 +240,7 @@ enum Friends {
     static func deep(_ f: Friend, _ turns: [(Bool, String)]) async throws -> String {
         let sys = "أنت خبير يجيب بالعربية الفصيحة الواضحة. ابدأ بالجواب، ثم ما يلزم من التفصيل. فرّق بين المؤكد والمرجح، واذكر تاريخ المعلومة التي تتغير، ولا تخترع مصدراً ولا رقماً. لا تجامل. اليوم \(Talk.today())."
         let msgs = [["role": "system", "content": sys]] + turns.map { ["role": $0.0 ? "user" : "assistant", "content": $0.1] }
-        func go(_ m: String) async throws -> String { try text(await call(f, "/chat/completions", ["model": m, "messages": msgs], slow: true)) }
-        let top = f.best ?? f.model
-        do { return try await go(top) } catch { if top == f.model { throw error }; return try await go(f.model) } // الأقوى غير متاح لحسابه
+        return try await relay(f, [f.best ?? f.model]) { try text(await call(f, "/chat/completions", ["model": $0, "messages": msgs], slow: true)) }
     }
     /// يجرب بالترتيب حتى يجيب واحد
     static func strong(_ turns: [(Bool, String)], first: String?, step: @escaping @Sendable (String) -> Void) async throws -> (Friend, String, String) {
@@ -178,9 +260,10 @@ enum Friends {
         return Arabic.digits(t)
     }
 
-    static func ask(_ f: Friend, _ q: String) async throws -> String {
+    static func ask(_ f: Friend, _ q: String) async throws -> String { try await relay(f, []) { try await one(f, $0, q) } }
+    private static func one(_ f: Friend, _ m: String, _ q: String) async throws -> String {
         let sys = "أجب بالعربية باختصار ودقة، في أقل من 150 كلمة. ابدأ بالجواب. اذكر التاريخ الذي تعود إليه معلومتك إذا كانت مما يتغير. إذا لم تكن متأكداً فقل ذلك ولا تخترع."
-        return try text(await call(f, "/chat/completions", ["model": f.model, "messages": [["role": "system", "content": sys], ["role": "user", "content": q]]]))
+        return try text(await call(f, "/chat/completions", ["model": m, "messages": [["role": "system", "content": sys], ["role": "user", "content": q]]]))
     }
     /// يسأل حتى أربعة معاً، ومن يتعطل لا يعطل غيره
     static func consult(_ q: String) async -> (views: [(Friend, String)], log: String) {

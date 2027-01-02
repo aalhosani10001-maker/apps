@@ -7,9 +7,11 @@ struct FriendsCard: View {
         let on = app.friends.filter { !$0.key.isEmpty }
         VStack(alignment: .leading, spacing: 14) {
             if !on.isEmpty { box("المربوطة", on) }
+            let free = app.friends.filter { $0.key.isEmpty && $0.free }
+            if !free.isEmpty { box("مجانية، ابدأ بها", free) }
             ForEach(Friend.groups, id: \.self) { g in
-                let l = app.friends.filter { $0.key.isEmpty && ($0.group ?? "أضفتها أنت") == g }
-                if !l.isEmpty { box(g, l) }
+                let l = app.friends.filter { $0.key.isEmpty && !$0.free && ($0.group ?? "أضفتها أنت") == g }
+                if !l.isEmpty { box(g == "أضفتها أنت" ? g : g + "، تحتاج رصيداً", l) }
             }
             Button { open = Friend(id: "x." + UUID().uuidString, name: "", base: "https://", page: "", free: false, about: "أضفته أنت", group: "أضفتها أنت") } label: { Text("أضف ذكاءً غير موجود هنا").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 50).background(Color.card, in: .rect(cornerRadius: 18)) }.buttonStyle(.plain)
         }
@@ -44,6 +46,7 @@ struct FriendSheet: View {
     @State private var models: [String] = []
     @State private var state = ""
     @State private var wait = false
+    @State private var raw = ""
     private var mine: Bool { f.id.hasPrefix("x.") }
     var body: some View {
         Sheet(title: f.name.isEmpty ? "ذكاء جديد" : f.name) {
@@ -59,7 +62,12 @@ struct FriendSheet: View {
                     Picker("النموذج", selection: $f.model) { ForEach(models, id: \.self) { Text($0).tag($0) } }.pickerStyle(.wheel).frame(height: 120)
                 }
             }
-            if !state.isEmpty { Text(state).font(.subheadline).panel(14) }
+            if !state.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(state).font(.subheadline)
+                    if !raw.isEmpty { Button { UIPasteboard.general.string = f.name + "\n" + raw; app.toast = "نسخت التفاصيل" } label: { Label("انسخ تفاصيل الرفض", systemImage: "doc.on.doc").font(.footnote.bold()).foregroundStyle(Color.accent).frame(minHeight: 36) }.buttonStyle(.plain) }
+                }.panel(14)
+            }
             MainButton(title: wait ? "يجرب…" : models.isEmpty ? "جرّب واربط" : "احفظ النموذج", icon: "link") { link() }.disabled(wait || f.key.isEmpty)
             if app.friends.contains(where: { $0.id == f.id && !$0.key.isEmpty }) { MainButton(title: "افصله واحذف المفتاح", icon: "trash", quiet: true) { unlink() } }
         }
@@ -82,21 +90,21 @@ struct FriendSheet: View {
     }
     private func link() {
         f.key = f.key.trimmingCharacters(in: .whitespacesAndNewlines); if f.name.isEmpty { f.name = "ذكاء آخر" }
-        wait = true; state = ""
+        wait = true; state = "يتأكد من المفتاح…"; raw = ""
         Task {
             defer { wait = false }
             do {
-                let l = try await Friends.models(f)
-                if !l.contains(f.model), f.model != "openrouter/free" {
-                    guard let m = Friends.pick(f, l) else { state = "لا توجد نماذج متاحة لهذا المفتاح"; return }
-                    f.model = m
-                }
-                f.best = Friends.strongest(f, l)
-                _ = try await Friends.ask(f, "ما عاصمة الإمارات؟")
-                models = [f.model] + l.filter { $0 != f.model }; f.on = true
+                let r = try await Friends.link(f) { n in Task { @MainActor in if wait, n > 1 { state = "يجرب النموذج \(n)…" } } }
+                f = r.friend; models = r.models
                 if let i = app.friends.firstIndex(where: { $0.id == f.id }) { app.friends[i] = f } else { app.friends.append(f) }
-                state = "تم الربط، وجاوب على سؤال تجريبي. سيُستشار في البحث وفي «اسأل الأقوى»."; app.toast = "رُبط \(f.name)"
-            } catch { state = "لم ينجح: \(error.localizedDescription)"; app.note("\(f.name): \(error.localizedDescription)") }
+                wait = false
+                if let w = r.waiting { raw = w.raw; state = "رُبط ومفتاحك سليم، لكن: \(w.localizedDescription). سيعمل وحده عندما يفتح."; app.note("\(f.name): \(w.raw)") }
+                else { state = "تم الربط، وجاوب على سؤال تجريبي. سيُستشار في البحث وفي «اسأل الأقوى»." }
+                app.toast = "رُبط \(f.name)"
+            } catch {
+                wait = false; raw = (error as? Reject)?.raw ?? ""; state = "لم ينجح: \(error.localizedDescription)"
+                app.note("\(f.name): \(error.localizedDescription) \(raw)")
+            }
         }
     }
 }
