@@ -36,6 +36,9 @@ alive o0-clean "$UDID"
 alive o1-seed "$UDID" -seed
 alive o2-after "$UDID"
 for t in 1 2 3 4; do alive "o3-tab$t" "$UDID" -tab $t; done
+alive o4-crash "$UDID" -crash
+alive o5-rescue "$UDID"
+cp "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents/crash.txt" "$SHOTS/" 2>/dev/null
 xcrun simctl list runtimes | grep iOS >> "$SHOTS/open.txt"
 sleep 8; cp ~/Library/Logs/DiagnosticReports/Harfi* "$SHOTS/" 2>/dev/null
 # الاختبار الكامل يستهلك 15 دقيقة من خادم الماك: أنشئ ملف ci/full عند الحاجة له فقط

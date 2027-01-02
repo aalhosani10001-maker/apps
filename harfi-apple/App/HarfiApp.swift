@@ -27,7 +27,9 @@ final class Model: ObservableObject {
             s.symbols = ["ar": ["ح": "❤️", "1": "aziz.work@schs.ae", "2": "aziz10@gmail.com"], "en": ["a": "❤️"]]
             SharedBox.save(s)
         }
+        hf_mark("config")
         var c = SharedBox.config()
+        hf_mark("screens")
         if let t = Args.value("-theme") { c.theme = t }
         cfg = c
     }
@@ -59,15 +61,26 @@ final class Model: ObservableObject {
 @main
 struct HarfiApp: App {
     @StateObject private var model = Model()
-    init() { installCrashNote() }
+    @State private var rescue: Bool
+    init() {
+        installCrashNote()
+        Launch.begin()
+        _rescue = State(initialValue: Launch.rescue)
+    }
     var body: some Scene {
         WindowGroup {
             Group {
-                if Args.has("-selftest") { SelfTestView() }
+                if rescue { RescueView { rescue = false } }
+                else if Args.has("-selftest") { SelfTestView() }
                 else if Args.has("-real") { RealKeyboardView() }
-                else { RootView() }
+                else {
+                    RootView().environmentObject(model).onAppear {
+                        hf_mark("shown")
+                        if Args.has("-crash") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { let a: [Int] = []; print(a[Args.list.count]) } }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { Launch.settled() }
+                    }
+                }
             }
-            .environmentObject(model)
             .arabicScreen()
         }
     }
