@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; HERE=$(pwd); T=/tmp/aq; mkdir -p $T
 if [ ! -d $T/ll ]; then
   mkdir -p $T/ll
   curl -sfL "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz" | tar xz -C $T/ll || { echo "فشل تنزيل المحرك"; exit 1; }
-  git clone -q --depth 1 -b "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp $T/src
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp $T/src
 fi
 LIB=$(dirname "$(find $T/ll -name 'libllama.so*' | head -1)")
 [ -e "$LIB/libllama.so" ] || ln -s "$(ls $LIB/libllama.so.* | head -1)" $LIB/libllama.so
@@ -20,4 +20,4 @@ mkdir -p $T/s; printf -- '---\nname: demo-skill\ndescription: تجربة است�
 swiftc -O -swift-version 5 Core/*.swift tests/main.swift -I $T/mod/llama -I $T/mod/zlib -L $LIB -lggml -lggml-base -Xlinker -rpath -Xlinker $LIB -o $T/run 2>&1 | grep -E "error|warning: unre" | head -40
 [ -x $T/run ] || { echo "فشل البناء"; exit 1; }
 M=""; if [ -n "${1:-}" ]; then M=$T/$(basename "$1"); [ -s $M ] || curl -sfL --retry 3 -o $M "https://huggingface.co/$1"; ls -la $M; fi
-LD_LIBRARY_PATH=$LIB timeout 3000 $T/run "$HERE" "$M" $T/s.zip
+LIB=$LIB LD_LIBRARY_PATH=$LIB timeout 3000 $T/run "$HERE" "$M" $T/s.zip

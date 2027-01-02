@@ -1,4 +1,5 @@
 import Foundation
+import llama
 setvbuf(stdout, nil, _IOLBF, 0)
 var bad = 0
 func ok(_ c: Bool, _ n: String) { if !c { bad += 1; print("FAIL \(n)") } }
@@ -37,6 +38,7 @@ Task {
     sem.signal()
 }
 func talk() async {
+    ggml_backend_load_all_from_path(ProcessInfo.processInfo.environment["LIB"] ?? "")
     let e = Engine()
     do { let t = Date(); try await e.load(args[2], context: 8192, gpu: false); print("LOADED \(e.form) \(e.limit) \(Int(Date().timeIntervalSince(t)))s") } catch { print("FAIL load \(error) \(Engine.errors)"); bad += 1; return }
     let t = Talk(engine: e); var mind = Mind(); mind.skills = skills; mind.docs = [madina]
