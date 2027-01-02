@@ -106,7 +106,7 @@ enum Friends {
         // عنوان بوليناشنز هو عنوان المحادثة نفسه
         let path = f.id == "free.poll" ? "" : path
         var body = body
-        if f.id == "free.qwen", body != nil { body!["max_tokens"] = 6000; if !slow { body!["chat_template_kwargs"] = ["enable_thinking": false] } }
+        if f.id == "free.qwen", body != nil { body!["max_tokens"] = 6000 }
         guard let u = URL(string: b + path), u.scheme == "https" else { throw Fail("العنوان يجب أن يبدأ باتصال آمن") }
         var r = URLRequest(url: u); if !f.key.isEmpty { r.setValue("Bearer " + f.key, forHTTPHeaderField: "Authorization") }; r.setValue("application/json", forHTTPHeaderField: "Accept")
         if f.id == "claude" { r.setValue(f.key, forHTTPHeaderField: "x-api-key"); r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version") }
