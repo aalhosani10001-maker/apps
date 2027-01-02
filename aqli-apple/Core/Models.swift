@@ -50,6 +50,8 @@ struct Msg: Codable, Identifiable, Equatable {
     var learnedText: String?
     var learnedMore: [UUID]?
     var todos: [UUID]?
+    /// من أجاب إذا لم يكن العقل المحلي
+    var by: String?
     var cut = false
     var speed: Double?
 }

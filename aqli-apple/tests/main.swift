@@ -78,15 +78,24 @@ ok(Check.trim("# أ\nنص\n## ب\n- [لا يوجد شيء]\n## ج\n- نقطة\n#
 ok(Ask.skill(skills, for: "اكتب رد بالموافقة على التغطية، والبث المباشر ما نقدر عليه")?.name == "كاتب الإيميلات", "reply skill")
 ok(Ask.unsure("المدرب غير مذكور في النتائج") && !Ask.unsure("مدربه مورينيو [1]"), "unsure 2")
 ok(Talk.agenda([Todo(text: "س", due: Date().addingTimeInterval(-3 * 86400)), Todo(text: "ص", due: nil)]).contains("**متأخر**"), "agenda groups")
+func fr(_ id: String) -> Friend { Friend.known.first { $0.id == id }! }
+ok(Friends.pick(fr("zai"), ["glm-5.3", "glm-5.3-flash", "glm-4.7-flash"]) == "glm-4.7-flash", "pick zai free")
+ok(Friends.strongest(fr("qwen"), ["qwen3.5-plus", "qwen3.8-max", "qwen3-max"]) == "qwen3.8-max", "best qwen")
+ok(Set(Friend.known.map(\.id)).count == Friend.known.count && Friend.known.allSatisfy { URL(string: $0.page) != nil && Friend.groups.contains($0.group ?? "") }, "friends list")
+ok(Ask.strong("اسأل الأقوى: كيف أكتب خطة تسويق") && !Ask.strong("من الأقوى ريال مدريد أو برشلونة"), "strong words")
 // البحث الحقيقي
 ok(Friends.pick(Friend.known[0], ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-flash-image", "gemma-4"]) == "gemini-3.8-flash", "pick")
 let sem = DispatchSemaphore(value: 0)
 Task {
     for q in ["سعر الذهب اليوم في الإمارات", "نادي الشارقة آخر الأخبار", "iPhone 18 Pro battery"] {
         let f = await Web.search(q); print("\n=== \(f.log)"); print(f.notes.prefix(700)) }
+    Friends.list = []
+    do { _ = try await Friends.strong([(true, "x")], first: nil) { _ in }; ok(false, "strong empty") } catch { ok(error.localizedDescription.contains("اربط"), "strong empty msg") }
     for var f in Friend.known { // مفتاح خاطئ عمداً: نتأكد من العنوان وفهم الرفض
-        if ["openrouter", "venice"].contains(f.id) { f.key = "x"; do { let l = try await Friends.models(f); print("\(f.id) \(l.count) -> \(Friends.pick(f, l) ?? "-")"); ok(Friends.pick(f, l) != nil, "models \(f.id)") } catch { print("\(f.id) models \(error.localizedDescription)") } }
-        f.key = "bad-key"; f.model = "x"; do { _ = try await Friends.ask(f, "x"); ok(false, "bad key \(f.id)") } catch { print("\(f.id) -> \(error.localizedDescription)"); ok(!error.localizedDescription.contains("404"), "endpoint \(f.id)") }
+        f.key = "bad-key"; f.model = "x"; var a = "", b = ""
+        do { a = "قائمة \(try await Friends.models(f).count)" } catch { a = error.localizedDescription }
+        do { b = "رد " + (try await Friends.ask(f, "x")) } catch { b = error.localizedDescription }
+        print("رابط \(f.id) | \(a) | \(b)"); ok(b.contains("المفتاح"), "endpoint \(f.id): \(b)")
     }
     if args.count > 2, fm.fileExists(atPath: args[2]) { await talk() }
     sem.signal()

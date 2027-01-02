@@ -28,7 +28,7 @@ shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; s
 sleep 15
 for T in 0 1 2 3 4; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 1 4; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
-shot f1 -demo -friends; shot f2 -demo -friends -link
+shot s1 -demo -strong -tab 0; shot f1 -demo -friends; shot f2 -demo -friends -link
 xcrun simctl launch "$UDID" $BID -demo -end > /dev/null; sleep 7; xcrun simctl io "$UDID" screenshot "$SHOTS/a5.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
 cp /tmp/aqli.pdf "$SHOTS/" 2>/dev/null
 # الخزنة: حفظ، حذف التطبيق، تثبيت، استرجاع

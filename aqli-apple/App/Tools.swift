@@ -160,7 +160,7 @@ enum Keys {
         if SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess, let d = o as? Data { old = (try? JSONDecoder().decode([Friend].self, from: d)) ?? [] }
         // العناوين والأوصاف من النسخة الحالية، والمفتاح والاختيار من المحفوظ
         var all = Friend.known
-        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { all[i].key = x.key; all[i].model = x.model; all[i].on = x.on } }
+        for i in all.indices { if let x = old.first(where: { $0.id == all[i].id }) { all[i].key = x.key; all[i].model = x.model; all[i].on = x.on; all[i].best = x.best } }
         return all + old.filter { x in !Friend.known.contains { $0.id == x.id } }
     }
     static func save(_ l: [Friend]) {
@@ -254,6 +254,10 @@ enum Demo {
         var l = Msg(mine: false, text: "ما دام يوسف يحب السيارات فجرب له:\n1. مكعبات تركيب سيارة يبنيها بنفسه\n2. مسار سباق صغير تلعبونه معاً\n\nالأولى أفضل إذا كان يحب الفك والتركيب.")
         l.learned = UUID(); l.learnedText = "صاحبي عنده ولد اسمه يوسف يحب السيارات"
         c.msgs = [Msg(mine: true, text: "متى تأسس مركز التدخل المبكر ومن يخدم؟"), r, Msg(mine: true, text: "عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟"), l]
+        if AppModel.args.contains("-strong") {
+            var b = Msg(mine: false, text: "ابدأ بتحديد هدف واحد للحملة، ثم اختر الجمهور والمنصة.\n\n1. الهدف: زيادة الحضور\n2. الجمهور: أولياء الأمور\n3. القياس: عدد المسجلين"); b.by = "ديب سيك"
+            c.msgs = [Msg(mine: true, text: "كيف أخطط لحملة فعالية؟"), b]; a.strong = true
+        }
         a.chat = c; a.chats = [c]
         let d = Calendar.current.startOfDay(for: Date())
         a.mind.todos = [Todo(text: "إرسال أسماء فريق التغطية", who: "ريم خالد", due: d.addingTimeInterval(-86400)), Todo(text: "الاتصال بالمهندس سيد", who: "سيد", due: d.addingTimeInterval(23 * 3600 + 1800), timed: true), Todo(text: "تسليم تقرير ديسمبر", who: "منى", due: d.addingTimeInterval(3 * 86400)), Todo(text: "تجديد اشتراك المكتبة")]

@@ -22,6 +22,8 @@ extension Ask {
         guard let w = Arabic.words(q).first(where: { !["لو", "سمحت", "ممكن", "يا", "عقلي"].contains($0) }) else { return false }
         return ["ذكرني", "ذكريني", "نبهني", "فكرني"].contains(w) || has(q, ["سجل متابعه", "ضيف متابعه", "اضف متابعه", "سجل مهمه", "اضف مهمه", "حط لي تذكير", "سو لي تذكير"])
     }
+    /// «اسأل الأقوى ...»
+    static func strong(_ q: String) -> Bool { has(q, ["اسال الاقوي", "اسال الاقوى", "اسال اقوي", "اسال اقوى", "خل الاقوي يجاوب", "اسال الذكاء الاقوي"]) }
     static func yes(_ q: String) -> Bool { q.count < 120 && has(q, ["نعم", "اي", "ايه", "اكتب", "اكتبه", "اكتب لي", "رد", "الرد", "رد عليه", "رد عليهم", "تمام", "يلا", "سوه"]) }
     static let review = "للمراجعة قبل الاعتماد:"
     enum File: String { case word, slides, pdf }

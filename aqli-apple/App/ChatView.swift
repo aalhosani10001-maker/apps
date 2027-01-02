@@ -10,8 +10,8 @@ struct ChatView: View {
     @State private var pickPhoto = false
     @State private var shown = 40
     @FocusState private var typing: Bool
-    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), more(Msg), share(ShareItem)
-        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .more(let m): "m\(m.id)"; case .share(let s): "h\(s.id)" } } }
+    enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), more(Msg), who(Msg), share(ShareItem)
+        var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .more(let m): "m\(m.id)"; case .who(let m): "w\(m.id)"; case .share(let s): "h\(s.id)" } } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -110,9 +110,10 @@ struct ChatView: View {
                     IconButton(icon: "plus", label: "أضف ملفاً أو مهارة") { typing = false; panel = .plus }
                     IconButton(icon: "globe", label: "ابحث في الإنترنت لهذه الرسالة", on: app.web) { app.web.toggle(); if app.web { app.toast = "سأبحث في الإنترنت لهذه الرسالة فقط" } }
                     IconButton(icon: "brain", label: "فكر بعمق قبل الجواب", on: app.think) { app.think.toggle(); if app.think { app.toast = "سأفكر أكثر قبل الجواب، ويأخذ وقتاً أطول" } }
+                    IconButton(icon: "bolt", label: "اسأل الأقوى لهذه الرسالة", on: app.strong) { if app.friends.contains(where: { $0.on && !$0.key.isEmpty }) { app.strong.toggle(); if app.strong { app.toast = "سؤالك وكلام هذه المحادثة يروح للذكاء الأقوى، بدون ذاكرتك وملفاتك" } } else { typing = false; app.toast = "اربط ذكاءً واحداً أولاً"; app.tab = 4 } }
                     Spacer()
                     if app.busy { round("stop.fill", "أوقف") { app.halt() } }
-                    else { round("arrow.up", "أرسل") { let t = text; guard app.brain == .ready else { app.toast = app.brain == .loading ? "العقل يستعد، لحظات" : "ثبّت عقلاً أولاً من تبويب العقل"; return }; text = ""; app.send(t) }.disabled(empty).opacity(empty ? 0.35 : 1) }
+                    else { round("arrow.up", "أرسل") { let t = text; guard app.brain == .ready || app.strong else { app.toast = app.brain == .loading ? "العقل يستعد، لحظات" : "ثبّت عقلاً أولاً من تبويب العقل"; return }; text = ""; app.send(t) }.disabled(empty).opacity(empty ? 0.35 : 1) }
                 }.padding(.horizontal, 4).padding(.bottom, 4)
             }
             .background(Color.card, in: .rect(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.line))
@@ -160,12 +161,20 @@ struct ChatView: View {
         case .thought(let m): Sheet(title: "كيف فكر") { Rich(text: m.thought) }
         case .more(let m):
             Sheet(title: "ماذا أفعل بهذا الرد؟") {
+                if app.friends.contains(where: { $0.on && !$0.key.isEmpty }) {
+                    row("bolt", "اسأل الأقوى", "يعيد سؤالك عند ذكاء كبير لتقارن الجوابين") { panel = nil; app.stronger(m) }
+                    row("person.2", "اختر من تسأل", "كل الذكاءات التي ربطتها") { panel = .who(m) }
+                }
                 row("doc.richtext", "ملف وورد", "تقدر تعدله بعدين") { file(m, .word) }
                 row("rectangle.on.rectangle", "عرض باوربوينت", "كل عنوان يصير شريحة") { file(m, .slides) }
                 row("doc", "ملف للطباعة", "صفحات جاهزة للإرسال") { file(m, .pdf) }
                 row("checklist", "سجّل المتابعات", "يستخرج المهام والمواعيد وينبهك") { panel = nil; app.track(m) }
                 row("square.and.arrow.up", "مشاركة النص", "") { panel = .share(ShareItem(value: m.text)) }
                 if !m.thought.isEmpty { row("brain", "كيف فكر", "") { panel = .thought(m) } }
+            }
+        case .who(let m):
+            Sheet(title: "من تسأل؟") {
+                ForEach(app.friends.filter { $0.on && !$0.key.isEmpty }) { f in row("bolt", f.name, f.group ?? "") { panel = nil; app.stronger(m, f.id) } }
             }
         case .share(let s): ShareSheet(value: s.value).presentationDetents([.medium, .large])
         }
@@ -206,6 +215,7 @@ struct MessageView: View {
             if m.mine {
                 HStack { Spacer(minLength: 48); Text(m.text).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 11).background(Color.mine, in: .rect(cornerRadius: 20)) }
             } else {
+                if let b = m.by, !b.isEmpty { Label("جواب \(b)", systemImage: "bolt.fill").font(.footnote.weight(.medium)).foregroundStyle(Color.accent) }
                 if let s = m.skill { Label(s, systemImage: "wand.and.stars").font(.footnote.weight(.medium)).foregroundStyle(Color.accent) }
                 if m.text.isEmpty { Text("توقف قبل أن يكتب.").foregroundStyle(Color.soft) } else { Rich(text: m.text) }
                 if !live {

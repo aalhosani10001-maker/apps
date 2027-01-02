@@ -19,6 +19,9 @@ final class AppModel: ObservableObject {
     @Published var status = ""
     @Published var web = false
     @Published var think = false
+    /// الرسالة التالية للذكاء الأقوى المربوط
+    @Published var strong = false
+    private var far: Task<Void, Never>?
 
     /// الذكاءات المربوطة. المفاتيح في خزنة الآيفون وحدها، ولا تدخل ملف النسخة
     @Published var friends: [Friend] = [] { didSet { if ready { Friends.list = friends; Keys.save(friends) } } }
@@ -257,6 +260,7 @@ final class AppModel: ObservableObject {
         chat.msgs.append(m)
         if chat.title.isEmpty { chat.title = String(q.replacingOccurrences(of: "\n", with: " ").prefix(48)) }
         saveChat()
+        if strong || Ask.strong(q) { strong = false; web = false; askStrong(); return }
         if Ask.remind(q), brain == .ready { remind(q); return }
         reply(web: web || Ask.wantsWeb(q) ? .force : net); web = false
     }
@@ -286,6 +290,7 @@ final class AppModel: ObservableObject {
     }
     func redo(_ m: Msg) {
         guard !busy, let i = chat.msgs.firstIndex(where: { $0.id == m.id }) else { return }
+        if m.by != nil { chat.msgs.removeSubrange(i...); askStrong(); return }
         let had = m.sources.contains { $0.url.hasPrefix("http") }
         chat.msgs.removeSubrange(i...); reply(web: had ? .force : net)
     }
@@ -293,7 +298,47 @@ final class AppModel: ObservableObject {
         guard !busy, chat.msgs.last?.id == m.id else { return }
         chat.msgs.removeLast(); reply(web: .off, continuing: m)
     }
-    func halt() { engine.stop.on = true; status = "يتوقف…" }
+    func halt() { engine.stop.on = true; far?.cancel(); status = "يتوقف…" }
+
+    /// يعيد السؤال نفسه عند ذكاء أقوى، ويبقى الجواب الأول للمقارنة
+    func stronger(_ m: Msg, _ id: String? = nil) {
+        guard !busy, let i = chat.msgs.firstIndex(where: { $0.id == m.id }) else { return }
+        askStrong(upTo: i, first: id)
+    }
+    /// يرسل أسئلة هذه المحادثة وأجوبتها فقط. لا ذاكرة ولا ملفات ولا ما أُضيف للسؤال منها
+    private func askStrong(upTo: Int? = nil, first: String? = nil) {
+        guard !Friends.active.isEmpty else { toast = "اربط ذكاءً واحداً من تبويب العقل، وبعدها اسأل الأقوى"; tab = 4; return }
+        var msgs = Array(chat.msgs[..<(upTo ?? chat.msgs.count)]); let id = chat.id
+        guard let n = msgs.lastIndex(where: { $0.mine }) else { return }
+        msgs = Array(msgs[...n])
+        var turns: [(Bool, String)] = [], size = 0
+        for m in msgs.reversed() where !m.text.isEmpty {
+            // جواب مبني على ذاكرته أو ملفاته لا يخرج
+            if !m.mine, m.sources.contains(where: { !$0.url.hasPrefix("http") && !$0.url.hasPrefix("ai:") }) { continue }
+            if size + m.text.count > 24_000, !turns.isEmpty { break }
+            turns.insert((m.mine, m.text), at: 0); size += m.text.count
+        }
+        while let f = turns.first, !f.0 { turns.removeFirst() }
+        let q = msgs[n].text
+        busy = true; live = nil; status = "يسأل الأقوى…"; UIApplication.shared.isIdleTimerDisabled = true
+        far = Task {
+            defer { busy = false; status = ""; far = nil; UIApplication.shared.isIdleTimerDisabled = false }
+            do {
+                let (f, t, log) = try await Friends.strong(turns, first: first) { s in Task { @MainActor in if self.busy { self.status = "يسأل \(s)…" } } }
+                if !log.isEmpty { note(log) }
+                var r = Msg(mine: false, text: Arabic.clean(t)); r.by = f.name
+                guard chat.id == id else { return }
+                chat.msgs.append(r); saveChat()
+                // يبقى الجواب معرفة عنده، منسوباً لصاحبه
+                if q.count < 400, t.count > 30, !Ask.unsure(t) { mind.digests.append(Digest(kind: .web, title: String(Ask.bare(q).prefix(90)), text: String(t.prefix(900)) + "\nالمصدر: رأي \(f.name)", keys: [], chat: nil)); trim() }
+            } catch {
+                if Task.isCancelled || (error as? URLError)?.code == .cancelled { toast = "أوقفت السؤال"; return }
+                note("الأقوى: \(error.localizedDescription)"); guard chat.id == id else { return }
+                var r = Msg(mine: false, text: "ما وصلني جواب من الذكاء الأقوى.\n\n\(error.localizedDescription)\n\nاضغط «أعد الجواب» للمحاولة، أو أرسل السؤال من جديد لأجيبك أنا."); r.by = ""
+                chat.msgs.append(r); saveChat()
+            }
+        }
+    }
 
     private func reply(web: Talk.Net, continuing: Msg? = nil) {
         guard brain == .ready else { toast = brain == .loading ? "العقل يستعد، لحظات" : "ثبّت عقلاً أولاً من تبويب العقل"; if let c = continuing { chat.msgs.append(c) }; return }

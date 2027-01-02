@@ -4,17 +4,24 @@ struct FriendsCard: View {
     @EnvironmentObject private var app: AppModel
     @State private var open: Friend?
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(app.friends.enumerated()), id: \.element.id) { i, f in
-                if i > 0 { Divider().overlay(Color.line) }
-                row(f)
+        let on = app.friends.filter { !$0.key.isEmpty }
+        VStack(alignment: .leading, spacing: 14) {
+            if !on.isEmpty { box("المربوطة", on) }
+            ForEach(Friend.groups, id: \.self) { g in
+                let l = app.friends.filter { $0.key.isEmpty && ($0.group ?? "أضفتها أنت") == g }
+                if !l.isEmpty { box(g, l) }
             }
-            Divider().overlay(Color.line)
-            Button { open = Friend(id: "x." + UUID().uuidString, name: "", base: "https://", page: "", free: false, about: "أضفته أنت") } label: { Text("أضف ذكاءً آخر").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.plain)
+            Button { open = Friend(id: "x." + UUID().uuidString, name: "", base: "https://", page: "", free: false, about: "أضفته أنت", group: "أضفتها أنت") } label: { Text("أضف ذكاءً غير موجود هنا").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 50).background(Color.card, in: .rect(cornerRadius: 18)) }.buttonStyle(.plain)
         }
-        .padding(.horizontal, 14).background(Color.card, in: .rect(cornerRadius: 18))
         .onAppear { if AppModel.args.contains("-link") { open = app.friends.first } }
         .sheet(item: $open) { FriendSheet(f: $0).environmentObject(app).arabicScreen() }
+    }
+    private func box(_ t: String, _ l: [Friend]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(t).font(.headline)
+            VStack(spacing: 0) { ForEach(Array(l.enumerated()), id: \.element.id) { i, f in if i > 0 { Divider().overlay(Color.line) }; row(f) } }
+                .padding(.horizontal, 14).background(Color.card, in: .rect(cornerRadius: 18))
+        }
     }
     private func row(_ f: Friend) -> some View {
         HStack(spacing: 12) {
@@ -84,10 +91,11 @@ struct FriendSheet: View {
                     guard let m = Friends.pick(f, l) else { state = "لا توجد نماذج متاحة لهذا المفتاح"; return }
                     f.model = m
                 }
+                f.best = Friends.strongest(f, l)
                 _ = try await Friends.ask(f, "ما عاصمة الإمارات؟")
                 models = [f.model] + l.filter { $0 != f.model }; f.on = true
                 if let i = app.friends.firstIndex(where: { $0.id == f.id }) { app.friends[i] = f } else { app.friends.append(f) }
-                state = "تم الربط، وجاوب على سؤال تجريبي. سيُستشار في كل بحث."; app.toast = "رُبط \(f.name)"
+                state = "تم الربط، وجاوب على سؤال تجريبي. سيُستشار في البحث وفي «اسأل الأقوى»."; app.toast = "رُبط \(f.name)"
             } catch { state = "لم ينجح: \(error.localizedDescription)"; app.note("\(f.name): \(error.localizedDescription)") }
         }
     }
