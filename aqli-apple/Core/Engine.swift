@@ -81,9 +81,8 @@ final class Engine: @unchecked Sendable {
     }
     func count(_ p: [Piece]) async -> Int { (try? await run { self.tokens(p).count }) ?? 0 }
 
-    /// يبني الطلب من المحادثة ويسقط الأقدم إذا زاد عن السعة، ثم يولد الجواب
-    func say(_ pieces: [Piece], max cap: Int, warmth: Double, fresh: Bool = true, each: @escaping @Sendable (String) -> Void) async throws -> Out {
-        if fresh { stop.on = false }
+    /// يولد الجواب. صاحب الطلب يصفّر stop في بدايته، لا هنا، حتى لا يضيع إيقاف وصل أثناء التجهيز
+    func say(_ pieces: [Piece], max cap: Int, warmth: Double, each: @escaping @Sendable (String) -> Void) async throws -> Out {
         return try await run { [self] in
             guard let ctx, let vocab else { throw Fail("العقل غير محمّل") }
             let want = tokens(pieces)

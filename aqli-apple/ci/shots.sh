@@ -28,12 +28,16 @@ shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; s
 sleep 15
 for T in 0 1 2 3; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
+rm -f /tmp/aqli-auto.txt; xcrun simctl launch "$UDID" $BID -auto > /dev/null
+for i in $(seq 1 130); do grep -q اكتمل /tmp/aqli-auto.txt 2>/dev/null && break; sleep 3; done
+xcrun simctl io "$UDID" screenshot "$SHOTS/c0.png" 2>/dev/null; cp /tmp/aqli-auto.txt "$SHOTS/auto.txt"; grep -q اكتمل /tmp/aqli-auto.txt || sample "$(pgrep -f 'Aqli.app/Aqli' | head -1)" 2 -file "$SHOTS/hang.txt" > /dev/null 2>&1
+xcrun simctl terminate "$UDID" $BID
 xcrun simctl uninstall "$UDID" $BID; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" $A; brain
 rm -rf /tmp/aqli-ui; mkdir -p /tmp/aqli-ui
 # عينة من عمل التطبيق كل 20 ثانية: تكشف تعليق الواجهة وسببه
 ( while sleep 20; do P=$(pgrep -f "Aqli.app/Aqli" | head -1); [ -n "$P" ] && { echo "== $(date +%T) $(ps -o %cpu=,time= -p $P)"; sample "$P" 1 2>/dev/null | sed -n '/Call graph/,/Thread_.*queue\|Total number/p' | head -45 | cut -c1-170; } >> /tmp/aqli-ui/sample.txt; done ) & SP=$!
 xcodebuild test-without-building -project Aqli.xcodeproj -scheme AqliUI -destination "id=$UDID" -derivedDataPath build/sim \
-  -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1200 > "$ROOT/dist/$APP-ui.log" 2>&1
+  -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 > "$ROOT/dist/$APP-ui.log" 2>&1
 kill $SP 2>/dev/null; grep -E " error:|Test Case|TEST" "$ROOT/dist/$APP-ui.log" | tail -20 | tee "$SHOTS/ui.txt"
 cp /tmp/aqli-ui/* "$SHOTS/" 2>/dev/null; cp ~/Library/Logs/DiagnosticReports/Aqli* "$SHOTS/" 2>/dev/null
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

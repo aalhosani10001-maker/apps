@@ -48,6 +48,7 @@ final class AppModel: ObservableObject {
         if Self.args.contains("-demo") { Demo.fill(self) }
         #endif
         if mind.prefs.model.isEmpty || !Downloads.shared.has(mind.prefs.model) { mind.prefs.model = Downloads.shared.files.first ?? "" }
+        Watch.start()
         Web.render = { await Browser.read($0) }
         saveMind()
         loadBrain()
@@ -291,6 +292,6 @@ final class AppModel: ObservableObject {
         return u
     }
     var report: String {
-        "عقلي \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\nالعقل: \(mind.prefs.model) \(brain)\nالذاكرة: \(mind.facts.count) معلومة، \(mind.docs.count) ملف، \(mind.skills.count) مهارة\nالمتاح: \(os_proc_available_memory() / 1_048_576)\nآخر عطل: \(UserDefaults.standard.string(forKey: "lastCrash") ?? "لا يوجد")\n\n" + log.joined(separator: "\n") + "\n" + Engine.errors
+        "عقلي \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\nالعقل: \(mind.prefs.model) \(brain)\nالذاكرة: \(mind.facts.count) معلومة، \(mind.docs.count) ملف، \(mind.skills.count) مهارة\nالمتاح: \(os_proc_available_memory() / 1_048_576)\nآخر تجمد: \(UserDefaults.standard.string(forKey: "lastHang") ?? "لا يوجد")\nآخر عطل: \(UserDefaults.standard.string(forKey: "lastCrash") ?? "لا يوجد")\n\n" + log.joined(separator: "\n") + "\n" + Engine.errors
     }
 }

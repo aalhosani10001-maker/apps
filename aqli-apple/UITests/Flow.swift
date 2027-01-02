@@ -22,7 +22,7 @@ final class Flow: XCTestCase {
         say("تذكر أن موعد التسليم يوم الخميس"); XCTAssertTrue(done(1), "لا جواب"); snap("u2-remember"); XCTAssertTrue(has("حفظت:"), "لم يحفظ")
         tap("صحّح"); sleep(1); let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields["الصحيح هو…"]; f.tap(); f.typeText("جاوبني بكلمة واحدة"); snap("u3-fix"); tap("احفظ وأعد الجواب"); sleep(2)
         XCTAssertTrue(done(1), "لم يعد الجواب"); snap("u4-again")
-        say("اكتب قصة طويلة جدا عن البحر"); sleep(6); snap("u5-writing"); XCUIDevice.shared.press(.home); sleep(4); app.activate(); sleep(3); snap("u6-back")
+        tap("محادثة جديدة"); say("اكتب قصة طويلة جدا عن البحر"); sleep(6); snap("u5-writing"); XCUIDevice.shared.press(.home); sleep(4); app.activate(); sleep(3); snap("u6-back")
         if find("أكمل الجواب").waitForExistence(timeout: 8) { tap("أكمل الجواب") } else { tap("أجب الآن") }; sleep(25); snap("u7-more"); if find("أوقف").exists { tap("أوقف") }; sleep(3)
         tap("أضف ملفاً أو مهارة"); sleep(1); snap("u8-plus"); tap("إغلاق")
         tap("الذاكرة"); sleep(1); snap("u9-memory"); XCTAssertTrue(has("موعد التسليم"), "ليست في الذاكرة")

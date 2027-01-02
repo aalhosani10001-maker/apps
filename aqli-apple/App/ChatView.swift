@@ -8,6 +8,7 @@ struct ChatView: View {
     @State private var panel: Panel?
     @State private var photo: PhotosPickerItem?
     @State private var pickPhoto = false
+    @State private var shown = 40
     @FocusState private var typing: Bool
     enum Panel: Identifiable { case list, plus, file, skill, fix(Msg), sources(Msg), thought(Msg), share(ShareItem)
         var id: String { switch self { case .list: "l"; case .plus: "p"; case .file: "f"; case .skill: "s"; case .fix(let m): "x\(m.id)"; case .sources(let m): "o\(m.id)"; case .thought(let m): "t\(m.id)"; case .share(let s): "h\(s.id)" } } }
@@ -72,8 +73,10 @@ struct ChatView: View {
     private var talk: some View {
         ScrollViewReader { r in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
-                    ForEach(app.chat.msgs) { m in MessageView(m: m, last: m.id == app.chat.msgs.last?.id) { panel = $0 } }
+                // رص مباشر غير كسول: الكسول مع التثبيت في الأسفل ولوحة المفاتيح قد يدخل في حساب لا ينتهي
+                VStack(alignment: .leading, spacing: 20) {
+                    if app.chat.msgs.count > shown { Button { shown += 40 } label: { Text("أظهر الأقدم").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.plain) }
+                    ForEach(app.chat.msgs.suffix(shown)) { m in MessageView(m: m, last: m.id == app.chat.msgs.last?.id) { panel = $0 } }
                     if app.busy {
                         if let l = app.live, !(l.text.isEmpty) { MessageView(m: l, last: true, live: true) { _ in } }
                         Status(text: app.status, thought: app.live?.text.isEmpty == true ? app.live?.thought ?? "" : "")
@@ -83,8 +86,8 @@ struct ChatView: View {
                 .padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively).defaultScrollAnchor(.bottom)
-            .onChange(of: app.chat.msgs.count) { _, _ in withAnimation(.snappy) { r.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: app.chat.id) { _, _ in r.scrollTo("end", anchor: .bottom) }
+            .onChange(of: app.chat.msgs.count) { _, _ in r.scrollTo("end", anchor: .bottom) }
+            .onChange(of: app.chat.id) { _, _ in shown = 40; r.scrollTo("end", anchor: .bottom) }
         }
     }
 

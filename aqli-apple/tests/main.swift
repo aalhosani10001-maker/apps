@@ -89,6 +89,7 @@ func talk() async {
     DispatchQueue.global().asyncAfter(deadline: .now() + 7) { e.stop.on = true }
     if let (m, o) = try? await t.answer(chat, mind: mind, think: false, each: { _, _, _ in }) {
         print("\nSTOP \(o.stopped) \(m.text.suffix(80))")
+        e.stop.on = false
         if let (m2, _) = try? await t.answer(chat, mind: mind, think: false, prefill: m.text, each: { _, _, _ in }) { print("CONT \(m2.text.dropFirst(max(0, m.text.count - 40)).prefix(200))"); ok(m2.text.hasPrefix(m.text), "continue") }
     }
     await e.unload()

@@ -67,7 +67,7 @@ struct Talk {
 
     /// كتابة داخلية قصيرة على نفس المحادثة، فتبقى ذاكرة النموذج صالحة
     private func write(_ m: [Msg], _ mind: Mind, _ q: String, _ cap: Int) async -> String {
-        guard let f = try? await fit(m, mind, q, think: false), let o = try? await engine.say(f, max: cap, warmth: 0, fresh: false, each: { _ in }) else { return "" }
+        guard let f = try? await fit(m, mind, q, think: false), let o = try? await engine.say(f, max: cap, warmth: 0, each: { _ in }) else { return "" }
         return engine.form.split(o.raw, think: false).answer
     }
 

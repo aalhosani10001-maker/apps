@@ -109,6 +109,24 @@ enum Vault {
     static func clear() { q.async { SecItemDelete(key() as CFDictionary) } }
 }
 
+/// يراقب تجمد الواجهة ويسجله في سجل التشخيص
+enum Watch {
+    nonisolated(unsafe) private static var beat = Date()
+    nonisolated(unsafe) static var worst = 0.0
+    private static let q = DispatchQueue(label: "watch")
+    private static let t = DispatchSource.makeTimerSource(queue: q)
+    static func start() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in q.async { beat = Date() } }
+        t.schedule(deadline: .now() + 2, repeating: 1)
+        t.setEventHandler {
+            let gap = Date().timeIntervalSince(beat)
+            if gap > 4, gap < 60 { worst = max(worst, gap); UserDefaults.standard.set("\(Int(gap)) ثانية، \(Date())", forKey: "lastHang") }
+            DispatchQueue.main.async { q.async { beat = Date() } }
+        }
+        t.resume()
+    }
+}
+
 struct ShareItem: Identifiable { let id = UUID(); let value: Any }
 struct ShareSheet: UIViewControllerRepresentable {
     let value: Any
@@ -133,6 +151,21 @@ struct FilePicker: UIViewControllerRepresentable {
 
 #if DEBUG
 enum Demo {
+    /// محادثة آلية متكررة بلا أداة اختبار، لكشف تجمد الواجهة
+    @MainActor static func auto(_ a: AppModel) async {
+        a.mind.prefs.welcomed = true; a.newChat()
+        while a.brain != .ready { try? await Task.sleep(for: .seconds(1)) }
+        var out = ""
+        for (i, q) in ["مرحبا", "اكتب فقرة طويلة عن البحر", "تذكر أن القهوة الساعة 5", "غلط، الصحيح الساعة 6", "عندي ولد اسمه سالم", "ابحث عن سعر الذهب اليوم", "اكتب قائمة مدن", "شكرا"].enumerated() {
+            a.send(q); let t = Date()
+            while a.busy, Date().timeIntervalSince(t) < 25 { try? await Task.sleep(for: .milliseconds(300)) }
+            a.halt(); while a.busy { try? await Task.sleep(for: .milliseconds(200)) }
+            let l = a.chat.msgs.last
+            out += "\(i) \(Int(Date().timeIntervalSince(t)))s مصادر \(l?.sources.count ?? 0) مقطوع \(l?.cut ?? false) تجمد \(Int(Watch.worst)): \((l?.text ?? "").prefix(90).replacingOccurrences(of: "\n", with: " "))\n"
+            try? out.write(toFile: "/tmp/aqli-auto.txt", atomically: true, encoding: .utf8)
+        }
+        try? (out + "اكتمل\n" + a.report).write(toFile: "/tmp/aqli-auto.txt", atomically: true, encoding: .utf8)
+    }
     @MainActor static func fill(_ a: AppModel) {
         a.mind.prefs.welcomed = true
         a.mind.facts.append(Fact(text: "اجتماع الفريق كل أحد الساعة 9 صباحاً"))
