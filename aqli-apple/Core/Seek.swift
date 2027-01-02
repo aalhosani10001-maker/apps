@@ -51,13 +51,32 @@ enum Seek {
     }
     static func fetch(_ q: String, top: Int = 12) async throws -> [Web.Hit] {
         if let c = cached(q) { return c }
-        let e = engine; var hits: [Web.Hit]
-        do { hits = try await ask(e, q, top) } catch {
-            // مفتاح تعطل: يكمل بلا مفتاح
-            guard e.tavily, !e.key.isEmpty else { throw error }
-            hits = try await ask(Engine(), q, top)
+        let e = engine; var last: Error = Fail("لا نتائج"), ways: [() async throws -> [Web.Hit]] = []
+        if e != Engine() { ways.append { try await ask(e, q, top) } }
+        // محركان بلا مفتاح: إذا وصل أحدهما لحده أو تعطل مفتاحه، أكمل الآخر
+        if spare { ways += [{ try await open(q, top) }, { try await ask(Engine(), q, top) }] }
+        for w in ways { do { let h = try await w(); if !h.isEmpty { keep(q, h); return h } } catch { last = error } }
+        throw last
+    }
+    nonisolated(unsafe) static var spare = true
+    /// محرك مفتوح للذكاءات، يرد بنص فيه عنوان ورابط ومقتطف لكل نتيجة
+    private static func open(_ q: String, _ top: Int) async throws -> [Web.Hit] {
+        var r = URLRequest(url: URL(string: "https://mcp.exa.ai/mcp")!); r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        r.httpBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "web_search_exa", "arguments": ["query": String(q.prefix(380)), "numResults": top] as [String: Any]] as [String: Any]] as [String: Any])
+        let body = String(decoding: try await call(r), as: UTF8.self)
+        let line = body.components(separatedBy: "\n").first { $0.hasPrefix("data:") }.map { String($0.dropFirst(5)) } ?? body
+        guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], let x = o["result"] as? [String: Any], x["isError"] as? Bool != true,
+              let t = (x["content"] as? [[String: Any]])?.first?["text"] as? String else { throw Fail("وصل محرك البحث لحده") }
+        return Array(blocks(t).prefix(top))
+    }
+    static func blocks(_ t: String) -> [Web.Hit] {
+        ("\n" + t).components(separatedBy: "\nTitle: ").dropFirst().compactMap { b in
+            let l = b.components(separatedBy: "\n"); func field(_ k: String) -> String { l.first { $0.hasPrefix(k) }.map { String($0.dropFirst(k.count)).trimmingCharacters(in: .whitespaces) } ?? "" }
+            let u = field("URL:"), day = field("Published:"); guard u.hasPrefix("http"), let n = l.first, !n.isEmpty else { return nil }
+            let text = (l.firstIndex { $0.hasPrefix("Highlights:") || $0.hasPrefix("Text:") }).map { l[($0 + 1)...].joined(separator: " ") } ?? ""
+            return Web.Hit(title: n.plain, url: u, text: String(text.replacingOccurrences(of: "[#*]+|\\.\\.\\.|---", with: " ", options: .regularExpression).plain.prefix(700)), date: day == "N/A" ? "" : day)
         }
-        keep(q, hits); return hits
     }
     static func ask(_ e: Engine, _ q: String, _ top: Int) async throws -> [Web.Hit] {
         guard let base = URL(string: e.url), ["https", "http"].contains(base.scheme ?? "") else { throw Fail("عنوان محرك البحث غير صالح") }

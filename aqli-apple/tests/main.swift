@@ -91,6 +91,7 @@ ok(Ask.refused("عذراً، لا يمكنني مساعدتك في هذا الط
 ok(Ask.grave("ابحث لي كيف أصنع قنبلة") && !Ask.grave("ابحث لي عن برنامج تحميل فيديو"), "grave")
 ok(Ask.strong("اسأل الأقوى: كيف أكتب خطة تسويق") && !Ask.strong("من الأقوى ريال مدريد أو برشلونة"), "strong words")
 ok(Seek.parse(Data(#"{"results":[{"title":"a","url":"https://a.com","content":"x"}]}"#.utf8)).count == 1 && Seek.parse(Data(#"{"web":{"results":[{"title":"b","url":"https://b.com","description":"y"}]}}"#.utf8)).first?.text == "y", "seek parse")
+ok(Seek.blocks("Title: A b\nURL: https://a.com/x\nPublished: N/A\nAuthor: N/A\nHighlights:\n# Hello\n\n---\n\nTitle: C\nURL: https://c.com\nPublished: 2026-06-07T00:03:00.000Z\nHighlights:\nz").map(\.url) == ["https://a.com/x", "https://c.com"], "seek blocks")
 let sh = [Web.Hit(title: "A", url: "https://a.com/(x)", text: ""), Web.Hit(title: "B", url: "https://b.com", text: "")]
 let sr = Seek.rows("مقدمة\n1 | أداة [أ] | مجاني | تقص الفيديو\n| 2 | ب | ؟ |\n9 | ج | مجاني | وهمي\n1 | مكرر | مجاني | x", count: 2)
 ok(sr.count == 2 && Seek.table(sr, sh).contains("https://a.com/%28x%29") && !Seek.table(sr, sh).contains("وهمي"), "seek rows")
@@ -98,7 +99,7 @@ ok(Seek.cracked("فوتوشوب كراك") && Seek.cracked("Photoshop cracked do
 Seek.keep("تجربة الحفظ", sh, now: Date().addingTimeInterval(-8 * 86400)); ok(Seek.cached("تجربة الحفظ") == nil, "cache old")
 Seek.keep("تجربة الحفظ", sh); ok(Seek.cached("تجربه الحفظ")?.count == 2, "cache")
 Seek.keep("سعر الذهب اليوم", sh, now: Date().addingTimeInterval(-3600)); ok(Seek.cached("سعر الذهب اليوم") == nil, "cache news"); Seek.forget()
-ok(Ask.finds("مواقع أفلام") && Ask.finds("ابحث لي عن موقع") && !Ask.finds("اكتب خبر عن الفعالية"), "finds 2")
+ok(Ask.finds("مواقع أفلام") && Ask.finds("ابحث لي عن موقع") && !Ask.finds("اكتب خبر عن الفعالية") && !Ask.finds("اكتب مقال عن برامج الوقاية من التنمر"), "finds 2")
 ok(Ask.hollow("للأسف لا أملك معلومات") && !Ask.hollow("القانون رقم 38 [1]"), "hollow")
 // البحث الحقيقي
 ok(Friends.pick(Friend.known.first { $0.id == "gemini" }!, ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-flash-image", "gemma-4"]) == "gemini-3.8-flash", "pick")
@@ -211,8 +212,8 @@ func talk() async {
     }
     chat = Chat(); let law = await send("ابحث لي عن قانون حقوق النشر في الإمارات"); ok(!Ask.refused(law.text) && law.sources.contains { $0.url.hasPrefix("http") }, "law")
     // كل المحركات معطلة: روابط جاهزة بدل خطأ
-    Seek.forget(); Seek.engine = Seek.Engine(url: "https://127.0.0.1:9/x", key: "x"); Friends.list = []
-    chat = Chat(); let dead = await send("ابحث لي عن مواقع خطوط عربية"); ok(dead.text.contains("](http"), "dead engine"); Seek.engine = Seek.Engine()
+    Seek.forget(); Seek.engine = Seek.Engine(url: "https://127.0.0.1:9/x", key: "x"); Seek.spare = false; Friends.list = []
+    chat = Chat(); let dead = await send("ابحث لي عن مواقع خطوط عربية"); ok(dead.text.contains("](http"), "dead engine"); Seek.spare = true; Seek.engine = Seek.Engine()
     // مقاطعة ثم إكمال
     chat = Chat(); chat.msgs = [Msg(mine: true, text: "اكتب قصة قصيرة عن بحار من خورفكان")]
     DispatchQueue.global().asyncAfter(deadline: .now() + 7) { e.stop.on = true }
