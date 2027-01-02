@@ -82,7 +82,7 @@ struct BrainRow: View {
                 }
             } else if have {
                 if !on { HStack(spacing: 10) { btn("استخدمه", main: true) { app.use(file) }; btn("احذفه") { sure = true } } } else { btn("احذفه من الجهاز") { sure = true } }
-            } else { btn("نزّله", main: true) { down.start(file) } }
+            } else { btn("نزّله", main: file == Downloads.list[0].file) { down.start(file) } }
         }
         .panel()
         .alert("حذف «\(Downloads.title(file))»؟", isPresented: $sure) { Button("احذف", role: .destructive) { app.removeBrain(file) }; Button("إلغاء", role: .cancel) {} } message: { Text("تبقى الذاكرة والمهارات، وتقدر تنزله مرة ثانية.") }

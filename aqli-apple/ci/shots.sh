@@ -30,8 +30,8 @@ for T in 0 1 2 3; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
 xcrun simctl uninstall "$UDID" $BID; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" $A; brain
 rm -rf /tmp/aqli-ui
-timeout 1500 xcodebuild test-without-building -project Aqli.xcodeproj -scheme AqliUI -destination "id=$UDID" -derivedDataPath build/sim \
-  -parallel-testing-enabled NO > "$ROOT/dist/$APP-ui.log" 2>&1
+xcodebuild test-without-building -project Aqli.xcodeproj -scheme AqliUI -destination "id=$UDID" -derivedDataPath build/sim \
+  -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1200 > "$ROOT/dist/$APP-ui.log" 2>&1
 grep -E " error:|Test Case|TEST" "$ROOT/dist/$APP-ui.log" | tail -20 | tee "$SHOTS/ui.txt"
 cp /tmp/aqli-ui/* "$SHOTS/" 2>/dev/null; cp ~/Library/Logs/DiagnosticReports/Aqli* "$SHOTS/" 2>/dev/null
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

@@ -21,7 +21,7 @@ enum Form: String {
         case .gemma4:
             s("<|turn>system\n" + (think ? "<|think|>\n" : "")); x(system); s("<turn|>\n")
             for (u, t) in turns { s(u ? "<|turn>user\n" : "<|turn>model\n"); x(t); s("<turn|>\n") }
-            s("<|turn>model\n" + (think ? "<|channel>thought\n" : ""))
+            s("<|turn>model\n" + (think ? "<|channel>thought\nأفكر بالعربي خطوة خطوة:\n" : ""))
         case .gemma3:
             for (i, (u, t)) in turns.enumerated() {
                 s(u ? "<start_of_turn>user\n" : "<start_of_turn>model\n"); x(i == 0 ? system + "\n\n" + t : t); s("<end_of_turn>\n")
@@ -127,7 +127,7 @@ enum Ask {
         if !m.prefs.tone.isEmpty { t += "\nطلب منك صاحبك في أسلوبك: \(m.prefs.tone)" }
         let fixes = m.facts.filter { $0.kind == .fix }, facts = m.facts.filter { $0.kind == .fact }
         if !facts.isEmpty { t += "\n\nما تعرفه عن صاحبك ومنه (استخدمه عندما يفيد الجواب فقط، ولا تسرده):\n" + pick(facts, query, 2600).map { "- " + $0.text }.joined(separator: "\n") }
-        if !fixes.isEmpty { t += "\n\nتصحيحات علّمك إياها صاحبك، التزم بها دائماً:\n" + pick(fixes, query, 2000).map { "- " + ($0.about.isEmpty ? "" : "عند السؤال عن «\($0.about.prefix(90))»: ") + $0.text }.joined(separator: "\n") }
+        if !fixes.isEmpty { t += "\n\nقواعد وتصحيحات علّمك إياها صاحبك. لها الأولوية على كل ما سبق، فالتزم بها في كل رد تنطبق عليه:\n" + pick(fixes, query, 2000).map { "- " + $0.text + ($0.about.isEmpty ? "" : " (قالها تعليقاً على: «\($0.about.prefix(90))»)") }.joined(separator: "\n") }
         return t
     }
 

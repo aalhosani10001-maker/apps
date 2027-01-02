@@ -235,7 +235,7 @@ struct Rich: View {
             if t.isEmpty || t == "---" || t == "***" { continue }
             if t.hasPrefix("#") { o.append(.head(t.trimmingCharacters(in: CharacterSet(charactersIn: "# *")))) }
             else if let p = ["- ", "* ", "• "].first(where: t.hasPrefix) { o.append(.item("•", String(t.dropFirst(p.count)))) }
-            else if let m = t.range(of: "^\\d{1,2}[.)-]\\s+", options: .regularExpression) { o.append(.item(t[m].trimmingCharacters(in: CharacterSet(charactersIn: ".)- ")) + ".", String(t[m.upperBound...]))) }
+            else if let m = t.range(of: "^\\d{1,2}[.)-]\\s+", options: .regularExpression) { o.append(.item(t[m].trimmingCharacters(in: CharacterSet(charactersIn: ".)- ")), String(t[m.upperBound...]))) }
             else { o.append(.para(t)) }
         }
         if let c = code { o.append(.code(c.joined(separator: "\n"))) }
