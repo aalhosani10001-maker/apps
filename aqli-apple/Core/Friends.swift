@@ -62,6 +62,7 @@ enum Friends {
         let b = f.base.trimmingCharacters(in: CharacterSet(charactersIn: " /\n"))
         guard let u = URL(string: b + path), u.scheme == "https" else { throw Fail("العنوان يجب أن يبدأ باتصال آمن") }
         var r = URLRequest(url: u); r.setValue("Bearer " + f.key, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if f.id == "claude" { r.setValue(f.key, forHTTPHeaderField: "x-api-key"); r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version") }
         if let body { r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let q = r
         let hold = Hold()
