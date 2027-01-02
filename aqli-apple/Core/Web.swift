@@ -142,8 +142,14 @@ enum Web {
         if hits.count < 2 || (!isNews(q) && !hits.contains { trust($0.url) >= 2 }) { await add("ويكيبيديا") { try await wiki(q) }; tidy() }
         // الموثوق أولاً، مع بقاء ترتيب الصلة داخل كل درجة
         let sure = hits.filter { trust($0.url) > 0 }; if sure.count >= 2 { hits = sure }
-        let rank = hits.enumerated().map { i, h in (h, Double(trust(h.url)) * 2.5 - Double(i) * 0.8 + 3 * Double(want.intersection(Arabic.terms(h.title + " " + h.text)).count) / Double(max(1, want.count))) }
-        hits = Array(rank.sorted { $0.1 > $1.1 }.map(\.0).prefix(9))
+        var rank: [(Hit, Double)] = []
+        for (i, h) in hits.enumerated() {
+            let match = Double(want.intersection(Arabic.terms(h.title + " " + h.text)).count) / Double(max(1, want.count))
+            let score: Double = Double(trust(h.url)) * 2.5 - Double(i) * 0.8 + match * 3
+            rank.append((h, score))
+        }
+        rank.sort { $0.1 > $1.1 }
+        hits = rank.prefix(9).map { $0.0 }
         // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
         let pages = await withTaskGroup(of: (Int, String).self) { g -> [Int: String] in
             let pick = hits.enumerated().filter { render != nil || !$0.element.url.contains("news.google.com") }.prefix(4)
@@ -156,7 +162,10 @@ enum Web {
         }
         var notes = "", left = budget
         for (i, h) in hits.enumerated() {
-            var t = "[\(i + 1)] " + ["", "", "(مصدر موثوق) ", "(مصدر رسمي) "][trust(h.url)] + h.title + (h.date.isEmpty ? "" : " — \(day(h.date))") + (h.text.isEmpty ? "" : "\n" + String(h.text.prefix(500)))
+            let mark: String = ["", "", "(مصدر موثوق) ", "(مصدر رسمي) "][trust(h.url)]
+            var t = "[\(i + 1)] \(mark)\(h.title)"
+            if !h.date.isEmpty { t += " — \(day(h.date))" }
+            if !h.text.isEmpty { t += "\n" + String(h.text.prefix(500)) }
             if let p = pages[i], !p.isEmpty {
                 let c = Chunks.cut(p, size: 600)
                 let best = Index(c).find(q + " " + h.title, top: 3, cover: 0.15).map(\.at).sorted()

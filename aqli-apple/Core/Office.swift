@@ -10,14 +10,19 @@ struct ZipWriter {
         func u16(_ v: Int) -> Data { Data([UInt8(v & 255), UInt8(v >> 8 & 255)]) }
         func u32(_ v: Int) -> Data { u16(v & 0xFFFF) + u16(v >> 16 & 0xFFFF) }
         // الإصدار، أعلام يونيكود، بلا ضغط، تاريخ ثابت، البصمة، الحجمان، الأطوال
-        let meta = u16(20) + u16(0x0800) + u16(0) + u16(0) + u16(0x5C21) + u32(Int(crc)) + u32(d.count) + u32(d.count) + u16(nm.count) + u16(0)
-        body += u32(0x04034b50) + meta + nm + d
-        dir += u32(0x02014b50) + u16(20) + meta + u16(0) + u16(0) + u16(0) + u32(0) + u32(at) + nm; n += 1
+        func join(_ l: [Data]) -> Data { var o = Data(); for x in l { o.append(x) }; return o }
+        let size = u32(d.count), zero = u16(0)
+        let meta = join([u16(20), u16(0x0800), zero, zero, u16(0x5C21), u32(Int(crc)), size, size, u16(nm.count), zero])
+        for x in [u32(0x04034b50), meta, nm, d] { body.append(x) }
+        for x in [u32(0x02014b50), u16(20), meta, zero, zero, zero, u32(0), u32(at), nm] { dir.append(x) }
+        n += 1
     }
     var data: Data {
         func u16(_ v: Int) -> Data { Data([UInt8(v & 255), UInt8(v >> 8 & 255)]) }
         func u32(_ v: Int) -> Data { u16(v & 0xFFFF) + u16(v >> 16 & 0xFFFF) }
-        return body + dir + u32(0x06054b50) + u16(0) + u16(0) + u16(n) + u16(n) + u32(dir.count) + u32(body.count) + u16(0)
+        var o = body; let zero = u16(0)
+        for x in [dir, u32(0x06054b50), zero, zero, u16(n), u16(n), u32(dir.count), u32(body.count), zero] { o.append(x) }
+        return o
     }
 }
 
@@ -92,7 +97,13 @@ enum Office {
                 let n = rows.map(\.count).max() ?? 1, w = 9020 / n
                 body += "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/>" + (rtl(rows.first?.first ?? "") ? "<w:bidiVisual/>" : "") + "<w:tblW w:w=\"5000\" w:type=\"pct\"/></w:tblPr><w:tblGrid>" + String(repeating: "<w:gridCol w:w=\"\(w)\"/>", count: n) + "</w:tblGrid>"
                 for (k, r) in rows.enumerated() {
-                    body += "<w:tr>" + (k == 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : "") + (0..<n).map { c in "<w:tc><w:tcPr><w:tcW w:w=\"\(w)\" w:type=\"dxa\"/>" + (k == 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"E6ECEF\"/>" : "") + "</w:tcPr>" + p(c < r.count ? r[c] : "", "TableText", bold: k == 0) + "</w:tc>" }.joined() + "</w:tr>"
+                    let shade = k == 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"E6ECEF\"/>" : ""
+                    body += "<w:tr>"; if k == 0 { body += "<w:trPr><w:tblHeader/></w:trPr>" }
+                    for c in 0..<n {
+                        let cell: String = p(c < r.count ? r[c] : "", "TableText", "", bold: k == 0)
+                        body += "<w:tc><w:tcPr><w:tcW w:w=\"\(w)\" w:type=\"dxa\"/>\(shade)</w:tcPr>\(cell)</w:tc>"
+                    }
+                    body += "</w:tr>"
                 }
                 body += "</w:tbl><w:p/>"
             }
@@ -176,8 +187,19 @@ enum Office {
                 x = box(2, "العنوان", M, 480000, W - 2 * M, 1000000, para(s.title, s.title.count > 55 ? 2800 : 3400, "1F3540", bold: true), anchor: "ctr", ph: "<p:ph type=\"title\"/>")
                 if let t = s.table {
                     let n = t.map(\.count).max() ?? 1, cw = (W - 2 * M) / n, r = rtl(t.first?.first ?? ""), rh = min(620000, 4700000 / max(1, t.count)), fs = t.count > 9 ? 1300 : n > 4 ? 1500 : 1800
-                    x += "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"4\" name=\"جدول\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"\(M)\" y=\"1700000\"/><a:ext cx=\"\(cw * n)\" cy=\"\(rh * t.count)\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\" /><a:tblGrid>" + String(repeating: "<a:gridCol w=\"\(cw)\"/>", count: n) + "</a:tblGrid>"
-                        + t.enumerated().map { k, row in "<a:tr h=\"\(rh)\">" + (r ? Array((0..<n).reversed()) : Array(0..<n)).map { j in "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>\(para(j < row.count && !row[j].isEmpty ? row[j] : " ", fs, k == 0 ? "FFFFFF" : "26343C", bold: k == 0))</a:txBody><a:tcPr anchor=\"ctr\"><a:solidFill><a:srgbClr val=\"\(k == 0 ? "1F3540" : k % 2 == 0 ? "EEF2F4" : "FFFFFF")\"/></a:solidFill></a:tcPr></a:tc>" }.joined() + "</a:tr>" }.joined() + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
+                    x += "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"4\" name=\"جدول\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"\(M)\" y=\"1700000\"/><a:ext cx=\"\(cw * n)\" cy=\"\(rh * t.count)\"/></p:xfrm>"
+                    x += "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\"/><a:tblGrid>"
+                    x += String(repeating: "<a:gridCol w=\"\(cw)\"/>", count: n) + "</a:tblGrid>"
+                    for (k, row) in t.enumerated() {
+                        let fill: String = k == 0 ? "1F3540" : k % 2 == 0 ? "EEF2F4" : "FFFFFF", ink: String = k == 0 ? "FFFFFF" : "26343C"
+                        x += "<a:tr h=\"\(rh)\">"
+                        for j in (r ? Array((0..<n).reversed()) : Array(0..<n)) {
+                            let text: String = j < row.count && !row[j].isEmpty ? row[j] : " ", body: String = para(text, fs, ink, bold: k == 0)
+                            x += "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>\(body)</a:txBody><a:tcPr anchor=\"ctr\"><a:solidFill><a:srgbClr val=\"\(fill)\"/></a:solidFill></a:tcPr></a:tc>"
+                        }
+                        x += "</a:tr>"
+                    }
+                    x += "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
                 } else {
                     x += box(3, "النص", M, 1700000, W - 2 * M, 4350000, s.items.map { para($0, size, "26343C", bullet: s.items.count > 1, space: 1000) }.joined())
                 }
