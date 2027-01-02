@@ -156,9 +156,10 @@ enum Demo {
         a.mind.prefs.welcomed = true; a.newChat()
         while a.brain != .ready { try? await Task.sleep(for: .seconds(1)) }
         var out = ""
-        for (i, q) in ["مرحبا", "اكتب فقرة طويلة عن البحر", "تذكر أن القهوة الساعة 5", "غلط، الصحيح الساعة 6", "عندي ولد اسمه سالم", "ابحث عن سعر الذهب اليوم", "اكتب قائمة مدن", "شكرا"].enumerated() {
+        let one = AppModel.args.contains("-search"), most = one ? 600.0 : 25.0
+        for (i, q) in (one ? ["ابحث عن سعر الذهب اليوم في الإمارات"] : ["مرحبا", "اكتب فقرة طويلة عن البحر", "تذكر أن القهوة الساعة 5", "غلط، الصحيح الساعة 6", "عندي ولد اسمه سالم", "ابحث عن سعر الذهب اليوم", "اكتب قائمة مدن", "شكرا"]).enumerated() {
             a.send(q); let t = Date()
-            while a.busy, Date().timeIntervalSince(t) < 25 { try? await Task.sleep(for: .milliseconds(300)) }
+            while a.busy, Date().timeIntervalSince(t) < most { try? await Task.sleep(for: .milliseconds(300)) }
             a.halt(); while a.busy { try? await Task.sleep(for: .milliseconds(200)) }
             let l = a.chat.msgs.last
             out += "\(i) \(Int(Date().timeIntervalSince(t)))s مصادر \(l?.sources.count ?? 0) مقطوع \(l?.cut ?? false) تجمد \(Int(Watch.worst)): \((l?.text ?? "").prefix(90).replacingOccurrences(of: "\n", with: " "))\n"

@@ -28,6 +28,12 @@ shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; s
 sleep 15
 for T in 0 1 2 3; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
+# QUICK: بحث واحد كامل داخل التطبيق فقط
+if [ -f ci/QUICK ]; then
+  rm -f /tmp/aqli-auto.txt; xcrun simctl launch "$UDID" $BID -auto -search > /dev/null
+  for i in $(seq 1 220); do grep -q اكتمل /tmp/aqli-auto.txt 2>/dev/null && break; sleep 3; done
+  xcrun simctl io "$UDID" screenshot "$SHOTS/c1.png"; cp /tmp/aqli-auto.txt "$SHOTS/auto.txt"; exit 0
+fi
 rm -f /tmp/aqli-auto.txt; xcrun simctl launch "$UDID" $BID -auto > /dev/null
 for i in $(seq 1 130); do grep -q اكتمل /tmp/aqli-auto.txt 2>/dev/null && break; sleep 3; done
 xcrun simctl io "$UDID" screenshot "$SHOTS/c0.png" 2>/dev/null; cp /tmp/aqli-auto.txt "$SHOTS/auto.txt"; grep -q اكتمل /tmp/aqli-auto.txt || sample "$(pgrep -f 'Aqli.app/Aqli' | head -1)" 2 -file "$SHOTS/hang.txt" > /dev/null 2>&1
