@@ -18,7 +18,7 @@ final class Flow: XCTestCase {
     func testFlow() {
         continueAfterFailure = true
         app.launch(); sleep(3); snap("u0-welcome"); tap("ابدأ"); sleep(1); snap("u1-start")
-        XCTAssertTrue(has("داخل جهازك"), "لم يحمّل العقل")
+        XCTAssertTrue(find("عقلي، داخل جهازك، بلا إنترنت").waitForExistence(timeout: 1) || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "داخل جهازك")).firstMatch.waitForExistence(timeout: 60), "لم يحمّل العقل")
         say("تذكر أن موعد التسليم يوم الخميس"); XCTAssertTrue(done(1), "لا جواب"); snap("u2-remember"); XCTAssertTrue(has("حفظت:"), "لم يحفظ")
         tap("صحّح"); sleep(1); let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields["الصحيح هو…"]; f.tap(); f.typeText("جاوبني بكلمة واحدة"); snap("u3-fix"); tap("احفظ وأعد الجواب"); sleep(2)
         XCTAssertTrue(done(1), "لم يعد الجواب"); snap("u4-again")

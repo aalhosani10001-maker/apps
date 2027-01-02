@@ -29,9 +29,11 @@ sleep 15
 for T in 0 1 2 3; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
 xcrun simctl uninstall "$UDID" $BID; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" $A; brain
-rm -rf /tmp/aqli-ui
+rm -rf /tmp/aqli-ui; mkdir -p /tmp/aqli-ui
+# عينة من عمل التطبيق كل 20 ثانية: تكشف تعليق الواجهة وسببه
+( while sleep 20; do P=$(pgrep -f "Aqli.app/Aqli" | head -1); [ -n "$P" ] && { echo "== $(date +%T) $(ps -o %cpu=,time= -p $P)"; sample "$P" 1 2>/dev/null | sed -n '/Call graph/,/Thread_.*queue\|Total number/p' | head -45 | cut -c1-170; } >> /tmp/aqli-ui/sample.txt; done ) & SP=$!
 xcodebuild test-without-building -project Aqli.xcodeproj -scheme AqliUI -destination "id=$UDID" -derivedDataPath build/sim \
   -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1200 > "$ROOT/dist/$APP-ui.log" 2>&1
-grep -E " error:|Test Case|TEST" "$ROOT/dist/$APP-ui.log" | tail -20 | tee "$SHOTS/ui.txt"
+kill $SP 2>/dev/null; grep -E " error:|Test Case|TEST" "$ROOT/dist/$APP-ui.log" | tail -20 | tee "$SHOTS/ui.txt"
 cp /tmp/aqli-ui/* "$SHOTS/" 2>/dev/null; cp ~/Library/Logs/DiagnosticReports/Aqli* "$SHOTS/" 2>/dev/null
 echo "تم تصوير $(ls "$SHOTS"/*.png | wc -l) لقطات"

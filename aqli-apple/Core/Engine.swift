@@ -53,7 +53,7 @@ final class Engine: @unchecked Sendable {
         past = []
         var cp = llama_context_default_params()
         cp.n_ctx = UInt32(limit); cp.n_batch = 512; cp.n_ubatch = 512; cp.n_seq_max = 1
-        let t = Int32(max(2, min(gpu ? 4 : 8, ProcessInfo.processInfo.activeProcessorCount - (gpu ? 2 : 0))))
+        let t = Int32(max(2, min(gpu ? 4 : 8, ProcessInfo.processInfo.activeProcessorCount - (gpu ? 2 : 1))))
         cp.n_threads = t; cp.n_threads_batch = t
         cp.offload_kqv = gpu; cp.op_offload = gpu
         guard let c = llama_init_from_model(model, cp) else { throw Fail("الذاكرة المتاحة لا تكفي هذا العقل") }
