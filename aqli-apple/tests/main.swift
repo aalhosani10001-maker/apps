@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import llama
 setvbuf(stdout, nil, _IOLBF, 0)
 var bad = 0
