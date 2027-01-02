@@ -1,0 +1,133 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+extension String {
+    var entities: String {
+        var s = self
+        for (a, b) in ["&nbsp;": " ", "&quot;": "\"", "&#39;": "'", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&laquo;": "«", "&raquo;": "»", "&ndash;": "-", "&mdash;": "-", "&hellip;": "..."] { s = s.replacingOccurrences(of: a, with: b) }
+        if s.contains("&#"), let r = try? NSRegularExpression(pattern: "&#(x?)([0-9a-fA-F]{1,6});") {
+            for m in r.matches(in: s, range: NSRange(s.startIndex..., in: s)).reversed() {
+                guard let w = Range(m.range, in: s), let h = Range(m.range(at: 1), in: s), let n = Range(m.range(at: 2), in: s) else { continue }
+                if let v = UInt32(s[n], radix: s[h].isEmpty ? 10 : 16), let u = Unicode.Scalar(v) { s.replaceSubrange(w, with: String(Character(u))) }
+            }
+        }
+        return s.replacingOccurrences(of: "&amp;", with: "&")
+    }
+    func all(_ pattern: String) -> [[String]] {
+        guard let r = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive]) else { return [] }
+        return r.matches(in: self, range: NSRange(startIndex..., in: self)).map { m in (0..<m.numberOfRanges).map { Range(m.range(at: $0), in: self).map { String(self[$0]) } ?? "" } }
+    }
+    var plain: String {
+        replacingOccurrences(of: "<!\\[CDATA\\[|\\]\\]>", with: "", options: .regularExpression).replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression).entities
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// بحث مباشر من الجهاز بلا حساب ولا مفتاح. لا يعمل إلا بطلب المستخدم
+enum Web {
+    struct Hit: Equatable { var title: String; var url: String; var text: String; var date = "" }
+    struct Found { var hits: [Hit]; var notes: String; var log: String }
+
+    private static let agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 12; c.timeoutIntervalForResource = 20; c.httpCookieStorage = nil
+        return URLSession(configuration: c)
+    }()
+
+    static func get(_ s: String) async throws -> String {
+        guard let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { throw Fail("رابط غير صالح") }
+        var q = URLRequest(url: u); q.setValue(agent, forHTTPHeaderField: "User-Agent"); q.setValue("ar,en;q=0.7", forHTTPHeaderField: "Accept-Language")
+        let (d, r): (Data, URLResponse) = try await withCheckedThrowingContinuation { c in
+            session.dataTask(with: q) { d, r, e in if let d, let r { c.resume(returning: (d, r)) } else { c.resume(throwing: e ?? Fail("لا رد")) } }.resume()
+        }
+        let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw Fail("رد \(code)") }
+        guard !(r.mimeType ?? "").contains("pdf"), d.count < 6_000_000 else { throw Fail("ليس صفحة") }
+        return String(decoding: d, as: UTF8.self)
+    }
+    private static func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+
+    static func bing(_ q: String) async throws -> [Hit] {
+        rss(try await get("https://www.bing.com/search?format=rss&setlang=ar&cc=AE&q=" + enc(q)))
+    }
+    static func news(_ q: String) async throws -> [Hit] {
+        rss(try await get("https://www.bing.com/news/search?format=rss&setlang=ar&cc=AE&q=" + enc(q)))
+    }
+    static func rss(_ x: String) -> [Hit] {
+        x.all("<item>(.*?)</item>").compactMap { m in
+            func f(_ t: String) -> String { m[1].all("<\(t)[^>]*>(.*?)</\(t)>").first?[1] ?? "" }
+            var u = f("link").plain
+            if let r = u.all("[?&]url=([^&]+)").first?[1].removingPercentEncoding, r.hasPrefix("http") { u = r }
+            let h = Hit(title: f("title").plain, url: u, text: f("description").entities.plain, date: f("pubDate"))
+            return h.url.hasPrefix("http") && !h.title.isEmpty ? h : nil
+        }
+    }
+    static func duck(_ q: String) async throws -> [Hit] {
+        let h = try await get("https://html.duckduckgo.com/html/?kl=xa-ar&q=" + enc(q))
+        let snips = h.all("class=\"result__snippet\"[^>]*>(.*?)</a>").map { $0[1].plain }
+        return h.all("class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>").enumerated().compactMap { i, m in
+            var u = m[1].entities
+            if let r = u.all("uddg=([^&]+)").first?[1].removingPercentEncoding { u = r }
+            guard u.hasPrefix("http"), !u.contains("duckduckgo.com/y.js") else { return nil }
+            return Hit(title: m[2].plain, url: u, text: i < snips.count ? snips[i] : "")
+        }
+    }
+    static func wiki(_ q: String) async throws -> [Hit] {
+        let j = try await get("https://ar.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&gsrsearch=" + enc(q))
+        guard let o = try JSONSerialization.jsonObject(with: Data(j.utf8)) as? [String: Any], let p = (o["query"] as? [String: Any])?["pages"] as? [String: [String: Any]] else { return [] }
+        return p.values.sorted { ($0["index"] as? Int ?? 9) < ($1["index"] as? Int ?? 9) }.compactMap {
+            guard let t = $0["title"] as? String, let x = $0["extract"] as? String, !x.isEmpty else { return nil }
+            return Hit(title: t + " (ويكيبيديا)", url: "https://ar.wikipedia.org/wiki/" + enc(t), text: String(x.prefix(900)))
+        }
+    }
+
+    /// فقرات الصفحة المفيدة فقط
+    static func page(_ html: String) -> String {
+        let h = html.replacingOccurrences(of: "(?is)<(script|style|noscript|svg|nav|footer|header|form|aside)\\b.*?</\\1>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "(?is)<!--.*?-->", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)</?(p|div|li|h[1-6]|br|tr|section|article|td)\\b[^>]*>", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression).entities
+        var seen = Set<String>()
+        return h.components(separatedBy: "\n").map { $0.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+            .filter { $0.count > 45 && $0.count < 3000 && seen.insert($0).inserted }.joined(separator: "\n")
+    }
+
+    static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "news", "latest"]) }
+
+    static func search(_ q: String, budget: Int = 6500) async -> Found {
+        var log = "البحث: \(q)\n", hits: [Hit] = []
+        func add(_ name: String, _ f: () async throws -> [Hit]) async {
+            do { let h = try await f(); log += "\(name): \(h.count)\n"; for x in h where !hits.contains(where: { $0.url == x.url }) { hits.append(x) } }
+            catch { log += "\(name): \(error.localizedDescription)\n" }
+        }
+        if isNews(q) { await add("أخبار") { Array(try await news(q).prefix(5)) } }
+        await add("دك") { Array(try await duck(q).prefix(6)) }
+        if hits.count < 4 { await add("بنق") { Array(try await bing(q).prefix(6)) } }
+        // نتائج لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
+        let want = Set(Arabic.terms(q))
+        let good = hits.filter { !want.isDisjoint(with: Arabic.terms($0.title + " " + $0.text)) }
+        hits = good
+        if hits.count < 2 { await add("ويكيبيديا") { try await wiki(q) } }
+        hits = Array(hits.prefix(6))
+        // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
+        let pages = await withTaskGroup(of: (Int, String).self) { g -> [Int: String] in
+            for (i, h) in hits.prefix(3).enumerated() { g.addTask { (i, (try? await get(h.url)).map(page) ?? "") } }
+            var o: [Int: String] = [:]; for await (i, t) in g { o[i] = t }; return o
+        }
+        var notes = "", left = budget
+        for (i, h) in hits.enumerated() {
+            var t = "[\(i + 1)] \(h.title)" + (h.date.isEmpty ? "" : " — \(h.date)") + "\n" + String(h.text.prefix(500))
+            if let p = pages[i], !p.isEmpty {
+                let c = Chunks.cut(p, size: 600)
+                let best = Index(c).find(q + " " + h.title, top: 3, cover: 0.15).map(\.at).sorted()
+                t += "\n" + (best.isEmpty ? Array(c.prefix(1)) : best.map { c[$0] }).joined(separator: "\n")
+            }
+            log += "[\(i + 1)] \(h.url) \(pages[i]?.count ?? 0)\n"
+            guard t.count < left else { notes += String(t.prefix(max(0, left))); break }
+            notes += t + "\n\n"; left -= t.count
+        }
+        return Found(hits: hits, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), log: log)
+    }
+}

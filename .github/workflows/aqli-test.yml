@@ -1,0 +1,24 @@
+name: aqli-test
+# فحص نواة «عقلي» على لينكس بنموذج حقيقي
+on:
+  workflow_dispatch:
+    inputs:
+      model: {description: "org/repo/resolve/main/file.gguf", required: false, default: ""}
+permissions: {contents: write}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: aqli-apple}
+      - run: |
+          mkdir -p p
+          (swift --version 2>&1 | head -2
+          curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=6 | python3 -c "import sys,json;[print(r['tag_name'],r['published_at'],[a['name']+':'+(a.get('digest') or '') for a in r['assets'] if 'xcf' in a['name'] or 'ubuntu-x64.' in a['name']]) for r in json.load(sys.stdin)]"
+          bash aqli-apple/ci/linux-test.sh "${{ github.event.inputs.model }}") 2>&1 | tee p/out.txt | tail -5
+      - if: always()
+        run: |
+          cd p; git init -q -b aqli-out; echo "${{ github.run_id }}" > run.txt; git add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm t
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" aqli-out
