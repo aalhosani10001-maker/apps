@@ -15,7 +15,6 @@ jobs:
       - run: |
           mkdir -p p
           (swift --version 2>&1 | head -2
-          curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=6 | python3 -c "import sys,json;[print(r['tag_name'],r['published_at'],[a['name']+':'+(a.get('digest') or '') for a in r['assets'] if 'xcf' in a['name'] or 'ubuntu-x64.' in a['name']]) for r in json.load(sys.stdin)]"
           bash aqli-apple/ci/linux-test.sh "${{ github.event.inputs.model }}") 2>&1 | tee p/out.txt | tail -5
       - if: always()
         run: |
