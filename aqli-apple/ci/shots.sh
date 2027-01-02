@@ -4,6 +4,13 @@ set -uo pipefail
 APP="$1"; ROOT="$(pwd)"; cd "$ROOT/$APP"
 SHOTS="$ROOT/dist/shots"; mkdir -p "$SHOTS"; LOG="$ROOT/dist/$APP-shots.log"; BID=com.abdelaziz.aqli
 curl -sfL --retry 3 -o /tmp/small.gguf https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf &
+. ci/llama.env
+if [ ! -d VendorSim/llama.xcframework ]; then # الحزمة الجاهزة للأجهزة فقط
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp /tmp/lsrc
+  (cd /tmp/lsrc && bash ./build-xcframework.sh ios-sim > /tmp/lsim.log 2>&1) || { echo "فشل بناء محرك المحاكي"; tail -15 /tmp/lsim.log; exit 1; }
+  mkdir -p VendorSim; cp -R /tmp/lsrc/build-apple/llama.xcframework VendorSim/
+fi
+rm -rf Vendor/llama.xcframework; cp -R VendorSim/llama.xcframework Vendor/
 xcodebuild -project Aqli.xcodeproj -scheme AqliUI -configuration Debug -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build/sim CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES ARCHS=$(uname -m) build-for-testing > "$LOG" 2>&1 || { echo "فشل بناء المحاكي"; grep error: "$LOG" | sort -u | head; exit 1; }
 UDID=$(xcrun simctl list devices available -j | python3 -c "

@@ -59,6 +59,14 @@ jobs:
           for i in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null 2>&1 && break; sleep 15; done
           xcodegen --version
 
+      # محرك «عقلي» لشريحة المحاكي يُبنى مرة ويُحفظ
+      - name: Aqli simulator engine cache
+        if: github.event.inputs.shots == 'yes' && contains(steps.pick.outputs.apps, 'aqli-apple')
+        uses: actions/cache@v4
+        with:
+          path: aqli-apple/VendorSim
+          key: aqli-sim-${{ hashFiles('aqli-apple/ci/llama.env') }}
+
       - name: Build
         run: |
           mkdir -p dist

@@ -12,7 +12,8 @@ struct Talk {
         return Arabic.digits(f.string(from: d))
     }
 
-    static func turns(_ m: [Msg]) -> [(Bool, String)] { m.filter { !($0.text.isEmpty && !$0.mine) }.map { ($0.mine, $0.extra.isEmpty ? $0.text : $0.extra + "\n\n---\nرسالة صاحبك:\n" + $0.text) } }
+    private static let found = "نتائج بحث من الإنترنت الآن"
+    static func turns(_ m: [Msg]) -> [(Bool, String)] { m.filter { !($0.text.isEmpty && !$0.mine) }.map { ($0.mine, $0.extra.isEmpty ? $0.text : $0.extra + "\n\n---\nرسالة صاحبك:\n" + ($0.extra.contains(found) ? Ask.bare($0.text) : $0.text)) } }
 
     /// ما يضاف لرسالة المستخدم قبل إرسالها. chat.msgs آخرها رسالته
     func plan(_ chat: Chat, mind: Mind, web: Bool, step: @escaping @Sendable (Step) -> Void) async -> Plan {
@@ -48,9 +49,9 @@ struct Talk {
 
         if web {
             step(.searching(""))
-            let raw = await write(chat.msgs.dropLast() + [Msg(mine: true, text: Ask.query(q))], mind, q, 40)
+            let raw = await write(chat.msgs.dropLast() + [Msg(mine: true, text: Ask.query(Ask.bare(q)))], mind, q, 40)
             var s = raw.components(separatedBy: "\n").first?.trimmingCharacters(in: CharacterSet(charactersIn: " \"«».:-*")) ?? ""
-            if s.count < 3 || s.count > 120 { s = q }
+            if s.count < 3 || s.count > 120 { s = Ask.bare(q) }
             step(.searching(s))
             let f = await Web.search(s); p.log = f.log
             step(.reading(f.hits.count))

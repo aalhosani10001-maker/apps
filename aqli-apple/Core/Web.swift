@@ -124,7 +124,7 @@ enum Web {
         }
         let want = Set(Arabic.terms(q))
         // نتيجة لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
-        func tidy() { hits = hits.filter { !want.isDisjoint(with: Arabic.terms($0.title + " " + $0.text)) } }
+        func tidy() { hits = hits.filter { h in want.intersection(Arabic.terms(h.title + " " + h.text)).count >= (want.count > 2 && !h.url.contains("news.google.com") ? 2 : 1) } }
         await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy()
         if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
         if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }

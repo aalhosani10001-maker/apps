@@ -14,6 +14,7 @@ ok(Ask.remember("تذكر اني احب القهوة") == "أنا احب الق�
 ok(Ask.remember("هل تتذكر الفيلم") == nil, "remember no")
 ok(Ask.fix("غلط، الصحيح أن الفرع في كلباء") == "الفرع في كلباء", "fix \(Ask.fix("غلط، الصحيح أن الفرع في كلباء") ?? "-")")
 ok(Ask.fix("ما الصحيح في هذا") == nil && Ask.fix("خطأي كبير اليوم") == nil, "fix no")
+ok(Ask.bare("ابحث اونلاين عن سعر الذهب") == "سعر الذهب" && Ask.bare("ابحث لي في النت عن مطعم") == "مطعم" && Ask.bare("ابحث عن الشارقة") == "الشارقة", "bare \(Ask.bare("ابحث لي في النت عن مطعم"))")
 ok(Arabic.digits("٢٠٢٧ ١٢٫٥٪") == "2027 12.5%", "digits")
 let fm = FileManager.default
 let skills = try! fm.contentsOfDirectory(atPath: here + "/Resources/skills").sorted().compactMap { f -> Skill? in
@@ -55,7 +56,7 @@ func talk() async {
             let (m, o) = try await t.answer(chat, mind: mind, think: think) { _, _, _ in }
             chat.msgs.append(m)
             print("\n### \(q)\n[مهارة \(p.skill?.name ?? "-") | مصادر \(p.sources.map(\.title)) | \(Int(Date().timeIntervalSince(t0)))s \(o.tokens)t \(String(format: "%.1f", o.speed))/s cut=\(m.cut)]\n\(m.text)")
-            if !m.thought.isEmpty { print("(فكر \(m.thought.count))") }
+            if !m.thought.isEmpty { print("(فكر \(m.thought.count): \(m.thought.prefix(500)))") }
             if !p.log.isEmpty { print(p.log) }
             if let l = await t.learn(chat, mind: mind) { print(">>> تعلم: \(l)"); mind.facts.append(Fact(text: l, auto: true)) }
             return m

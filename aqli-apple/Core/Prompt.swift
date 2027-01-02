@@ -21,7 +21,7 @@ enum Form: String {
         case .gemma4:
             s("<|turn>system\n" + (think ? "<|think|>\n" : "")); x(system); s("<turn|>\n")
             for (u, t) in turns { s(u ? "<|turn>user\n" : "<|turn>model\n"); x(t); s("<turn|>\n") }
-            s("<|turn>model\n")
+            s("<|turn>model\n" + (think ? "<|channel>thought\n" : ""))
         case .gemma3:
             for (i, (u, t)) in turns.enumerated() {
                 s(u ? "<start_of_turn>user\n" : "<start_of_turn>model\n"); x(i == 0 ? system + "\n\n" + t : t); s("<end_of_turn>\n")
@@ -45,7 +45,9 @@ enum Form: String {
         var thought = "", answer = raw, busy = false
         switch self {
         case .gemma4:
-            if let a = raw.range(of: "<|channel>") {
+            if think, raw.range(of: "<|channel>") == nil { // فتحنا التفكير بأنفسنا في آخر الطلب
+                if let b = raw.range(of: "<channel|>") { thought = String(raw[..<b.lowerBound]); answer = String(raw[b.upperBound...]) } else { thought = raw; answer = ""; busy = true }
+            } else if let a = raw.range(of: "<|channel>") {
                 let rest = raw[a.upperBound...]
                 if let b = rest.range(of: "<channel|>") { thought = String(rest[..<b.lowerBound]); answer = String(raw[..<a.lowerBound]) + rest[b.upperBound...] }
                 else { thought = String(rest); answer = String(raw[..<a.lowerBound]); busy = true }
@@ -76,6 +78,12 @@ enum Ask {
         return w.prefix(2).contains(where: { ["ابحث", "ابحثلي", "search"].contains($0) })
     }
 
+    /// السؤال نفسه بلا أمر البحث
+    static func bare(_ s: String) -> String {
+        let t = s.replacingOccurrences(of: "^\\s*(?:ممكن\\s+|لو سمحت\\s+)?(?:ابحث|إبحث|دور|دوّر|فتش|شوف|تأكد)(?:\\s+لي)?(?:\\s+(?:في|على|ب)?\\s*(?:ال|بال)?(?:اونلاين|أونلاين|اولاين|إنترنت|انترنت|نت|ويب|قوقل|جوجل))?(?:\\s+(?:عن|على))?\\s+", with: "", options: .regularExpression)
+        return t.count > 2 ? t : s
+    }
+
     /// «تذكر أن ...»: يحفظ كما هو
     static func remember(_ s: String) -> String? {
         let p = "^\\s*(?:تذك[ّ]?ر|احفظ|إحفظ|سج[ّ]?ل|خز[ّ]?ن)(?:\\s+(?:عندك|في ذاكرتك|بذاكرتك|في الذاكرة))?(?:\\s*[:،]\\s*|\\s+(?:أن|ان|إن|أنّ|إنّ|اني|أني|إني|انه|أنه)\\s+)([\\s\\S]{3,600})$"
@@ -98,7 +106,7 @@ enum Ask {
         guard s.count > 8, s.count < 1500 else { return false }
         let w = Set(Arabic.words(s))
         let marks: Set = ["انا", "اسمي", "عندي", "احب", "اكره", "افضل", "ولدي", "بنتي", "زوجتي", "زوجي", "امي", "ابوي", "ابي", "اخوي", "اختي", "شغلي", "عملي", "دوامي", "سيارتي", "بيتي", "مديري", "مديرتي", "ساكن", "اسكن", "اشتغل", "اعمل", "مشروعي", "هوايتي", "عمري", "دايما", "دائما", "فريقي"]
-        return !w.isDisjoint(with: marks) && !(s.hasSuffix("؟") && s.count < 50)
+        return !w.isDisjoint(with: marks)
     }
 
     static func system(_ m: Mind, query: String, today: String) -> String {
@@ -108,10 +116,11 @@ enum Ask {
         اليوم \(today).
         طريقتك:
         - ناقش أي موضوع يفتحه: الحياة والعلم والتاريخ والدين والسياسة والعلاقات والعمل. تكلم بصراحة ومباشرة، بلا مواعظ ولا مقدمات ولا تكرار تحذيرات. في الخلافيات اعرض الآراء بإنصاف.
-        - ابدأ بالجواب فوراً، واجعل طوله على قدر السؤال. السؤال البسيط جوابه سطر أو سطران.
-        - اكتب بالعربي السليم الواضح. إذا كلمك بلهجته فكن قريباً وبسيطاً بلا تصنع.
+        - ابدأ بالجواب فوراً، واجعل طوله على قدر السؤال. السؤال البسيط جوابه سطر أو سطران، والنصيحة والشرح والمشكلة تستحق جواباً عملياً مفصلاً بخطوات وأمثلة.
+- إذا سألك عن رأيك فأعط رأياً واضحاً وسببه، لا كلاماً يصلح لكل الأحوال.
+        - اكتب بالعربي السليم الواضح. إذا كلمك بلهجته فكن قريباً وبسيطاً بلا تصنع. لا تكتب كلمات إنجليزية إلا إذا طلبها أو كان النص نفسه بالإنجليزية.
         - الأرقام دائماً هكذا: 0123456789. لا تستخدم الجداول.
-        - إذا لم تكن متأكداً فقل ذلك ولا تخترع أسماء أو أرقاماً أو روابط. الأخبار والأسعار وما يتغير لا تعرف جديده: قل له أن يكتب «ابحث عن ...» لتبحث له.
+        - إذا لم تكن متأكداً فقل ذلك ولا تخترع أسماء أو أرقاماً أو روابط. الأخبار والأسعار وما يتغير لا تعرف جديده إلا من نتائج بحث تأتيك مع رسالته. إذا لم تأتك نتائج فاقترح عليه أن يكتب «ابحث عن ...».
         - خالفه بأدب إذا أخطأ، ولا تجامله.
         - إذا ظهر خطر على حياته أو حياة غيره فقلها بوضوح ودله على الطوارئ أو من يساعده.
         """
