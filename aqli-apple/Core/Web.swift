@@ -36,6 +36,9 @@ enum Web {
         return URLSession(configuration: c)
     }()
 
+    /// متصفح داخلي يوفره التطبيق لصفحات لا تظهر إلا فيه
+    nonisolated(unsafe) static var render: ((String) async -> String?)?
+
     static func get(_ s: String) async throws -> String {
         guard let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { throw Fail("رابط غير صالح") }
         var q = URLRequest(url: u); q.setValue(agent, forHTTPHeaderField: "User-Agent"); q.setValue("ar,en;q=0.7", forHTTPHeaderField: "Accept-Language")
@@ -130,7 +133,12 @@ enum Web {
         hits = Array(hits.prefix(10))
         // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
         let pages = await withTaskGroup(of: (Int, String).self) { g -> [Int: String] in
-            for (i, h) in hits.enumerated().filter({ !$0.element.url.contains("news.google.com") }).prefix(3) { g.addTask { (i, (try? await get(h.url)).map(page) ?? "") } }
+            let pick = hits.enumerated().filter { render != nil || !$0.element.url.contains("news.google.com") }.prefix(3)
+            for (i, h) in pick { g.addTask {
+                var t = h.url.contains("news.google.com") ? "" : (try? await get(h.url)).map(page) ?? ""
+                if t.count < 300, let r = render, let x = await r(h.url) { t = page(x) }
+                return (i, t)
+            } }
             var o: [Int: String] = [:]; for await (i, t) in g { o[i] = t }; return o
         }
         var notes = "", left = budget
