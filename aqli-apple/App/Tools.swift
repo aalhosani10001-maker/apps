@@ -157,7 +157,8 @@ enum Demo {
         while a.brain != .ready { try? await Task.sleep(for: .seconds(1)) }
         var out = ""
         let one = AppModel.args.contains("-search"), most = one ? 600.0 : 25.0
-        for (i, q) in (one ? ["ابحث عن سعر الذهب اليوم في الإمارات"] : ["مرحبا", "اكتب فقرة طويلة عن البحر", "تذكر أن القهوة الساعة 5", "غلط، الصحيح الساعة 6", "عندي ولد اسمه سالم", "ابحث عن سعر الذهب اليوم", "اكتب قائمة مدن", "شكرا"]).enumerated() {
+        let list: [String] = one ? ["ابحث عن سعر الذهب اليوم في الإمارات"] : ["مرحبا", "اكتب فقرة طويلة عن البحر", "تذكر أن القهوة الساعة 5", "غلط، الصحيح الساعة 6", "عندي ولد اسمه سالم", "ابحث عن سعر الذهب اليوم", "اكتب قائمة مدن", "شكرا"]
+        for (i, q) in list.enumerated() {
             a.send(q); let t = Date()
             while a.busy, Date().timeIntervalSince(t) < most { try? await Task.sleep(for: .milliseconds(300)) }
             a.halt(); while a.busy { try? await Task.sleep(for: .milliseconds(200)) }
