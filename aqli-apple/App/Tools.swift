@@ -90,23 +90,45 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ x: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.reading = nil } }
 }
 
-/// خزنة الآيفون: الذاكرة ترجع حتى بعد حذف التطبيق
+/// خزنة الآيفون: تبقى بعد حذف التطبيق. النسخة مقسمة لقطع، وتُكتب في مكان ثانٍ ثم يُبدّل المؤشر، فلا يفسد انقطاعٌ النسخة السابقة
 enum Vault {
-    private static let q = DispatchQueue(label: "vault")
-    private static func key() -> [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.abdelaziz.aqli.vault", kSecAttrAccount as String: "mind"] }
-    static func load() -> Data? {
-        var k = key(); k[kSecReturnData as String] = true; var o: AnyObject?
-        guard SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess, let d = o as? Data else { return nil }
-        return try? (d as NSData).decompressed(using: .zlib) as Data
+    private static let q = DispatchQueue(label: "vault", qos: .utility)
+    private static let piece = 400_000
+    private static func key(_ a: String) -> [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.abdelaziz.aqli.vault", kSecAttrAccount as String: a] }
+    private static func get(_ a: String) -> Data? {
+        var k = key(a); k[kSecReturnData as String] = true; var o: AnyObject?
+        return SecItemCopyMatching(k as CFDictionary, &o) == errSecSuccess ? o as? Data : nil
     }
-    static func save(_ d: Data) {
+    private static func put(_ a: String, _ d: Data) -> Bool {
+        let set: [String: Any] = [kSecValueData as String: d, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        let r = SecItemUpdate(key(a) as CFDictionary, set as CFDictionary)
+        return r == errSecSuccess || (r == errSecItemNotFound && SecItemAdd(key(a).merging(set) { $1 } as CFDictionary, nil) == errSecSuccess)
+    }
+    private static func del(_ a: String) { SecItemDelete(key(a) as CFDictionary) }
+    /// المؤشر: الجهة، عدد القطع، الحجم
+    private static func head() -> (String, Int, Int)? {
+        guard let h = get("head").map({ String(decoding: $0, as: UTF8.self) })?.split(separator: "|"), h.count == 3, let n = Int(h[1]), let z = Int(h[2]) else { return nil }
+        return (String(h[0]), n, z)
+    }
+    static func load() -> Snapshot? {
+        if let (s, n, z) = head() {
+            var all = Data(); for i in 0..<n { guard let p = get("\(s)\(i)") else { break }; all += p }
+            if all.count == z, let d = try? (all as NSData).decompressed(using: .zlib) as Data, let r = Snapshot.read(d) { return r }
+        }
+        return get("mind").flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }.flatMap(Snapshot.read)
+    }
+    static func save(_ s: Snapshot, done: @escaping @Sendable (Bool, Bool) -> Void) {
         q.async {
-            guard let z = try? (d as NSData).compressed(using: .zlib) as Data else { return }
-            let set: [String: Any] = [kSecValueData as String: z, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-            if SecItemUpdate(key() as CFDictionary, set as CFDictionary) == errSecItemNotFound { SecItemAdd(key().merging(set) { $1 } as CFDictionary, nil) }
+            guard let (raw, whole) = s.fit(12_000_000), let z = try? (raw as NSData).compressed(using: .zlib) as Data else { done(false, false); return }
+            let old = head(), side = old?.0 == "a" ? "b" : "a"
+            let n = (z.count + piece - 1) / piece
+            for i in 0..<n where !put("\(side)\(i)", z.subdata(in: (i * piece)..<min(z.count, (i + 1) * piece))) { done(false, false); return }
+            guard put("head", Data("\(side)|\(n)|\(z.count)".utf8)) else { done(false, false); return }
+            if let old { for i in 0..<old.1 { del("\(old.0)\(i)") } }
+            del("mind"); done(true, whole)
         }
     }
-    static func clear() { q.async { SecItemDelete(key() as CFDictionary) } }
+    static func clear() { q.async { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.abdelaziz.aqli.vault"] as CFDictionary) } }
 }
 
 /// يراقب تجمد الواجهة ويسجله في سجل التشخيص
@@ -130,7 +152,11 @@ enum Watch {
 struct ShareItem: Identifiable { let id = UUID(); let value: Any }
 struct ShareSheet: UIViewControllerRepresentable {
     let value: Any
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [value], applicationActivities: nil) }
+    var done: (() -> Void)?
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let c = UIActivityViewController(activityItems: [value], applicationActivities: nil)
+        c.completionWithItemsHandler = { _, ok, _, _ in if ok { done?() } }; return c
+    }
     func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }
 /// استيراد بالنسخ فقط: الفتح في المكان لا يعمل على جهازه
@@ -151,6 +177,22 @@ struct FilePicker: UIViewControllerRepresentable {
 
 #if DEBUG
 enum Demo {
+    /// الخزنة: -vault1 يملأ ويحفظ، ثم يُحذف التطبيق ويُثبت، و-vault2 يتأكد أن كل شيء رجع
+    @MainActor static func vault(_ a: AppModel) async {
+        func out(_ s: String) { try? s.write(toFile: "/tmp/aqli-vault.txt", atomically: true, encoding: .utf8) }
+        if AppModel.args.contains("-vault1") {
+            a.add(Fact(text: "علامة الخزنة 77"))
+            a.mind.docs.append(Doc(name: "ملف كبير", text: (0..<90_000).map { _ in String(Int.random(in: 1000...99999)) }.joined(separator: " ")))
+            var c = Chat(); c.title = "محادثة الخزنة"; c.msgs = [Msg(mine: true, text: "مرحبا")]; a.chat = c; a.chats = [c]; a.chat.skill = nil
+            for _ in 0..<40 { try? await Task.sleep(for: .seconds(1)); if a.vaultAt != nil { break } }
+            try? await Task.sleep(for: .seconds(8))
+            out("حُفظ \(a.vaultAt != nil)\n" + a.report)
+        } else {
+            let big = a.mind.docs.first { $0.name == "ملف كبير" }?.text.count ?? 0
+            let f = AppModel.fromDisk().flatMap { try? Data(contentsOf: $0) }.flatMap(Snapshot.read)
+            out("رجع \(a.back) علامة \(a.mind.facts.contains { $0.text.contains("77") }) ملف \(big) محادثات \(a.chats.map(\.title)) مهارات \(a.mind.skills.count) اختصار \(f?.mind.facts.count ?? -1)\n" + a.report)
+        }
+    }
     /// محادثة آلية متكررة بلا أداة اختبار، لكشف تجمد الواجهة
     @MainActor static func auto(_ a: AppModel) async {
         a.mind.prefs.welcomed = true; a.newChat()

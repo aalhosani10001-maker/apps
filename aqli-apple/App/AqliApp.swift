@@ -33,7 +33,7 @@ struct RootView: View {
             if p == .active { app.wake() }
         }
         #if DEBUG
-        .task { if AppModel.args.contains("-auto") { await Demo.auto(app) } }
+        .task { if AppModel.args.contains(where: { $0.hasPrefix("-vault") }) { await Demo.vault(app) } else if AppModel.args.contains("-auto") { await Demo.auto(app) } }
         #endif
         .onOpenURL { app.open($0) }
         .fullScreenCover(isPresented: Binding(get: { !app.mind.prefs.welcomed }, set: { _ in })) { WelcomeView().environmentObject(app).environmentObject(Downloads.shared).arabicScreen() }

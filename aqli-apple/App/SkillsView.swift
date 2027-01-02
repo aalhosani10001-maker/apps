@@ -6,22 +6,36 @@ struct SkillsView: View {
     @State private var add = false
     @State private var pick = false
     @State private var paste = false
+    @State private var q = ""
+    private static let order = ["مهاراتك", "الكتابة", "العربية", "الترجمة", "البحث", "الإدارة", "الإعلام", "التفكير", "التطوير", "الحياة"]
+    private var groups: [(String, [Skill])] {
+        let f = Arabic.fold(q), all = app.mind.skills.filter { f.isEmpty || Arabic.fold($0.name + " " + $0.about).contains(f) }
+        let d = Dictionary(grouping: all) { $0.id.hasPrefix("base.") ? $0.group ?? "مهاراتك" : "مهاراتك" }
+        return d.sorted { (Self.order.firstIndex(of: $0.key) ?? 99, $0.key) < (Self.order.firstIndex(of: $1.key) ?? 99, $1.key) }.map { ($0.key, $0.value) }
+    }
 
     var body: some View {
         Screen(title: "المهارات") {
             IconButton(icon: "plus", label: "أضف مهارة", on: true) { add = true }
         } content: {
             Text("يختار المهارة المناسبة من كلامك وحده، أو ثبّتها أنت من زر الإضافة في المحادثة.").font(.subheadline).foregroundStyle(Color.soft)
-            ForEach(app.mind.skills) { s in
-                HStack(spacing: 12) {
-                    Button { edit = s } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(s.name).font(.headline)
-                            if !s.about.isEmpty { Text(s.about).font(.subheadline).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.leading) }
-                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    Toggle(s.name, isOn: Binding(get: { s.on }, set: { v in if let i = app.mind.skills.firstIndex(where: { $0.id == s.id }) { app.mind.skills[i].on = v } })).labelsHidden().tint(Color.solid)
-                }.panel(14)
+            Field(title: "", hint: "ابحث في المهارات", text: $q)
+            ForEach(groups, id: \.0) { g, list in
+                Text(g).font(.title3.bold()).padding(.top, 10).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
+                        if i > 0 { Divider().overlay(Color.line) }
+                        HStack(spacing: 12) {
+                            Button { edit = s } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(s.name).font(.headline)
+                                    if !s.about.isEmpty { Text(s.about).font(.subheadline).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.leading) }
+                                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            Toggle("تفعيل \(s.name)", isOn: Binding(get: { s.on }, set: { v in if let i = app.mind.skills.firstIndex(where: { $0.id == s.id }) { app.mind.skills[i].on = v } })).labelsHidden().tint(Color.solid)
+                        }.padding(.vertical, 12)
+                    }
+                }.padding(.horizontal, 14).background(Color.card, in: .rect(cornerRadius: 18))
             }
         }
         .sheet(item: $edit) { SkillSheet(s: $0).environmentObject(app).arabicScreen() }

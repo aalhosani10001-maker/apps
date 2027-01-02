@@ -27,6 +27,7 @@ struct Skill: Codable, Identifiable, Equatable {
     /// كلمات تستدعي المهارة وحدها
     var words: [String] = []
     var body: String
+    var group: String?
     var on = true
     var builtin = false
 }

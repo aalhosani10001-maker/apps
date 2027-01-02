@@ -11,8 +11,11 @@ struct SettingsView: View {
     @State private var wipe = false
     enum Pick: String, Identifiable { case backup, brain; var id: String { rawValue } }
 
-    var body: some View {
-        Screen(title: "العقل") { EmptyView() } content: {
+    private var main: some View {
+        #if DEBUG
+        if AppModel.args.contains("-end") { return AnyView(ScrollView { BackupCard(share: $share) {}.padding(18) }.background(Color.page)) }
+        #endif
+        return AnyView(Screen(title: "العقل") { EmptyView() } content: {
             if case .failed(let w) = app.brain { Text("لم يعمل العقل: \(w). جرب إعادة فتح التطبيق، أو اختر «العقل السريع».").panel() }
             ForEach(Downloads.list) { BrainRow(file: $0.file, about: $0.about, size: $0.size) }
             ForEach(others, id: \.self) { BrainRow(file: $0, about: "أضفته أنت", size: nil) }
@@ -30,19 +33,18 @@ struct SettingsView: View {
             }.panel()
             Toggle(isOn: $app.mind.prefs.autoLearn) { VStack(alignment: .leading, spacing: 3) { Text("يتعلم من كلامك وحده"); Text("يحفظ ما تذكره عن نفسك وعملك، ويخبرك كل مرة.").font(.footnote).foregroundStyle(Color.soft) } }.tint(Color.solid).panel()
 
-            head("نسخة من ذاكرته")
-            Text("فيها المعلومات والتصحيحات والملفات والمهارات. احفظها في مكان آمن لأنها غير مقفلة.").font(.subheadline).foregroundStyle(Color.soft)
-            HStack(spacing: 10) {
-                MainButton(title: "احفظ نسخة", icon: "square.and.arrow.up", quiet: true) { if let u = app.backup() { share = ShareItem(value: u) } }
-                MainButton(title: "استرجع", icon: "square.and.arrow.down", quiet: true) { pick = .backup }
-            }
+            head("حفظ المخ")
+            BackupCard(share: $share) { pick = .backup }
 
             head("إذا واجهت مشكلة")
             MainButton(title: "انسخ سجل التشخيص", icon: "stethoscope", quiet: true) { UIPasteboard.general.string = app.report; app.toast = "نُسخ. أرسله لكلود" }
             MainButton(title: "امسح كل ما تعلمه", icon: "trash", quiet: true) { wipe = true }
             Text("النسخة \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(.footnote).foregroundStyle(Color.soft).frame(maxWidth: .infinity)
-        }
-        .sheet(item: $share) { ShareSheet(value: $0.value).presentationDetents([.medium, .large]) }
+        })
+    }
+    var body: some View {
+        main
+        .sheet(item: $share) { ShareSheet(value: $0.value, done: { app.wentOut() }).presentationDetents([.medium, .large]) }
         .sheet(item: $pick) { p in FilePicker(types: [.item]) { u in
             if p == .backup { app.open(u) } else if u.pathExtension.lowercased() == "gguf" { down.adopt(u) } else { app.toast = "هذا ليس ملف عقل" }
         }.ignoresSafeArea() }
@@ -56,6 +58,43 @@ struct SettingsView: View {
     }
     private var others: [String] { Array(Set(down.files + Array(down.going.keys)).filter { f in !Downloads.list.contains { $0.file == f } }).sorted() }
     private func head(_ t: String) -> some View { Text(t).font(.title3.bold()).padding(.top, 14).accessibilityAddTraits(.isHeader) }
+}
+
+/// ثلاث طبقات: داخل الجهاز دائماً، نسخة خارجية، ونسخة يومية وحدها
+struct BackupCard: View {
+    @EnvironmentObject private var app: AppModel
+    @Binding var share: ShareItem?
+    let restore: () -> Void
+    @State private var how = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            line("checkmark.shield.fill", Color.good, "إذا انمسح التطبيق", app.vaultAt.map { "محفوظ وحده في خزنة الآيفون، \(ago($0)). ثبّت التطبيق من جديد بنفس حساب التوقيع ويرجع كل شيء." } ?? "يُحفظ وحده في خزنة الآيفون بعد أول استخدام.")
+            Divider().overlay(Color.line)
+            line(app.due || app.outAt == nil ? "exclamationmark.triangle.fill" : "checkmark.shield.fill", app.due || app.outAt == nil ? Color.accent : Color.good, "إذا غيّرت الجوال أو ضاع", app.outAt.map { "آخر نسخة خارجية \(ago($0))." } ?? "لا توجد نسخة خارجية بعد. احفظ واحدة في الملفات على السحابة، وافتحها في الجوال الجديد.")
+            HStack(spacing: 10) {
+                MainButton(title: "احفظ نسخة", icon: "square.and.arrow.up") { if let u = app.backup() { share = ShareItem(value: u) } else { app.toast = "تعذر تجهيز النسخة" } }
+                MainButton(title: "استرجع", icon: "square.and.arrow.down", quiet: true, action: restore)
+            }
+            Button { how = true } label: { Text("خلّه يحفظ نسخة كل يوم وحده").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.plain)
+            Text("في النسخة المعلومات والتصحيحات والملفات والمهارات والمحادثات، بلا قفل. لا ترسلها لأحد. العقل نفسه ينزل من جديد.").font(.footnote).foregroundStyle(Color.soft)
+        }
+        .panel()
+        .sheet(isPresented: $how) {
+            Sheet(title: "نسخة كل يوم") {
+                Text("تضبطها مرة واحدة من تطبيق الاختصارات الموجود في الآيفون:").foregroundStyle(Color.soft)
+                ForEach(Array(["افتح تطبيق الاختصارات، ثم تبويب الأتمتة، واضغط زر الإضافة.", "اختر «وقت من اليوم»، وحدد وقتاً مثل 9 مساءً، يومياً، واختر التشغيل الفوري بلا سؤال.", "أضف إجراءً، وابحث عن «نسخة من مخ عقلي».", "أضف بعده إجراء «حفظ ملف»، واختر مجلداً في السحابة، وأوقف «اسأل أين تحفظ».", "احفظ، ثم شغّلها مرة بيدك لتتأكد أن الملف ظهر."].enumerated()), id: \.offset) { i, t in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) { Text("\(i + 1)").font(.headline).foregroundStyle(Color.accent); Text(t) }.panel(14)
+                }
+            }.arabicScreen()
+        }
+    }
+    private func ago(_ d: Date) -> String {
+        let n = Int(Date().timeIntervalSince(d) / 86400)
+        return Date().timeIntervalSince(d) < 120 ? "الآن" : n == 0 ? "اليوم" : n == 1 ? "أمس" : n == 2 ? "قبل يومين" : n < 11 ? "قبل \(n) أيام" : "قبل \(n) يوماً"
+    }
+    private func line(_ i: String, _ c: Color, _ t: String, _ s: String) -> some View {
+        HStack(alignment: .top, spacing: 12) { Image(systemName: i).foregroundStyle(c).font(.title3); VStack(alignment: .leading, spacing: 3) { Text(t).font(.headline); Text(s).font(.subheadline).foregroundStyle(Color.soft) } }.accessibilityElement(children: .combine)
+    }
 }
 
 struct BrainRow: View {
@@ -110,6 +149,7 @@ struct BrainNotice: View {
 struct WelcomeView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var down: Downloads
+    @State private var pick = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -119,6 +159,11 @@ struct WelcomeView: View {
                 line("brain", "يتعلم منك", "قل له «تذكر أن…» أو صحح له، فيلتزم.")
                 line("wand.and.stars", "يتطور", "أضف له مهارات وملفات وعقولاً أحدث.")
                 line("globe", "يبحث إذا طلبت", "لا يلمس الإنترنت إلا إذا قلت له ابحث.")
+                if app.back {
+                    HStack(alignment: .top, spacing: 12) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good); Text("رجعت ذاكرتك السابقة: \(app.mind.facts.count) معلومة، \(app.mind.docs.count) ملف، \(app.chats.count) محادثة.") }.panel(14)
+                } else {
+                    Button { pick = true } label: { Text("عندي نسخة من مخ سابق").font(.headline).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.plain)
+                }
                 if down.files.isEmpty {
                     Text("ينزل العقل مرة واحدة: 4.2 قيقا. الأفضل على واي فاي.").font(.subheadline).foregroundStyle(Color.soft)
                     MainButton(title: "نزّل العقل وابدأ") { down.start(Downloads.list[0].file); app.mind.prefs.welcomed = true }
@@ -127,6 +172,7 @@ struct WelcomeView: View {
             }
             .padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
         }.foregroundStyle(Color.ink).background(Color.page.ignoresSafeArea())
+        .sheet(isPresented: $pick) { FilePicker { app.open($0) }.ignoresSafeArea() }
     }
     private func line(_ i: String, _ t: String, _ s: String) -> some View {
         HStack(alignment: .top, spacing: 16) { Image(systemName: i).font(.title3).foregroundStyle(Color.accent).frame(width: 30); VStack(alignment: .leading, spacing: 2) { Text(t).font(.headline); Text(s).foregroundStyle(Color.soft) } }.accessibilityElement(children: .combine)

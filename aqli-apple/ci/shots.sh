@@ -28,6 +28,17 @@ shot() { local n=$1; shift; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; s
 sleep 15
 for T in 0 1 2 3; do shot a$T -demo -tab $T; done
 xcrun simctl ui "$UDID" appearance dark; for T in 0 3; do shot b$T -demo -tab $T; done; xcrun simctl ui "$UDID" appearance light
+xcrun simctl launch "$UDID" $BID -demo -end > /dev/null; sleep 7; xcrun simctl io "$UDID" screenshot "$SHOTS/a5.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
+# الخزنة: حفظ، حذف التطبيق، تثبيت، استرجاع
+xcrun simctl uninstall "$UDID" $BID; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" $A
+for V in 1 2; do
+  rm -f /tmp/aqli-vault.txt; xcrun simctl launch "$UDID" $BID -vault$V > /dev/null
+  for i in $(seq 1 40); do [ -f /tmp/aqli-vault.txt ] && break; sleep 2; done; sleep 2
+  cp /tmp/aqli-vault.txt "$SHOTS/vault$V.txt"; xcrun simctl io "$UDID" screenshot "$SHOTS/w$V.png" 2>/dev/null; xcrun simctl terminate "$UDID" $BID
+  [ $V = 1 ] && { xcrun simctl uninstall "$UDID" $BID; xcrun simctl install "$UDID" $A; }
+done
+find build/sim/Build/Products -path '*Aqli.app/Metadata.appintents*' | head -3 > "$SHOTS/intents.txt"
+[ -f ci/SHORT ] && exit 0
 # QUICK: بحث واحد كامل داخل التطبيق فقط
 if [ -f ci/QUICK ]; then
   rm -f /tmp/aqli-auto.txt; xcrun simctl launch "$UDID" $BID -auto -search > /dev/null

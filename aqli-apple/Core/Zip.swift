@@ -58,6 +58,8 @@ enum SkillFile {
     /// ملف نصي بترويسة (name, description, words) أو بدونها
     static func parse(_ text: String, file: String) -> Skill? {
         var head: [String: String] = [:], body = text.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        // نُسخت من المحادثة داخل كتلة كود
+        if body.hasPrefix("```"), let n = body.firstIndex(of: "\n") { body = String(body[body.index(after: n)...]); if let e = body.range(of: "```", options: .backwards) { body = String(body[..<e.lowerBound]) }; body = body.trimmingCharacters(in: .whitespacesAndNewlines) }
         if body.hasPrefix("---\n"), let e = body.range(of: "\n---", range: body.index(body.startIndex, offsetBy: 3)..<body.endIndex) {
             var key = ""
             for l in body[..<e.lowerBound].split(separator: "\n").dropFirst() {
@@ -76,7 +78,7 @@ enum SkillFile {
         if latin(name), let t = title, !latin(t) { name = t }
         let id = "user." + Arabic.words(head["name"] ?? name).joined(separator: "-")
         let words = (head["words"] ?? head["triggers"] ?? "").split(whereSeparator: { "،,".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        return Skill(id: id, name: String(name.prefix(60)), about: String((head["description"] ?? "").prefix(600)), words: words, body: body)
+        return Skill(id: id, name: String(name.prefix(60)), about: String((head["description"] ?? "").prefix(600)), words: words, body: body, group: head["group"])
     }
 
     static func load(_ data: Data, file: String) -> [Skill] {

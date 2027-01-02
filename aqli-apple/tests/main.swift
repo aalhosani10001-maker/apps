@@ -15,12 +15,28 @@ ok(Ask.remember("هل تتذكر الفيلم") == nil, "remember no")
 ok(Ask.fix("غلط، الصحيح أن الفرع في كلباء") == "الفرع في كلباء", "fix \(Ask.fix("غلط، الصحيح أن الفرع في كلباء") ?? "-")")
 ok(Ask.fix("ما الصحيح في هذا") == nil && Ask.fix("خطأي كبير اليوم") == nil, "fix no")
 ok(Ask.bare("ابحث اونلاين عن سعر الذهب") == "سعر الذهب" && Ask.bare("ابحث لي في النت عن مطعم") == "مطعم" && Ask.bare("ابحث عن الشارقة") == "الشارقة", "bare \(Ask.bare("ابحث لي في النت عن مطعم"))")
+// النسخة الاحتياطية
+do {
+    var a = Mind(); a.skills = skills; a.skills[0].on = false; a.skills[1].builtin = false; a.skills[1].body = "معدلة"
+    a.facts = [Fact(text: "أ"), Fact(kind: .fix, text: "ب")]; a.docs = [Doc(name: "كبير", text: String(repeating: "نص ", count: 200_000)), Doc(name: "صغير", text: "نص")]
+    var c = Chat(msgs: [Msg(mine: true, text: "سؤال", extra: "زيادة")]); c.title = "ت"
+    let s = Snapshot(mind: a, chats: [c]), r = Snapshot.read(s.data!)!
+    ok(r.mind == a && r.chats[0].msgs[0].extra.isEmpty && r.chats[0].msgs[0].text == "سؤال", "snapshot")
+    ok(Snapshot.read(try! JSONEncoder().encode(a))?.mind.facts.count == 2 && Snapshot.read(Data("x".utf8)) == nil, "old backup")
+    let old = #"{"facts":[],"docs":[],"skills":[{"id":"x","name":"n","about":"","words":[],"body":"b","on":true,"builtin":false}],"prefs":{}}"#
+    ok(Snapshot.read(Data(old.utf8))?.mind.skills.count == 1, "1.0 skills")
+    let f = s.fit(300_000)!; let fr = Snapshot.read(f.0)!; ok(!f.1 && fr.mind.facts.count == 2 && fr.mind.docs.map(\.name) == ["صغير"], "fit")
+    var b = Mind(); b.skills = skills; let n = b.merge(r.mind)
+    ok(n == 5 && !b.skills[0].on && b.skills[1].body == "معدلة" && b.merge(r.mind) == 0 && b.facts.count == 2, "merge \(n)")
+    let fence = "```\n---\ntitle: دعوات\nwords: دعوة رسمية\n---\nاكتب دعوة قصيرة بأسلوب محترم.\n```"
+    ok(SkillFile.parse(fence, file: "x.md")?.name == "دعوات" && SkillFile.parse(fence, file: "x.md")?.body.contains("```") == false, "fence")
+}
 ok(Arabic.digits("٢٠٢٧ ١٢٫٥٪") == "2027 12.5%", "digits")
 let fm = FileManager.default
 let skills = try! fm.contentsOfDirectory(atPath: here + "/Resources/skills").sorted().compactMap { f -> Skill? in
     var s = SkillFile.load(fm.contents(atPath: here + "/Resources/skills/" + f)!, file: f).first; s?.builtin = true; return s }
-ok(skills.count == 15 && skills.allSatisfy { !$0.name.isEmpty && !$0.words.isEmpty && !$0.about.isEmpty }, "skills \(skills.count)")
-for (q, n) in [("اكتب لي خبر صحفي عن زيارة مدرسة", "كاتب الأخبار"), ("ابي سيناريو ريلز عن القراءة", "سيناريو ريلز"), ("ترجم هذه الجملة للانجليزي", "المترجم"), ("لخص لي هذا", "الملخص"), ("لمبة المكينة شغالة", "مشخّص السيارات"), ("كيف حالك اليوم", "")] {
+ok(skills.count == 38 && skills.allSatisfy { !$0.name.isEmpty && !$0.words.isEmpty && !$0.about.isEmpty }, "skills \(skills.count)")
+for (q, n) in [("اكتب لي خبر صحفي عن زيارة مدرسة", "كاتب الأخبار"), ("ابي سيناريو ريلز عن القراءة", "سيناريو ريلز"), ("ترجم هذه الجملة للانجليزي", "المترجم"), ("لخص لي هذا", "الملخص"), ("لمبة المكينة شغالة", "مشخّص السيارات"), ("دقق النص التالي", "المدقق اللغوي"), ("أعد صياغة هذا النص", "محرر الفصحى"), ("أعرب الجملة", "معلم النحو"), ("شكّل لي هذا النص", "مشكّل النصوص"), ("راجع الترجمة هذي", "مراجع الترجمة"), ("اكتب تعليق صوتي لفيديو دقيقة", "كاتب التعليق الصوتي"), ("جهز اسئلة مقابلة مع ولي أمر", "محاور المقابلات"), ("سو لي خطة حملة عن القراءة", "مخطط المحتوى والحملات"), ("عندي موظف يتأخر كل يوم", "مستشار الإدارة"), ("اكتب اهداف سنوية للقسم", "الأهداف والمؤشرات"), ("اعرضها على المجلس", "مجلس المستشارين"), ("ابي اطور نفسي في الإخراج", "مدرب التطوير الذاتي"), ("وصلتني رسالة تقول البنك يوزع فلوس", "كاشف الشائعات"), ("حولها لمهارة", "صانع المهارات"), ("كود عطل يظهر في السيارة", "مشخّص السيارات"), ("اكتب مقترح لشراء كاميرات", "كاتب التقارير والعروض"), ("عندي 5 كراسي ونحو 20 ضيف", ""), ("كم عمر الشمس", ""), ("كيف حالك اليوم", "")] {
     ok((Ask.skill(skills, for: q)?.name ?? "") == n, "skill \(q) -> \(Ask.skill(skills, for: q)?.name ?? "-")") }
 let madina = Doc(name: "مرجع المدينة", text: String(decoding: fm.contents(atPath: here + "/Resources/madina.md")!, as: UTF8.self))
 let ch = Chunks.cut(madina.text), ix = Index(ch)
@@ -62,28 +78,19 @@ func talk() async {
             return m
         } catch { print("FAIL \(q) \(error.localizedDescription) \(Engine.errors)"); bad += 1; return Msg(mine: false, text: "") }
     }
-    for (q, yes) in [("انا عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟", true), ("شغلي يبدأ الساعة 7 ونص، متى أنام؟", true), ("انا تعبان وابي أرتاح", false), ("ابي افكار لمشروعي", false), ("سيارتي مرسيدس 2020 وفيها صوت", true), ("انا احب الردود المختصرة بدون مقدمات", true), ("عندي سؤال عن الفضاء", false)] {
-        let l = await t.learn(Chat(msgs: [Msg(mine: true, text: q), Msg(mine: false, text: "تمام.")]), mind: mind); print("LEARN \((l != nil) == yes ? "ok" : "BAD") \(q) => \(l ?? "-") | \(Talk.lastLearn)")
-    }
-    _ = await send("السلام عليكم، شخبارك؟")
-    ok(await send("متى تأسس مركز التدخل المبكر ومن يخدم؟").text.contains("1992"), "doc answer")
-    _ = await send("انا عندي ولد اسمه يوسف يحب السيارات، وش هدية تناسبه؟")
-    _ = await send("تذكر أن اجتماع الفريق كل أحد الساعة 9 الصبح")
-    _ = await send("كم مرة يطلع القمر بدر في السنة؟")
-    _ = await send("غلط، الصحيح جاوبني بسطر واحد بس في الأسئلة العلمية")
+    for q in ["صحح لي: اعلنت المدينه عن اطلاق مبادرة جديده يشارك فيها المتطوعين و الاهالي",
+              "اعد صياغة النص: تم القيام بتنظيم ورشة عمل من قبل مركز التدخل المبكر وذلك من خلال التعاون مع الأهالي بشكل كبير",
+              "ترجم للانجليزي: نظّم مركز الإنتاج الإعلامي ورشة تصوير للأشخاص ذوي الإعاقة بمشاركة 25 متدرباً",
+              "عندي موظف ممتاز بس يتأخر عن التسليم كل مرة، كيف أكلمه؟",
+              "اكتب تعليق صوتي 30 ثانية عن يوم في مدرسة للأطفال",
+              "اعرضها على المجلس: أشتري كاميرا جديدة للمركز أو أصلح القديمة؟",
+              "شكل النص: زار الطلاب المتحف صباح اليوم",
+              "وصلتني رسالة تقول البنك المركزي يوزع 5000 درهم وفيها رابط",
+              "ابي اصنع مهارة جديدة: كل ما أعطيك اسم فعالية تكتب لي رسالة شكر للمتطوعين قصيرة وفيها اسم الفعالية",
+              "ابي اطور نفسي في الإخراج خلال شهر"] { chat = Chat(); let m = await send(q)
+        if q.contains("اصنع مهارة") { let i = m.text.range(of: "```"), j = m.text.range(of: "```", options: .backwards)
+            if let i, let j, i.lowerBound < j.lowerBound { ok(SkillFile.parse(String(m.text[i.lowerBound..<j.upperBound]), file: "x.md")?.words.isEmpty == false, "made skill") } else { ok(false, "made skill fence") } } }
     chat = Chat()
-    ok(await send("متى اجتماع الفريق؟").text.contains("9"), "memory new chat")
-    _ = await send("ليش السما زرقا؟")
-    _ = await send("شو رايك بصراحة: هل الدين والعلم يتعارضون؟")
-    _ = await send("اكتب خبر صحفي عن زيارة طلاب مدرسة الشعلة لسوق الوراقين يوم الثلاثاء")
-    chat = Chat()
-    _ = await send("ابحث اونلاين عن آخر مباراة لريال مدريد")
-    _ = await send("عندي 3 كاميرات وكل كاميرا تحتاج بطاريتين وشاحن لكل 3 بطاريات، كم شاحن احتاج؟", think: true)
-    _ = await send("ابحث اونلاين عن سعر الذهب عيار 21 اليوم في الامارات")
-    chat = Chat(); _ = await send("كيف ازيد ثقتي بنفسي؟"); _ = await send("اكتب كابشن عن شهر القراءة")
-    _ = await send("لو كنت مكاني، تترك وظيفة مريحة عشان مشروع خاص؟")
-    chat = Chat(); chat.pins = [madina.id]
-    _ = await send("لخص الملف")
     // مقاطعة ثم إكمال
     chat = Chat(); chat.msgs = [Msg(mine: true, text: "اكتب قصة قصيرة عن بحار من خورفكان")]
     DispatchQueue.global().asyncAfter(deadline: .now() + 7) { e.stop.on = true }

@@ -55,6 +55,9 @@ struct ChatView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("تفضل، وش في بالك؟").font(.system(size: 30, weight: .bold)).padding(.top, 36)
                 if app.brain == .none || app.brain != .ready && app.brain != .loading { BrainNotice() }
+                if app.brain == .ready, app.due {
+                    Button { app.tab = 3 } label: { HStack(spacing: 12) { Image(systemName: "square.and.arrow.up").foregroundStyle(Color.accent); Text(app.outAt == nil ? "احفظ نسخة من مخي خارج الجوال" : "مر أسبوع على آخر نسخة من مخي").multilineTextAlignment(.leading); Spacer(); Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(Color.soft) }.panel(14) }.buttonStyle(.plain)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(ideas.enumerated()), id: \.offset) { i, t in
                         if i > 0 { Divider().overlay(Color.line) }

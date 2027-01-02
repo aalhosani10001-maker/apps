@@ -35,14 +35,17 @@ final class AppModel: ObservableObject {
             m = try? JSONDecoder().decode(Mind.self, from: d)
             if m == nil { try? d.write(to: root.appendingPathComponent("mind-broken.json")); note("ملف الذاكرة لم يُقرأ وحُفظت نسخة منه") }
         }
-        if m == nil, let c = Vault.load(), let v = try? JSONDecoder().decode(Mind.self, from: c) { m = v; m?.prefs.model = ""; note("استُرجعت الذاكرة من خزنة الآيفون") }
+        var saved: Snapshot?
+        if m == nil, let v = Vault.load() { saved = v; m = v.mind; m?.prefs.model = ""; m?.prefs.welcomed = false; back = true; note("استُرجعت الذاكرة من خزنة الآيفون") }
         mind = Self.fresh(m ?? Mind(), first: m == nil)
         ready = true
         for f in (try? FileManager.default.contentsOfDirectory(at: chatDir, includingPropertiesForKeys: nil)) ?? [] {
             if let d = try? Data(contentsOf: f), let c = try? JSONDecoder().decode(Chat.self, from: d) { chats.append(c) }
         }
+        if let s = saved { for c in s.chats where !chats.contains(where: { $0.id == c.id }) { chats.append(c); keepChat(c) } }
         chats.sort { $0.at > $1.at }
         if let c = chats.first, Date().timeIntervalSince(c.at) < 6 * 3600 { chat = c }
+        if Self.args.contains("-end") { tab = 3 }
         if let i = Self.args.firstIndex(of: "-tab"), Self.args.indices.contains(i + 1) { tab = Int(Self.args[i + 1]) ?? 0 }
         #if DEBUG
         if Self.args.contains("-demo") { Demo.fill(self) }
@@ -89,20 +92,40 @@ final class AppModel: ObservableObject {
             try? await Task.sleep(for: .milliseconds(350)); if Task.isCancelled { return }
             AppModel.write(m, f)
         }
+        vaultSoon()
     }
+    /// آخر حفظ في خزنة الآيفون، وآخر نسخة خرجت من الجهاز
+    @Published var vaultAt = UserDefaults.standard.object(forKey: "vaultAt") as? Date
+    @Published var outAt = UserDefaults.standard.object(forKey: "outAt") as? Date
+    /// رجعت الذاكرة من الخزنة عند أول تشغيل بعد التثبيت
+    private(set) var back = false
+    private var vaulting: Task<Void, Never>?
+    private func vaultSoon() {
+        vaulting?.cancel()
+        vaulting = Task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { vault() } }
+    }
+    private func vault(then: (@MainActor () -> Void)? = nil) {
+        vaulting?.cancel(); vaulting = nil
+        Vault.save(Snapshot(mind: mind, chats: chats)) { ok, whole in Task { @MainActor in
+            if ok { self.vaultAt = Date(); UserDefaults.standard.set(self.vaultAt, forKey: "vaultAt"); if !whole { self.note("الخزنة: النسخة أكبر من الحد، حُفظ الأهم") } } else { self.note("تعذر الحفظ في الخزنة") }
+            then?()
+        } }
+    }
+    func wentOut() { outAt = Date(); UserDefaults.standard.set(outAt, forKey: "outAt"); toast = "حُفظت النسخة خارج التطبيق" }
+    /// مضى أسبوع على آخر نسخة خارجية وفي الذاكرة ما يستحق
+    var due: Bool { mind.facts.count > 5 && Date().timeIntervalSince(outAt ?? .distantPast) > 7 * 86400 }
     nonisolated private static func write(_ m: Mind, _ f: URL) {
         guard let d = try? JSONEncoder().encode(m) else { return }
         try? d.write(to: f, options: .atomic)
-        var small = m; small.docs = m.docs.filter { $0.text.count < 20000 }
-        if let s = try? JSONEncoder().encode(small), s.count < 900_000 { Vault.save(s) }
     }
     private func saveChat() {
         guard !chat.msgs.isEmpty else { return }
         chat.at = Date()
         if let i = chats.firstIndex(where: { $0.id == chat.id }) { chats.remove(at: i) }
         chats.insert(chat, at: 0)
-        if let d = try? JSONEncoder().encode(chat) { try? d.write(to: chatDir.appendingPathComponent(chat.id.uuidString + ".json"), options: .atomic) }
+        keepChat(chat); vaultSoon()
     }
+    private func keepChat(_ c: Chat) { if let d = try? JSONEncoder().encode(c) { try? d.write(to: chatDir.appendingPathComponent(c.id.uuidString + ".json"), options: .atomic) } }
     func delete(_ c: Chat) {
         chats.removeAll { $0.id == c.id }; try? FileManager.default.removeItem(at: chatDir.appendingPathComponent(c.id.uuidString + ".json"))
         if chat.id == c.id { chat = Chat() }
@@ -147,12 +170,12 @@ final class AppModel: ObservableObject {
     /// النظام يمنع معالج الرسوم في الخلفية: نوقف الكتابة ونحفظ ما كُتب
     func rest() {
         pending?.cancel(); Self.write(mind, mindFile)
-        guard busy else { return }
-        hold = UIApplication.shared.beginBackgroundTask { [weak self] in self?.release() }
-        engine.stop.on = true
+        release(); hold = UIApplication.shared.beginBackgroundTask { [weak self] in self?.release() }
+        if busy { engine.stop.on = true }
+        vault { if !self.busy { self.release() } }
     }
     private func release() { if hold != .invalid { UIApplication.shared.endBackgroundTask(hold); hold = .invalid } }
-    func wake() { if case .failed = brain { loadBrain() } }
+    func wake() { outAt = UserDefaults.standard.object(forKey: "outAt") as? Date; if case .failed = brain { loadBrain() } }
 
     // MARK: المحادثة
     func send(_ text: String) {
@@ -251,7 +274,7 @@ final class AppModel: ObservableObject {
         let ext = u.pathExtension.lowercased()
         if ext == "gguf" { Downloads.shared.adopt(u); return }
         guard let d = try? Data(contentsOf: u) else { toast = "تعذر فتح الملف"; return }
-        if ext == "json", let m = try? JSONDecoder().decode(Mind.self, from: d) { merge(m); return }
+        if ["json", "aqli"].contains(ext), let s = Snapshot.read(d) { merge(s); return }
         if ["skill", "zip"].contains(ext) || (ext == "md" && String(decoding: d.prefix(4), as: UTF8.self).hasPrefix("---")) { teach(d, u.lastPathComponent); tab = 2; return }
         keep(u, d) { _ in self.tab = 1 }
     }
@@ -265,13 +288,11 @@ final class AppModel: ObservableObject {
         if s.id.hasPrefix("base.") { UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "gone") ?? []) + [s.id], forKey: "gone") }
         mind.skills.removeAll { $0.id == s.id }; if chat.skill == s.id { chat.skill = nil }
     }
-    func merge(_ m: Mind) {
-        var n = 0
-        for f in m.facts where !mind.facts.contains(where: { $0.text == f.text }) { mind.facts.append(f); n += 1 }
-        for d in m.docs where !mind.docs.contains(where: { $0.name == d.name && $0.text == d.text }) { mind.docs.append(d); n += 1 }
-        for s in m.skills where !mind.skills.contains(where: { $0.id == s.id }) { mind.skills.append(s); n += 1 }
-        if mind.prefs.tone.isEmpty { mind.prefs.tone = m.prefs.tone }
-        toast = n == 0 ? "كل ما في النسخة موجود عندي" : "أضفت \(n) من النسخة"
+    func merge(_ s: Snapshot) {
+        var n = mind.merge(s.mind)
+        for c in s.chats where !chats.contains(where: { $0.id == c.id }) { chats.append(c); keepChat(c); n += 1 }
+        chats.sort { $0.at > $1.at }; mind.prefs.welcomed = true; vaultSoon()
+        toast = n == 0 ? "كل ما في النسخة موجود عندي" : "رجعت ذاكرتي: \(mind.facts.count) معلومة و\(mind.docs.count) ملف و\(chats.count) محادثة"
     }
     /// يقرأ الملف ويحفظ نصه في الذاكرة
     func keep(_ u: URL, _ d: Data, done: @escaping @MainActor (Doc) -> Void) {
@@ -285,11 +306,19 @@ final class AppModel: ObservableObject {
             mind.docs.insert(doc, at: 0); toast = "حفظت «\(name)»"; done(doc)
         }
     }
-    func backup() -> URL? {
+    func backup() -> URL? { Self.file(Snapshot(mind: mind, chats: chats)) }
+    nonisolated static func file(_ s: Snapshot) -> URL? {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("ذاكرة عقلي \(f.string(from: Date())).json")
-        guard let d = try? JSONEncoder().encode(mind), (try? d.write(to: u)) != nil else { return nil }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("مخ عقلي \(f.string(from: Date())).json")
+        guard let d = s.data, (try? d.write(to: u, options: .atomic)) != nil else { return nil }
         return u
+    }
+    /// يقرأ من الملفات مباشرة بلا تحميل العقل، للاختصارات
+    nonisolated static func fromDisk() -> URL? {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Aqli")
+        guard let d = try? Data(contentsOf: root.appendingPathComponent("mind.json")), let m = try? JSONDecoder().decode(Mind.self, from: d) else { return nil }
+        let c = ((try? FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("chats"), includingPropertiesForKeys: nil)) ?? []).compactMap { try? JSONDecoder().decode(Chat.self, from: Data(contentsOf: $0)) }
+        return file(Snapshot(mind: m, chats: c))
     }
     var report: String {
         "عقلي \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\nالعقل: \(mind.prefs.model) \(brain)\nالذاكرة: \(mind.facts.count) معلومة، \(mind.docs.count) ملف، \(mind.skills.count) مهارة\nالمتاح: \(os_proc_available_memory() / 1_048_576)\nآخر تجمد: \(UserDefaults.standard.string(forKey: "lastHang") ?? "لا يوجد")\nآخر عطل: \(UserDefaults.standard.string(forKey: "lastCrash") ?? "لا يوجد")\n\n" + log.joined(separator: "\n") + "\n" + Engine.errors
