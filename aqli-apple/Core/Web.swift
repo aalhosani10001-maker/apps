@@ -53,7 +53,20 @@ enum Web {
         rss(try await get("https://www.bing.com/search?format=rss&setlang=ar&cc=AE&q=" + enc(q)))
     }
     static func news(_ q: String) async throws -> [Hit] {
-        rss(try await get("https://www.bing.com/news/search?format=rss&setlang=ar&cc=AE&q=" + enc(q)))
+        rss(try await get("https://news.google.com/rss/search?hl=ar&gl=AE&ceid=AE:ar&q=" + enc(q))).map { var h = $0; h.text = ""; return h }
+    }
+    static func bingPage(_ q: String) async throws -> [Hit] {
+        let h = try await get("https://www.bing.com/search?setlang=ar&q=" + enc(q))
+        return h.components(separatedBy: "<li class=\"b_algo\"").dropFirst().compactMap { b in
+            guard let m = b.all("<h2[^>]*>.*?<a[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>").first else { return nil }
+            var u = m[1].entities
+            if let c = u.all("[?&]u=a1([^&]+)").first?[1] {
+                var x = c.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/"); while x.count % 4 != 0 { x += "=" }
+                if let d = Data(base64Encoded: x) { u = String(decoding: d, as: UTF8.self) }
+            }
+            guard u.hasPrefix("http") else { return nil }
+            return Hit(title: m[2].plain, url: u, text: b.all("<p[^>]*>(.*?)</p>").first?[1].plain ?? "")
+        }
     }
     static func rss(_ x: String) -> [Hit] {
         x.all("<item>(.*?)</item>").compactMap { m in
@@ -94,7 +107,11 @@ enum Web {
             .filter { $0.count > 45 && $0.count < 3000 && seen.insert($0).inserted }.joined(separator: "\n")
     }
 
-    static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "news", "latest"]) }
+    private static let rfc: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; return f }()
+    private static func stamp(_ s: String) -> Date { rfc.date(from: s) ?? .distantPast }
+    private static func day(_ s: String) -> String { rfc.date(from: s).map { Talk.today($0) } ?? s }
+
+    static func isNews(_ q: String) -> Bool { !Set(Arabic.words(q)).isDisjoint(with: ["خبر", "اخبار", "اليوم", "امس", "عاجل", "اخر", "احدث", "جديد", "نتيجه", "مباراه", "سعر", "اسعار", "الان", "حاليا", "news", "latest"]) }
 
     static func search(_ q: String, budget: Int = 6500) async -> Found {
         var log = "البحث: \(q)\n", hits: [Hit] = []
@@ -102,23 +119,23 @@ enum Web {
             do { let h = try await f(); log += "\(name): \(h.count)\n"; for x in h where !hits.contains(where: { $0.url == x.url }) { hits.append(x) } }
             catch { log += "\(name): \(error.localizedDescription)\n" }
         }
-        if isNews(q) { await add("أخبار") { Array(try await news(q).prefix(5)) } }
-        await add("دك") { Array(try await duck(q).prefix(6)) }
-        if hits.count < 4 { await add("بنق") { Array(try await bing(q).prefix(6)) } }
-        // نتائج لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
         let want = Set(Arabic.terms(q))
-        let good = hits.filter { !want.isDisjoint(with: Arabic.terms($0.title + " " + $0.text)) }
-        hits = good
+        // نتيجة لا تشترك مع السؤال بكلمة واحدة على الأقل لا تفيد
+        func tidy() { hits = hits.filter { !want.isDisjoint(with: Arabic.terms($0.title + " " + $0.text)) } }
+        await add("بنق") { Array(try await bing(q).prefix(5)) }; tidy()
+        if hits.count < 3 { await add("بنق 2") { Array(try await bingPage(q).prefix(5)) }; tidy() }
+        if hits.count < 3 { await add("دك") { Array(try await duck(q).prefix(5)) }; tidy() }
+        if isNews(q) || hits.count < 2 { await add("أخبار") { Array(try await news(q).sorted { stamp($0.date) > stamp($1.date) }.prefix(6)) }; tidy() }
         if hits.count < 2 { await add("ويكيبيديا") { try await wiki(q) } }
-        hits = Array(hits.prefix(6))
+        hits = Array(hits.prefix(10))
         // نقرأ أول 3 صفحات معاً ونأخذ أقرب المقاطع
         let pages = await withTaskGroup(of: (Int, String).self) { g -> [Int: String] in
-            for (i, h) in hits.prefix(3).enumerated() { g.addTask { (i, (try? await get(h.url)).map(page) ?? "") } }
+            for (i, h) in hits.enumerated().filter({ !$0.element.url.contains("news.google.com") }).prefix(3) { g.addTask { (i, (try? await get(h.url)).map(page) ?? "") } }
             var o: [Int: String] = [:]; for await (i, t) in g { o[i] = t }; return o
         }
         var notes = "", left = budget
         for (i, h) in hits.enumerated() {
-            var t = "[\(i + 1)] \(h.title)" + (h.date.isEmpty ? "" : " — \(h.date)") + "\n" + String(h.text.prefix(500))
+            var t = "[\(i + 1)] \(h.title)" + (h.date.isEmpty ? "" : " — \(day(h.date))") + (h.text.isEmpty ? "" : "\n" + String(h.text.prefix(500)))
             if let p = pages[i], !p.isEmpty {
                 let c = Chunks.cut(p, size: 600)
                 let best = Index(c).find(q + " " + h.title, top: 3, cover: 0.15).map(\.at).sorted()
