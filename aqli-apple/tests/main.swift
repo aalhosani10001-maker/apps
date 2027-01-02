@@ -69,6 +69,15 @@ do {
     ok(Office.slides(sample).count == 5 && Office.slides(sample)[0].cover, "slides \(Office.slides(sample).count)")
 }
 
+// الفحوص الحسابية
+ok(Check.sums("بنود: كاميرات 90000 درهم، إضاءة 40,000 درهم، صوت 35000 درهم. المجموع 250000 درهم.").first?.contains("165000") == true, "sum inline")
+ok(Check.sums("| البند | القيمة |\n|---|---|\n| أ | 100 |\n| ب | 50 |\n| المجموع | 150 |").isEmpty && Check.sums("أ: 100\nب: 50\nالإجمالي: 160").count == 1 && Check.sums("أ 2 ألف، ب 3 آلاف. الإجمالي 275 ألف").isEmpty, "sum table")
+ok(Check.dates("مدة المشروع 6 أشهر تبدأ في 1 فبراير 2027. ينتهي التركيب في 30 سبتمبر 2027.").count == 1, "dates")
+let rep = Check.once((1...4).map { "القسم \($0)\nمعلومة \($0). هذه جملة طويلة مكررة لا تضيف شيئاً للقارئ في كل قسم." }.joined(separator: "\n")); ok(rep.notes.count == 1 && rep.text.contains("معلومة 4") && rep.text.components(separatedBy: "جملة طويلة").count == 2, "once")
+ok(Check.trim("# أ\nنص\n## ب\n- [لا يوجد شيء]\n## ج\n- نقطة\n## د", first: false) == "## أ\nنص\n## ج\n- نقطة", "trim \(Check.trim("# أ\nنص\n## ب\n- [لا يوجد شيء]\n## ج\n- نقطة\n## د", first: false))")
+ok(Ask.skill(skills, for: "اكتب رد بالموافقة على التغطية، والبث المباشر ما نقدر عليه")?.name == "كاتب الإيميلات", "reply skill")
+ok(Ask.unsure("المدرب غير مذكور في النتائج") && !Ask.unsure("مدربه مورينيو [1]"), "unsure 2")
+ok(Talk.agenda([Todo(text: "س", due: Date().addingTimeInterval(-3 * 86400)), Todo(text: "ص", due: nil)]).contains("**متأخر**"), "agenda groups")
 // البحث الحقيقي
 ok(Friends.pick(Friend.known[0], ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-flash-image", "gemma-4"]) == "gemini-3.8-flash", "pick")
 let sem = DispatchSemaphore(value: 0)
@@ -114,7 +123,7 @@ func talk() async {
     كما نرجو تأكيد توفر بث مباشر.
     مع التحية، ريم خالد، رئيسة قسم الأنشطة
     """
-    _ = await send(mail); _ = await send("اكتب رد بالموافقة على التغطية، والبث المباشر ما نقدر عليه")
+    _ = await send(mail); let rp = await send("اكتب رد بالموافقة على التغطية، والبث المباشر ما نقدر عليه"); ok(rp.text.contains("ريم") && rp.text.contains("البث"), "reply")
     let now = Date()
     for x in [mail, "ذكرني بكرة الساعة 5 العصر أتصل بالمهندس سيد", "ذكرني الأحد الجاي أسلم التقرير لمنى"] { let l = await t.todos(x, now: now); print("مهام: " + l.map { "\($0.text) / \($0.who) / \(Ask.when($0))" }.joined(separator: " || ")); ok(!l.isEmpty, "todos model") ; mind.todos += l }
     // خلاصة المحادثة ثم حذفها والرجوع لها
@@ -123,13 +132,13 @@ func talk() async {
     let back = await send("كلمتك قبل عن فعالية الأسرة، كم مصور طلبوا؟"); ok(back.text.contains("مصور") && (back.text.contains("اثن") || back.text.contains("2")), "recall after delete")
     chat = Chat(); _ = await send("شو عندي هالأسبوع؟")
     // تحرٍّ بدل «ما أعرف»
-    chat = Chat(); let w1 = await send("من هو مدرب ريال مدريد الحالي؟"); print("trust \(w1.sources.map { Web.trust($0.url) })")
+    chat = Chat(); let w1 = await send("من هو مدرب ريال مدريد الحالي؟"); ok(w1.text.contains("مورينيو"), "coach"); print("trust \(w1.sources.map { Web.trust($0.url) })")
     chat = Chat(); let w2 = await send("كم رسوم تجديد رخصة القيادة في الشارقة؟"); ok(!w2.sources.isEmpty, "auto web")
     chat = Chat(); _ = await send("شو معنى مبدأ باريتو؟", web: .off)
     // ملف طويل فيه أخطاء مزروعة
     let long = (1...9).map { i in "القسم \(i): \(["الملخص", "الميزانية", "الفريق", "المعدات", "الجدول الزمني", "المخاطر", "التدريب", "الشركاء", "التوصيات"][i - 1])\n" + ["يهدف مشروع تطوير الاستوديو إلى رفع طاقة الإنتاج. الميزانية المعتمدة 250000 درهم، ومدة المشروع 6 أشهر تبدأ في 1 فبراير 2027.", "بنود الميزانية: كاميرات 90000 درهم، إضاءة 40000 درهم، صوت 35000 درهم، تأثيث 60000 درهم، تدريب 50000 درهم. المجموع 250000 درهم.", "يتكون الفريق من مدير مشروع ومهندس صوت ومصورين. لم يُحدد مدير المشروع بعد.", "ثلاث كاميرات سينمائية وعدساتها، وخمس وحدات إضاءة، وطاولة صوت رقمية.", "ينتهي التركيب في 30 سبتمبر 2027، ثم التشغيل التجريبي لمدة شهر.", "أهم المخاطر تأخر التوريد. لا توجد خطة بديلة حتى الآن.", "يتدرب 12 موظفاً على مدى أسبوعين قبل التشغيل.", "تم الاتفاق مع مورد واحد دون عروض منافسة.", "نوصي باعتماد المشروع فوراً."][i - 1] + "\n" + String(repeating: "يوضح هذا القسم التفاصيل التنظيمية المرتبطة بالعمل اليومي داخل الاستوديو وآلية التنسيق بين الأقسام بما يضمن سير العمل وفق الخطة المعتمدة من الإدارة. ", count: 9) }.joined(separator: "\n\n")
     let f = Doc(name: "مشروع الاستوديو", text: long); mind.docs.append(f)
-    chat = Chat(); chat.pins = [f.id]; let an = await send("حلل الملف"); ok(an.text.contains("275000") || an.text.contains("275,000") || an.text.contains("المجموع"), "analysis sum")
+    chat = Chat(); chat.pins = [f.id]; let an = await send("حلل الملف"); ok(an.text.contains("275000") || an.text.contains("275,000") || an.text.contains("المجموع"), "analysis sum"); ok(an.text.contains("275"), "analysis real sum")
     chat = Chat(); let pz = await send("سو لي عرض باوربوينت عن مشروع تطوير الاستوديو: الميزانية 275 ألف، 6 أشهر، 3 كاميرات، تدريب 12 موظف، المطلوب اعتماد الميزانية"); try? Office.powerpoint(pz.text).write(to: URL(fileURLWithPath: out + "/b.pptx")); ok(Office.slides(pz.text).count >= 5, "model slides \(Office.slides(pz.text).count)")
     let short = Doc(name: "مسودة", text: String(long.prefix(4200))); mind.docs.append(short)
     chat = Chat(); chat.pins = [short.id]; let rw = await send("صيغ الملف بشكل رسمي مرتب"); try? Office.word(rw.text).write(to: URL(fileURLWithPath: out + "/b.docx")); ok(rw.text.count > 800, "rewrite")

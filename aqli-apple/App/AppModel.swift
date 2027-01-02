@@ -49,7 +49,7 @@ final class AppModel: ObservableObject {
         if let s = saved { for c in s.chats where !chats.contains(where: { $0.id == c.id }) { chats.append(c); keepChat(c) } }
         chats.sort { $0.at > $1.at }
         if let c = chats.first, Date().timeIntervalSince(c.at) < 6 * 3600 { chat = c }
-        if Self.args.contains("-end") { tab = 4 }
+        if Self.args.contains("-end") || Self.args.contains("-friends") { tab = 4 }
         if let i = Self.args.firstIndex(of: "-tab"), Self.args.indices.contains(i + 1) { tab = Int(Self.args[i + 1]) ?? 0 }
         #if DEBUG
         if Self.args.contains("-demo") { Demo.fill(self) }
@@ -192,10 +192,12 @@ final class AppModel: ObservableObject {
     }
     /// يخرج الرد ملفاً
     func export(_ m: Msg, _ k: Ask.File) -> URL? {
-        let t = Office.title(Block.parse(m.text), chat.title.isEmpty ? "مستند" : chat.title)
+        // ملاحظات المراجعة له هو، لا تدخل الملف
+        let body = m.text.components(separatedBy: "\n").filter { !$0.contains(Ask.review) }.joined(separator: "\n")
+        let t = Office.title(Block.parse(body), chat.title.isEmpty ? "مستند" : chat.title)
         let name = String(t.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\n#&'")).joined(separator: " ").prefix(50)).trimmingCharacters(in: .whitespaces)
         let u = FileManager.default.temporaryDirectory.appendingPathComponent((name.isEmpty ? "مستند" : name) + (k == .word ? ".docx" : k == .slides ? ".pptx" : ".pdf"))
-        let d = k == .word ? Office.word(m.text) : k == .slides ? Office.powerpoint(m.text) : Printer.pdf(Office.html(m.text))
+        let d = k == .word ? Office.word(body) : k == .slides ? Office.powerpoint(body) : Printer.pdf(Office.html(body))
         do { try d.write(to: u, options: .atomic); return u } catch { toast = "تعذر إنشاء الملف"; return nil }
     }
 

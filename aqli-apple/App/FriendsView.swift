@@ -13,6 +13,7 @@ struct FriendsCard: View {
             Button { open = Friend(id: "x." + UUID().uuidString, name: "", base: "https://", page: "", free: false, about: "أضفته أنت") } label: { Text("أضف ذكاءً آخر").font(.subheadline.bold()).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.plain)
         }
         .padding(.horizontal, 14).background(Color.card, in: .rect(cornerRadius: 18))
+        .onAppear { if AppModel.args.contains("-link") { open = app.friends.first } }
         .sheet(item: $open) { FriendSheet(f: $0).environmentObject(app).arabicScreen() }
     }
     private func row(_ f: Friend) -> some View {

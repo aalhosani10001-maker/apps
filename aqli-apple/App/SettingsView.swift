@@ -13,6 +13,7 @@ struct SettingsView: View {
 
     private var main: some View {
         #if DEBUG
+        if AppModel.args.contains("-friends") { return AnyView(ScrollView { FriendsCard().padding(18) }.background(Color.page)) }
         if AppModel.args.contains("-end") { return AnyView(ScrollView { BackupCard(share: $share) {}.padding(18) }.background(Color.page)) }
         #endif
         return AnyView(Screen(title: "العقل") { EmptyView() } content: {
@@ -161,7 +162,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Image("Mark").resizable().scaledToFit().frame(width: 84, height: 84).clipShape(.rect(cornerRadius: 20)).accessibilityHidden(true).padding(.top, 44)
                 Text("عقلك الخاص، داخل جهازك").font(.system(size: 32, weight: .bold))
-                line("lock", "خاص", "كلامك وملفاتك لا تخرج من الآيفون.")
+                line("lock", "خاص", "ذاكرتك وملفاتك لا تخرج من الآيفون. يخرج سؤالك فقط عند البحث.")
                 line("brain", "يتعلم منك", "قل له «تذكر أن…» أو صحح له، فيلتزم.")
                 line("wand.and.stars", "يتطور", "أضف له مهارات وملفات وعقولاً أحدث.")
                 line("globe", "يتحرى", "يتحرى من مصادر موثوقة بدل أن يقول لا أعرف.")
