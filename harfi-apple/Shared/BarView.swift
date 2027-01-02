@@ -65,6 +65,8 @@ final class BarView: UIView {
         paint()
     }
 
+    var texts: [String] { items.map(\.text) }
+    func tap(text: String) { if let i = items.firstIndex(where: { $0.text == text }) { tap(i) } }
     private func tap(_ i: Int) {
         if searching { if results.indices.contains(i) { onPick?(Guess(text: results[i], cost: 0, completion: false, emoji: true)) }; return }
         if items.indices.contains(i) { onPick?(items[i]) }
@@ -87,6 +89,8 @@ final class BarView: UIView {
             b.accessibilityLabel = g.text
             b.setTitleColor(g.correction ? theme.onAccent(cfg) : theme.text.withAlphaComponent(0.9), for: .normal)
             b.titleLabel?.font = .systemFont(ofSize: g.emoji ? 22 : 16, weight: g.correction ? .bold : .regular)
+            if g.mail { b.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium) }
+            b.titleLabel?.lineBreakMode = g.mail ? .byTruncatingMiddle : .byTruncatingTail
             b.backgroundColor = g.correction ? theme.accent(cfg) : theme.special
         }
         setNeedsLayout()
@@ -105,10 +109,14 @@ final class BarView: UIView {
             for i in 0..<8 { slots[i].frame = CGRect(x: x0 + w * 0.36 + CGFloat(i) * c, y: 2, width: c, height: h - 4) }
             return
         }
-        let n = max(1, items.count), c = w / CGFloat(n)
-        for i in 0..<8 {
-            slots[i].frame = CGRect(x: x0 + CGFloat(i) * c + 2.5, y: py, width: c - 5, height: ph)
+        // الإيميل أطول من الكلمة فيأخذ مساحة أكبر
+        let weights = items.map { $0.mail && !$0.text.hasPrefix("@") ? CGFloat(1.9) : 1 }
+        let c = w / max(1, weights.reduce(0, +))
+        var x = x0
+        for (i, k) in weights.enumerated() where i < slots.count {
+            slots[i].frame = CGRect(x: x + 2.5, y: py, width: max(0, k * c - 5), height: ph)
             slots[i].layer.cornerRadius = ph / 2
+            x += k * c
         }
     }
 }

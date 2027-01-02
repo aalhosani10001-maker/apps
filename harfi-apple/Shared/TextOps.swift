@@ -11,6 +11,15 @@ enum TextOps {
         c.isLetter || c == "'" || c == "’" || c == "-" || c == "\u{200C}" || c.unicodeScalars.allSatisfy { $0.properties.generalCategory == .nonspacingMark || $0.properties.generalCategory == .spacingMark }
     }
 
+    /// ما كُتب من إيميل قبل المؤشر: حروف إنجليزية وأرقام وعلامات الإيميل
+    static func mailToken(_ s: String) -> String {
+        String(s.reversed().prefix { $0.isASCII && ($0.isLetter || $0.isNumber || "._%+-@".contains($0)) }.reversed())
+    }
+    static func isMail(_ s: String) -> Bool {
+        s.range(of: #"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil
+    }
+    static let mailDomains = ["gmail.com", "hotmail.com", "outlook.com", "icloud.com", "yahoo.com", "live.com", "googlemail.com", "msn.com", "me.com", "proton.me"]
+
     /// آخر كلمة قبل المؤشر
     static func lastWord(_ s: String) -> String {
         // الكلمة تنتهي عند تغيّر الكتابة: «شيئاhello» كلمتان

@@ -21,11 +21,14 @@ struct Config: Codable, Equatable {
     var doubleSpace = true
     var spaceAfterPick = true
     var glide = true
+    var mailHelp = true
+    var emails: [String] = []   // الأحدث استعمالاً أولاً
     // المفاتيح
     var numberRow = true
     var hints = true
     var punctKey = true
     var emojiKey = true
+    var atKey = false
     var globeKey = false
     var popups = true
     var haptic = true
@@ -65,6 +68,28 @@ struct Config: Codable, Equatable {
 
     init() {}
 
+    /// رمز المفتاح. الأرقام مشتركة بين اللغات كلها لأنها نفس المفاتيح
+    func symbol(_ lang: String, _ key: String) -> String {
+        if let s = symbols[lang]?[key], !s.isEmpty { return s }
+        guard Layouts.digits.contains(key) else { return "" }
+        for l in langs + symbols.keys.sorted() { if let s = symbols[l]?[key], !s.isEmpty { return s } }
+        return ""
+    }
+    mutating func setSymbol(_ lang: String, _ key: String, _ value: String) {
+        let all = Layouts.digits.contains(key) ? Array(Set(langs + symbols.keys)) : [lang]
+        for l in all { symbols[l, default: [:]][key] = value.isEmpty ? nil : value }
+    }
+    /// إيميلاتي: المحفوظة، ثم ما وضعته في الاختصارات والرموز والردود
+    var knownMails: [String] {
+        var out: [String] = []
+        let extra = shortcuts.map(\.text) + symbols.keys.sorted().flatMap { l in symbols[l]!.sorted { $0.key < $1.key }.map(\.value) } + replies
+        for m in emails + extra {
+            let t = m.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.contains("@"), TextOps.isMail(t), !out.contains(where: { $0.lowercased() == t.lowercased() }) { out.append(t) }
+        }
+        return out
+    }
+
     /// يقبل ملفات النسخ الأقدم: أي قيمة ناقصة تأخذ الافتراضي
     static func decode(_ data: Data) -> Config? {
         guard let base = try? JSONEncoder().encode(Config()),
@@ -103,6 +128,7 @@ struct Config: Codable, Equatable {
         Group(title: "الكتابة الذكية", items: [
             Toggle(key: \.autocorrect, title: "التصحيح التلقائي", detail: "يصلح الخطأ عند المسافة، والحذف يرجّع كلمتك", icon: "checkmark.circle"),
             Toggle(key: \.learn, title: "تعلّم كلماتي", detail: "يحفظ أسماءك وعباراتك على جهازك فقط", icon: "brain"),
+            Toggle(key: \.mailHelp, title: "إكمال الإيميل", detail: "يقترح إيميلاتك فوق، ويكمل لك ما بعد @", icon: "envelope"),
             Toggle(key: \.glide, title: "الكتابة بالسحب", detail: "مرّر إصبعك على الحروف دون رفعه", icon: "scribble"),
             Toggle(key: \.autoCap, title: "حرف كبير أول الجملة", detail: "للإنجليزي واللغات المشابهة", icon: "textformat"),
             Toggle(key: \.doubleSpace, title: "مسافتان تضعان نقطة", detail: "اضغط المسافة مرتين لنهاية الجملة", icon: "smallcircle.filled.circle"),
@@ -112,6 +138,7 @@ struct Config: Codable, Equatable {
             Toggle(key: \.hints, title: "إظهار رموزي تحت الحروف", detail: "الرمز يعمل بالضغطة الطويلة حتى لو أخفيته", icon: "heart.square"),
             Toggle(key: \.punctKey, title: "مفتاح النقطة", detail: "الضغطة الطويلة تعطي بقية العلامات", icon: "ellipsis.rectangle"),
             Toggle(key: \.emojiKey, title: "مفتاح الإيموجي", detail: "يظهر بجانب المسافة", icon: "face.smiling.inverse"),
+            Toggle(key: \.atKey, title: "مفتاح @ تحت", detail: "يظهر بجانب المسافة، وتصغر المسافة قليلاً", icon: "at"),
             Toggle(key: \.globeKey, title: "مفتاح الكيبورد التالي", detail: "ينقلك لكيبورد آخر في الآيفون", icon: "globe"),
             Toggle(key: \.popups, title: "تكبير الحرف عند الضغط", detail: "يظهر الحرف فوق إصبعك", icon: "plus.magnifyingglass"),
             Toggle(key: \.haptic, title: "الاهتزاز", detail: "نبضة خفيفة مع كل ضغطة", icon: "iphone.radiowaves.left.and.right"),

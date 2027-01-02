@@ -106,6 +106,38 @@ enum SelfTest {
         reset("ar"); t.noFix = true; press("لاكن"); let sc = core.suggestionCount; press(" "); check("خانة البحث بلا تصحيح", "لاكن ")
         if sc == 0 { bad += 1 }
         out.append((sc > 0 ? "✓ " : "✗ ") + "كلمات خانة البحث \(sc)"); t.noFix = false
+        // الاختصارات الرقمية والإيميلات
+        func ok(_ name: String, _ c: Bool, _ info: String = "") { if !c { bad += 1 }; out.append((c ? "✓ " : "✗ ") + name + " | " + info) }
+        let m1 = "aziz.work@schs.ae", m2 = "aziz10@gmail.com"
+        func mine(_ c: inout Config) { c.shortcuts = [Shortcut(key: "1", text: m1), Shortcut(key: "2", text: m2), Shortcut(key: "سل", text: "السلام عليكم")]; c.symbols = ["ar": ["1": m1, "ح": "❤️"]] }
+        for l in ["ar", "en"] {
+            reset(l, mine); press("1"); ok("اختصار 1 يظهر فوق \(l)", core.suggestionTexts.contains(m1), core.suggestionTexts.joined(separator: "، "))
+            press(" "); check("اختصار 1 بالمسافة \(l)", m1 + " ")
+            press("⌫"); check("تراجع عن اختصار 1", "1")
+            let d = core.keys.keys.first { $0.kind == .digit && $0.base == "1" }
+            ok("رمز الرقم 1 في \(l)", d?.alts.first == m1 && d?.hint == m1, d?.alts.first ?? "لا شيء")
+            reset(l, mine); press("12 "); check("12 لا تتغير \(l)", "12 ")
+        }
+        reset("ar", mine); press("1"); core.tapSuggestion(m1); check("اختيار الاختصار", m1)
+        reset("ar", mine); press("عندي 1"); ok("اختصار وسط الكلام", core.suggestionTexts.contains(m1), core.suggestionTexts.joined(separator: "، "))
+        reset("en", mine); t.plain = true; t.mailField = true; core.sync(force: true)
+        ok("خانة إيميل فارغة", core.suggestionTexts.count == 2, core.suggestionTexts.joined(separator: "، "))
+        press("aziz1"); ok("خانة إيميل بعد حروف", core.suggestionTexts == [m2], core.suggestionTexts.joined(separator: "، "))
+        core.tapSuggestion(m2); check("اختيار الإيميل", m2); t.plain = false; t.mailField = false
+        reset("en", mine); press("send azi"); ok("الإيميل في محادثة عادية", core.suggestionTexts.contains(m1) && core.suggestionTexts.contains(m2) && core.suggestionTexts.count == 3, core.suggestionTexts.joined(separator: "، "))
+        core.tapSuggestion(m1); check("اختيار الإيميل وسط الكلام", "Send " + m1)
+        reset("en") { $0.learn = true; $0.autoCap = false }; press("teh@"); check("لا تصحيح قبل @", "teh@")
+        ok("ما بعد @", core.suggestionTexts.contains("@gmail.com") && core.suggestionTexts.count == 3, core.suggestionTexts.joined(separator: "، "))
+        press("ho"); ok("بعد @ho", core.suggestionTexts == ["@hotmail.com"], core.suggestionTexts.joined(separator: "، "))
+        core.tapSuggestion("@hotmail.com"); check("إكمال النطاق", "teh@hotmail.com")
+        ok("حفظ الإيميل", core.cfg.emails == ["teh@hotmail.com"], core.cfg.emails.joined())
+        press(" "); check("مسافة بعد الإيميل", "teh@hotmail.com ")
+        press("teh"); ok("يعرفه المرة القادمة", core.suggestionTexts.contains("teh@hotmail.com"), core.suggestionTexts.joined(separator: "، "))
+        reset("en") { $0.learn = true; $0.autoCap = false }; press("dont@scholl.ae "); check("إيميل مكتوب كاملاً بلا تصحيح", "dont@scholl.ae ")
+        ok("حفظ الإيميل المكتوب", core.cfg.emails == ["dont@scholl.ae"], core.cfg.emails.joined())
+        reset("ar") { $0.atKey = true }
+        if let k = core.keys.keys.first(where: { $0.value == "@" }) { core.keysTap(k, at: .zero) }; check("مفتاح @", "@")
+        reset("ar"); ok("مفتاح @ مخفي في الأصل", !core.keys.keys.contains { $0.value == "@" })
         // إعدادات النسخة القديمة تنتقل للشكل الجديد وتبقى رموز المستخدم
         let old = Config.decode(Data(#"{"theme":"gray","accent":"mono","corner":0.5,"symbols":{"ar":{"ش":"⭐️"}}}"#.utf8))
         let okOld = old?.accent == "mint" && old?.theme == "gray" && old?.symbols["ar"]?["ش"] == "⭐️"

@@ -188,7 +188,7 @@ struct SymbolsView: View {
                         HStack {
                             Text(k).font(.title3).frame(width: 40)
                             Image(systemName: "arrow.left").foregroundStyle(.secondary)
-                            Text(model.cfg.symbols[id]?[k] ?? "").font(.title3).lineLimit(1)
+                            Text(model.cfg.symbol(id, k)).font(.title3).lineLimit(1)
                             Spacer()
                             Button { set(k, "") } label: { Image(systemName: "trash").frame(width: 44, height: 44) }.foregroundStyle(.secondary).accessibilityLabel("حذف رمز \(k)")
                         }
@@ -200,14 +200,15 @@ struct SymbolsView: View {
             }
         }
     }
-    private var mine: [String] { (model.cfg.symbols[id] ?? [:]).keys.sorted() }
+    private var mine: [String] { Set((model.cfg.symbols[id] ?? [:]).keys).union(Layouts.digits.filter { !model.cfg.symbol(id, $0).isEmpty }).sorted() }
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("رمز الحرف «\(key)»").font(.headline)
                 Spacer()
-                if let c = model.cfg.symbols[id]?[key] {
+                let c = model.cfg.symbol(id, key)
+                if !c.isEmpty {
                     Text(c).font(.title2).lineLimit(1)
                     Button("إزالة", role: .destructive) { set(key, "") }.font(.subheadline)
                 }
@@ -216,7 +217,7 @@ struct SymbolsView: View {
                 ForEach(quick, id: \.self) { q in
                     Button { set(key, q) } label: {
                         Text(q).font(.title2).minimumScaleFactor(0.5).lineLimit(1).frame(maxWidth: .infinity).frame(height: 46)
-                            .background(model.cfg.symbols[id]?[key] == q ? Color.primary.opacity(0.2) : Color.page, in: .rect(cornerRadius: 11))
+                            .background(model.cfg.symbol(id, key) == q ? Color.primary.opacity(0.2) : Color.page, in: .rect(cornerRadius: 11))
                     }.foregroundStyle(.primary)
                 }
             }
@@ -229,12 +230,13 @@ struct SymbolsView: View {
         .padding(16).background(Color.card, in: .rect(cornerRadius: 20))
     }
     private func add() { if !text.isEmpty { set(key, text); text = "" } }
-    private func set(_ k: String, _ v: String) { model.cfg.symbols[id, default: [:]][k] = v.isEmpty ? nil : v }
+    private func set(_ k: String, _ v: String) { model.cfg.setSymbol(id, k, v) }
 }
 
 struct TextsView: View {
     @EnvironmentObject private var model: Model
     @State private var reply = ""
+    @State private var mail = ""
     var body: some View {
         Screen(title: "النصوص") { EmptyView() } content: {
             Section2(title: "اختصارات") {
@@ -249,6 +251,25 @@ struct TextsView: View {
                 }
                 Divider().padding(.leading, 14)
                 Button { model.cfg.shortcuts.append(Shortcut()) } label: { Label("إضافة اختصار", systemImage: "plus").frame(maxWidth: .infinity).frame(height: 50).contentShape(.rect) }.foregroundStyle(.primary).fontWeight(.semibold)
+            }
+            Section2(title: "إيميلاتي") {
+                Text("تظهر فوق الحروف أول ما تبدأ بكتابتها. وأي إيميل تكتبه كاملاً يُحفظ هنا.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                ForEach(model.cfg.emails, id: \.self) { m in
+                    Divider().padding(.leading, 14)
+                    HStack {
+                        Text(m).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                        Button { model.cfg.emails.removeAll { $0 == m } } label: { Image(systemName: "trash").frame(width: 40, height: 40) }.foregroundStyle(.secondary).accessibilityLabel("حذف")
+                    }.padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 6)
+                }
+                Divider().padding(.leading, 14)
+                HStack(spacing: 10) {
+                    TextField("أضف إيميلاً", text: $mail).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("إضافة") {
+                        let t = mail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        if !model.cfg.emails.contains(t) { model.cfg.emails.append(t) }
+                        mail = ""
+                    }.fontWeight(.semibold).disabled(!TextOps.isMail(mail.trimmingCharacters(in: .whitespacesAndNewlines)))
+                }.padding(14)
             }
             Section2(title: "ردود جاهزة") {
                 ForEach(model.cfg.replies, id: \.self) { r in

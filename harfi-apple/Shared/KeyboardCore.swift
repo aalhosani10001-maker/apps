@@ -17,6 +17,12 @@ protocol KeyTarget: AnyObject {
     func move(_ n: Int)
     func nextKeyboard()
     func hide()
+    var mailField: Bool { get }     // خانة إيميل أو اسم دخول
+    var blind: Bool { get }         // في الخانة نص لكن التطبيق لا يعطينا إياه
+}
+extension KeyTarget {
+    var mailField: Bool { false }
+    var blind: Bool { false }
 }
 
 final class KeyboardCore: UIView, KeysDelegate {
@@ -131,7 +137,8 @@ final class KeyboardCore: UIView, KeysDelegate {
 
     /// تغيّر النص أو المؤشر من خارجنا
     func sync(force: Bool = false) {
-        let t = target?.before ?? ""
+        let hidden = !force && !ctx.isEmpty && (target?.blind ?? false) && Date().timeIntervalSince(lastEdit) < 20
+        let t = hidden ? ctx : target?.before ?? ""
         // بعض التطبيقات تعيد جزءاً من النص فقط، وبعضها يتأخر لحظة بعد الكتابة السريعة
         let same = t == ctx || (!t.isEmpty && ctx.hasSuffix(t)) || (!ctx.isEmpty && t.hasSuffix(ctx))
         if !same, !force, Date().timeIntervalSince(lastEdit) < 0.15 {
@@ -141,6 +148,7 @@ final class KeyboardCore: UIView, KeysDelegate {
             return
         }
         if same { if !t.isEmpty { ctx = t } } else {
+            learnMail(TextOps.mailToken(ctx))
             ctx = t
             manualShift = false
             if touches.count != TextOps.lastWord(ctx).utf16.count { touches = [] }
@@ -194,6 +202,56 @@ final class KeyboardCore: UIView, KeysDelegate {
     private var canSuggest: Bool { !(target?.plain ?? false) && search == nil }
     private var canFix: Bool { canSuggest && !(target?.noFix ?? false) }
     var suggestionCount: Int { bar.count }
+    var suggestionTexts: [String] { bar.texts }
+    func tapSuggestion(_ s: String) { bar.tap(text: s) }
+
+    // MARK: الاختصارات والإيميلات
+    /// اختصار ينتهي عند المؤشر، حتى لو كان رقماً أو رمزاً مثل 1
+    private var shortcut: (typed: String, text: String)? {
+        guard search == nil, !glided, !ctx.isEmpty else { return nil }
+        for s in cfg.shortcuts where !s.key.isEmpty && !s.text.isEmpty && s.key.count <= ctx.count {
+            let typed = String(ctx.suffix(s.key.count))
+            guard typed.lowercased() == s.key.lowercased() else { continue }
+            if typed == word { return (typed, s.text) }
+            guard let b = ctx.dropLast(typed.count).last else { return (typed, s.text) }
+            if b.isWhitespace || b == "\u{FFFC}" || b.unicodeScalars.allSatisfy({ $0.properties.generalCategory == .format }) { return (typed, s.text) }
+        }
+        return nil
+    }
+    private func mailGuesses() -> [Guess] {
+        guard cfg.mailHelp, search == nil, !glided else { return [] }
+        let field = target?.mailField ?? false, tok = TextOps.mailToken(ctx), low = tok.lowercased()
+        guard field || tok.count >= 3 else { return [] }
+        let mine = cfg.knownMails
+        func whole(_ m: String) -> Guess { Guess(text: m, cost: 0, completion: true, over: tok, mail: true) }
+        guard let at = low.firstIndex(of: "@") else {
+            var hit = mine.filter { $0.lowercased().hasPrefix(low) }
+            if low.count >= 3 {
+                hit += mine.filter { m in !hit.contains(m) && m.lowercased().prefix { $0 != "@" }.split(whereSeparator: { "._-+".contains($0) }).contains { $0.hasPrefix(low) } }
+            }
+            return hit.prefix(field ? 3 : 2).map(whole)
+        }
+        let name = String(low[..<at]), dom = String(low[low.index(after: at)...])
+        guard !name.isEmpty, !dom.contains("@") else { return [] }
+        let saved = mine.filter { $0.lowercased().hasPrefix(low) && $0.lowercased() != low }.prefix(1)
+        var doms: [String] = []
+        for d in mine.compactMap({ $0.lowercased().split(separator: "@").last.map(String.init) }) + TextOps.mailDomains
+        where d.hasPrefix(dom) && d != dom && !doms.contains(d) && !saved.contains(where: { $0.lowercased() == name + "@" + d }) { doms.append(d) }
+        return saved.map(whole) + doms.prefix(3 - saved.count).map { Guess(text: "@" + $0, cost: 0, completion: true, over: "@" + dom, mail: true) }
+    }
+    /// يحفظ الإيميل بعد اكتماله ليقترحه المرة القادمة
+    private func learnMail(_ raw: String) {
+        guard cfg.mailHelp, cfg.learn, search == nil, raw.contains("@") else { return }
+        var m = raw.lowercased()
+        while m.hasSuffix(".") || m.hasSuffix("-") { m.removeLast() }
+        guard TextOps.isMail(m), let d = m.split(separator: "@").last else { return }
+        // «gmail.co» كتابة لم تكتمل
+        if TextOps.mailDomains.contains(where: { $0.hasPrefix(d) && $0 != d }) { return }
+        guard cfg.emails.first != m else { return }
+        cfg.emails = [m] + cfg.emails.filter { $0.lowercased() != m }.prefix(29)
+        cfg.updated = Date()
+        onConfig?(cfg)
+    }
 
     // MARK: الضغطات
     func keysFeedback() {
@@ -267,13 +325,19 @@ final class KeyboardCore: UIView, KeysDelegate {
 
     /// نهاية الكلمة: اختصار، ثم تصحيح، ثم تعلّم
     private func commitWord(tail: String) {
-        let w = word, prev = TextOps.previous(ctx, current: w)
+        // الاختصار الرقمي يتحول بالمسافة فقط، حتى لا يتغير «12» ولا رد «1» عند الإرسال
+        let sc = shortcut.flatMap { s in !rejected.contains(s.typed) && (tail == " " || s.typed == word) ? s : nil }
+        let w = sc?.typed ?? word, prev = TextOps.previous(ctx, current: w)
+        let mail = TextOps.mailToken(ctx)
+        // داخل إيميل أو اسم مستخدم: لا تصحيح ولا تعلّم كلمة
+        let inMail = mail.contains("@") || ["@", "_"].contains(tail) || (tail.count == 1 && tail.first!.isNumber)
+        if tail == " " || tail == "\n" { learnMail(mail) }
         undo = nil
         var put = w
         if !w.isEmpty, search == nil {
-            if let s = cfg.shortcuts.first(where: { !$0.key.isEmpty && $0.key == w }), !s.text.isEmpty, !rejected.contains(w) { put = s.text }
+            if let sc, !inMail { put = sc.text }
             else if glided { put = w }
-            else if canFix, cfg.autocorrect, !rejected.contains(w) {
+            else if canFix, !inMail, cfg.autocorrect, !rejected.contains(w) {
                 // المقترح محسوب مسبقاً لهذه الكلمة نفسها
                 if let g = pending { put = g.text }
             }
@@ -281,7 +345,7 @@ final class KeyboardCore: UIView, KeysDelegate {
         if put != w {
             replaceWord(w, with: put)
             undo = (w, put, tail)
-        } else if cfg.learn, canFix, !w.isEmpty { engine.learn(w, after: prev) }
+        } else if cfg.learn, canFix, !inMail, !w.isEmpty { engine.learn(w, after: prev) }
         rejected.remove(w)
         insert(tail)
         touches = []
@@ -302,7 +366,7 @@ final class KeyboardCore: UIView, KeysDelegate {
                 erase(u.put + u.tail)
                 insert(u.typed)
                 rejected.insert(u.typed)
-                if cfg.learn, !cfg.shortcuts.contains(where: { $0.key == u.typed }) { engine.learn(u.typed, after: "", force: true) }
+                if cfg.learn, !cfg.shortcuts.contains(where: { $0.key.lowercased() == u.typed.lowercased() }) { engine.learn(u.typed, after: "", force: true) }
                 touches = []
                 refreshBar()
                 return
@@ -326,7 +390,7 @@ final class KeyboardCore: UIView, KeysDelegate {
         refreshBar()
     }
     func keysDeleteEnded() {
-        if search == nil { ctx = target?.before ?? ctx }
+        if search == nil, !(target?.blind ?? false) { ctx = target?.before ?? ctx }
         autoShift()
         refreshBar()
     }
@@ -418,7 +482,13 @@ final class KeyboardCore: UIView, KeysDelegate {
         if let s = search { bar.search(s.query, s.results(), hint: s.hint); return }
         let plain = !canSuggest
         let w = word
-        guard !plain, cfg.suggestions || cfg.autocorrect else { bar.show([]); return }
+        let rtl = engine.lang.rtl
+        let sc = shortcut.map { [Guess(text: $0.text, cost: 0, completion: false, correction: true, over: $0.typed, mail: TextOps.isMail($0.text))] } ?? []
+        let mails = mailGuesses().filter { m in !sc.contains { $0.text == m.text } }
+        if plain || (!cfg.suggestions && !cfg.autocorrect) || TextOps.mailToken(ctx).contains("@") || (w.isEmpty && !(sc + mails).isEmpty) {
+            bar.show(Array((sc + mails).prefix(3)), rtl: rtl)
+            return
+        }
         if glided {
             bar.show(glideAlternatives.prefix(3).map { Guess(text: $0, cost: 0, completion: false, correction: $0 == w) }, rtl: engine.lang.rtl)
             return
@@ -436,13 +506,14 @@ final class KeyboardCore: UIView, KeysDelegate {
         let prev = TextOps.previous(ctx, current: w)
         let list = engine.guesses(w, prev: prev, touches: touches.count == w.utf16.count ? touches : nil, strength: canFix && cfg.autocorrect && !rejected.contains(w) ? cfg.strength : 0)
         pending = list.first { $0.correction && $0.text != w }
-        var show: [Guess] = []
-        if let s = cfg.shortcuts.first(where: { !$0.key.isEmpty && $0.key == w }) {
-            show.append(Guess(text: s.text, cost: 0, completion: false, correction: true))
-        }
+        var show = sc
         if let p = pending, show.isEmpty { show = [p, Guess(text: w, cost: 0, completion: false, literal: true)] }
         for g in list where show.count < 3 && !show.contains(where: { $0.text == g.text }) { show.append(g) }
         if show.isEmpty { show = [Guess(text: w, cost: 0, completion: false, literal: true)] }
+        if !mails.isEmpty {   // كلمة واحدة ثم الإيميلات
+            bar.show(Array((show.prefix(1) + mails).prefix(3)), rtl: rtl)
+            return
+        }
         if cfg.emojiSuggest, let e = Emoji.shared.forWord(engine.low(w)) {
             if show.count > 2 { show.removeLast() }
             show.append(Guess(text: e, cost: 0, completion: false, emoji: true))
@@ -453,6 +524,17 @@ final class KeyboardCore: UIView, KeysDelegate {
     private func pick(_ g: Guess) {
         keysFeedback()
         if let s = search { insertPlain(g.text); s.used(g.text); return }
+        if let old = g.over {
+            undo = nil
+            replaceWord(old, with: g.text)
+            learnMail(TextOps.mailToken(ctx))
+            touches = []; glided = false; autoSpaced = false
+            // لا مسافة بعد الإيميل: خانات الدخول ترفضها
+            if cfg.spaceAfterPick, !g.mail, canSuggest { insert(" "); autoSpaced = true }
+            autoShift()
+            refreshBar()
+            return
+        }
         let w = word, prev = TextOps.previous(ctx, current: w)
         undo = nil
         if g.emoji {
@@ -561,8 +643,9 @@ final class KeyboardCore: UIView, KeysDelegate {
         if let l = UserDefaults.standard.string(forKey: "lang"), cfg.langs.contains(l) { engine.use(l) }
         engine.reload()
         generator.prepare()
+        ctx = ""
         capture(force: false)
         sync()
     }
-    func disappeared() { keys.cancelAll(); engine.flush() }
+    func disappeared() { learnMail(TextOps.mailToken(ctx)); keys.cancelAll(); engine.flush() }
 }

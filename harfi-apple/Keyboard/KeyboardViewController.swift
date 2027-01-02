@@ -76,6 +76,12 @@ final class KeyboardViewController: UIInputViewController, KeyTarget {
         default: return p.isSecureTextEntry ?? false
         }
     }
+    var mailField: Bool {
+        if textDocumentProxy.keyboardType == .emailAddress { return true }
+        guard let c = textDocumentProxy.textContentType else { return false }
+        return c == .emailAddress || c == .username
+    }
+    var blind: Bool { before.isEmpty && after.isEmpty && selected.isEmpty && textDocumentProxy.hasText }
     var noFix: Bool { textDocumentProxy.autocorrectionType == .no }
     var sentences: Bool { ![.some(.none), .some(.allCharacters)].contains(textDocumentProxy.autocapitalizationType) && !plain && !noFix }
     var returnTitle: String {

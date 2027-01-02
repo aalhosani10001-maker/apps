@@ -7,6 +7,8 @@ struct Guess: Equatable {
     var correction = false   // هذا ما سيوضع عند المسافة
     var literal = false      // ما كتبه المستخدم حرفياً
     var emoji = false
+    var over: String? = nil  // النص الذي يحل محله عند الاختيار (اختصار أو إيميل)
+    var mail = false
 }
 
 /// غلاف المحرك: قاموس لكل لغة + التصحيحات الثابتة + ما تعلّمه من المستخدم

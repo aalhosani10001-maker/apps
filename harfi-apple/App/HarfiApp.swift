@@ -135,7 +135,8 @@ final class TextTarget: NSObject, KeyTarget, UITextViewDelegate {
     var before: String { text(view?.beginningOfDocument, view?.selectedTextRange?.start) }
     var after: String { text(view?.selectedTextRange?.end, view?.endOfDocument) }
     var selected: String { view?.selectedTextRange.flatMap { view?.text(in: $0) } ?? "" }
-    var plain: Bool { false }
+    var plain = false
+    var mailField = false
     var noFix = false
     var sentences: Bool { true }
     var returnTitle: String { "" }
@@ -253,6 +254,14 @@ struct LiveKeyboard: UIViewRepresentable {
         c.keys.picked = picked
         c.keys.onPick = onPick.map { f in { k in f(k.base) } }
         if Args.has("-gifs"), c.panel == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if c.panel == nil { let p = GifPanel(core: c, query: Args.value("-gq") ?? ""); c.open(p); if let g = Args.value("-gg").flatMap(Int.init) { p.go(g) } } } }
+        if let s = Args.value("-say"), context.coordinator.text.isEmpty {
+            let b = context.coordinator
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                c.change { $0.emails = ["abdelaziz.media@gmail.com", "abdelaziz@example.ae"]; $0.atKey = Args.has("-at") }
+                if let l = Args.value("-lang") { c.use(lang: l) }
+                b.text = s; c.sync(force: true)
+            }
+        }
         if let d = Args.value("-hold"), onPick == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { c.keys.demoHold(d) } }
         if c.cfg != cfg { c.apply(cfg) } else { c.keys.setNeedsDisplay() }
     }

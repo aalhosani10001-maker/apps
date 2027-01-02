@@ -148,13 +148,13 @@ final class KeysView: UIView {
     }
 
     private func digit(_ s: String) -> Key {
-        let mine = cfg.symbols[lang.id]?[s] ?? ""
+        let mine = cfg.symbol(lang.id, s)
         return Key(kind: .digit, label: s, value: s, hint: mine, alts: (mine.isEmpty ? [] : [mine]) + (Layouts.digitAlts[s] ?? []), base: s)
     }
     private func letter(_ r: Int, _ c: Int) -> Key {
         let b = lang.rows[r].scalar(c), up = shift != .off
         let v = up ? lang.shifted(r, c) : b
-        let mine = cfg.symbols[lang.id]?[b] ?? ""
+        let mine = cfg.symbol(lang.id, b)
         var alts = lang.alts[b] ?? []
         if up, lang.cased { alts = alts.map { $0.uppercased(with: lang.locale) } }
         if let s = lang.shift, !up { let x = s[r].scalar(c); if !alts.contains(x) { alts.append(x) } }
@@ -190,9 +190,10 @@ final class KeysView: UIView {
         if showGlobe || cfg.globeKey { row.append(Key(kind: .globe, icon: "globe", width: 1.05)) }
         if cfg.langs.count > 1 { row.append(Key(kind: .lang, label: lang.short, width: 1.2)) }
         row.append(Key(kind: .space, label: lang.space, value: " ", width: 0))
+        if cfg.atKey { row.append(Key(kind: .punct, label: "@", value: "@", width: 0.95)) }
         if cfg.punctKey { row.append(Key(kind: .punct, label: ".", value: ".", alts: Layouts.punct(rtl: lang.rtl), width: 0.95)) }
         if cfg.emojiKey { row.append(Key(kind: .emoji, icon: "face.smiling", width: 1.15)) }
-        row.append(Key(kind: .ret, label: retTitle, icon: retTitle.isEmpty ? "return" : "", width: 1.75))
+        row.append(Key(kind: .ret, label: retTitle, icon: retTitle.isEmpty ? "return" : "", width: cfg.atKey ? 1.5 : 1.75))
         let u = area.width / 10
         let fixed = row.reduce(0) { $0 + $1.width }
         var x = area.minX

@@ -23,10 +23,9 @@ for i in $(seq 1 60); do [ -s "$OUT" ] && break; sleep 2; done
 cp "$OUT" "$SHOTS/"; xcrun simctl terminate "$UDID" $BID
 head -1 "$SHOTS/selftest.txt"
 [ -f ci/logic ] && exit 0   # المنطق فقط بلا لقطات
-shot b1-gifs -tab 1 -gifs
-shot b2-gifs-laugh -tab 1 -gifs -gq ضحك
-shot b3-gifs-online -tab 1 -gifs -gg 1
-shot a5-look -tab 4 -theme white
+shot b1-mail -tab 1 -lang en -say "send abd"
+shot b2-at -tab 1 -lang en -say "abdelaziz@" -at
+shot b3-texts -tab 3
 # الاختبار الكامل يستهلك 15 دقيقة من خادم الماك: أنشئ ملف ci/full عند الحاجة له فقط
 [ -f ci/full ] || { echo "تم تصوير الشاشات"; exit 0; }
 # تفعيل الكيبورد الحقيقي في المحاكي
