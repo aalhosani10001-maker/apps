@@ -118,6 +118,7 @@ Task {
     Friends.fake = nil
     Friends.list = []
     do { _ = try await Friends.strong([(true, "x")], first: nil) { _ in }; ok(false, "strong empty") } catch { ok(error.localizedDescription.contains("اربط"), "strong empty msg") }
+    for q in ["مدرب ريال مدريد الحالي", "سعر الذهب اليوم في الإمارات"] { let h = (try? await Web.rss(Web.get("https://www.bing.com/news/search?format=rss&setlang=ar&cc=AE&q=" + Web.enc(q)))) ?? []; print("أخبار بنق «\(q)» \(h.count)\n" + h.prefix(4).map { "- \($0.title) | \($0.date) | \($0.url.prefix(60))" }.joined(separator: "\n")); ok(!h.isEmpty, "bing news") }
     // الذكاءات بلا مفتاح: أسئلة حقيقية
     Friends.list = Friend.known
     ok(Friends.active.count == 2, "open friends")
