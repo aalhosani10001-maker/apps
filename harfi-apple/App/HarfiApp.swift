@@ -111,7 +111,7 @@ struct RootView: View {
             LookView().tabItem { Label("المظهر", systemImage: "paintpalette") }.tag(4)
         }
         .tint(.primary)
-        .onChange(of: phase) { _, p in if p == .active { model.refresh() } else { model.flush() } }
+        .onChange(of: phase) { _, p in if p == .active { model.refresh() } else { model.flush() }; if p == .background { Launch.settled() } }
     }
 }
 

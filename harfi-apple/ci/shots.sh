@@ -36,6 +36,12 @@ alive o0-clean "$UDID"
 alive o1-seed "$UDID" -seed
 alive o2-after "$UDID"
 for t in 1 2 3 4; do alive "o3-tab$t" "$UDID" -tab $t; done
+# نسخة حُذف منها جزء الكيبورد عند التوقيع: يجب أن تفتح وتنبّه
+NP=/tmp/noplug/Harfi.app; rm -rf /tmp/noplug; mkdir /tmp/noplug; cp -R build/simr/Build/Products/Release-iphonesimulator/Harfi.app $NP
+rm -rf $NP/PlugIns; codesign -f -s - $NP 2>/dev/null
+xcrun simctl uninstall "$UDID" $BID; xcrun simctl install "$UDID" $NP
+for t in 0 1 2 3 4; do alive "p-noplug$t" "$UDID" -tab $t; done
+xcrun simctl uninstall "$UDID" $BID; xcrun simctl install "$UDID" build/simr/Build/Products/Release-iphonesimulator/Harfi.app
 alive o4-crash "$UDID" -crash
 alive o5-rescue "$UDID"
 cp "$(xcrun simctl get_app_container "$UDID" $BID data)/Documents/crash.txt" "$SHOTS/" 2>/dev/null

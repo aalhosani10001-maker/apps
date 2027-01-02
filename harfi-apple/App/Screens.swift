@@ -6,6 +6,12 @@ struct HomeView: View {
 
     var body: some View {
         Screen(title: "حرفي") { EmptyView() } content: {
+            if Res.keyboardMissing {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("الكيبورد محذوف من هذه النسخة", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(.orange)
+                    Text("برنامج التوقيع حذف جزء الكيبورد أثناء التثبيت، لذلك لن يظهر في إعدادات الآيفون. أعد التوقيع وأوقف خيار حذف الإضافات (PlugIns أو Extensions)، ثم ثبّته فوق هذه النسخة.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(16).background(Color.card, in: .rect(cornerRadius: 20))
+            }
             VStack(alignment: .leading, spacing: 10) {
                 Text("جرّبه هنا").font(.headline)
                 TryField(cfg: $model.cfg, focus: Args.has("-type"))
@@ -370,6 +376,7 @@ struct DiagView: View {
         نظام الآيفون \(UIDevice.current.systemVersion)
         مضاف في الإعدادات: \(model.enabled ? "نعم" : "لا")
         آخر ظهور للكيبورد: \(r.map { $0.date.formatted(.dateTime.locale(Locale(identifier: "ar@numbers=latn"))) } ?? "لم يظهر بعد")
+        جزء الكيبورد: \(Res.keyboardMissing ? "محذوف" : "موجود")
         الوصول الكامل: \(r.map { $0.fullAccess ? "نعم" : "لا" } ?? "غير معروف")
         قنوات التطبيق: \(SharedBox.channels)
         قنوات الكيبورد: \(r?.note ?? "غير معروف")

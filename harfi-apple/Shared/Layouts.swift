@@ -29,22 +29,31 @@ extension String {
 }
 
 enum Res {
-    /// الموارد داخل الكيبورد فقط، والتطبيق يقرأها منه حتى لا تتكرر
-    static let bundle: Bundle = {
-        if Bundle.main.url(forResource: "layouts", withExtension: "json") != nil { return .main }
-        let u = Bundle.main.builtInPlugInsURL?.appendingPathComponent("HarfiKeyboard.appex")
-        return u.flatMap(Bundle.init(url:)) ?? .main
+    private static let isKeyboard = Bundle.main.bundleURL.pathExtension == "appex"
+    /// جزء الكيبورد داخل التطبيق. بعض برامج التوقيع تحذفه أو تغيّر اسمه
+    private static let plugin: Bundle? = {
+        guard let dir = Bundle.main.builtInPlugInsURL,
+              let all = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return nil }
+        return all.first { $0.pathExtension == "appex" }.flatMap(Bundle.init(url:))
     }()
+    static let keyboardMissing = !isKeyboard && plugin == nil
+    /// القواميس والصور داخل الكيبورد فقط حتى لا تتكرر
+    static let bundle: Bundle = isKeyboard ? .main : plugin ?? .main
+    /// الملفات الصغيرة موجودة في التطبيق أيضاً حتى يفتح دائماً
     static func data(_ name: String, _ ext: String) -> Data {
-        guard let u = bundle.url(forResource: name, withExtension: ext), let d = try? Data(contentsOf: u) else { return Data() }
-        return d
+        for b in [Bundle.main, bundle] {
+            if let u = b.url(forResource: name, withExtension: ext), let d = try? Data(contentsOf: u) { return d }
+        }
+        return Data()
     }
 }
 
 enum Layouts {
     static let all: [Lang] = (try? JSONDecoder().decode([Lang].self, from: Res.data("layouts", "json"))) ?? []
     static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static func get(_ id: String) -> Lang { byID[id] ?? all[0] }
+    static func get(_ id: String) -> Lang { byID[id] ?? all.first ?? basic }
+    /// احتياط إذا تعذرت قراءة الملف
+    private static let basic = Lang(id: "ar", name: "العربية", short: "ع", space: "العربية", rtl: true, rows: ["ضصثقفغعهخحج", "شسيبلاتنمكة", "ءظطذدزروى"], shift: nil, alts: [:])
 
     static let digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
     static let digitAlts: [String: [String]] = [
